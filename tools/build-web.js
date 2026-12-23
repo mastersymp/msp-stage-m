@@ -30,7 +30,7 @@ html = swap(html, '<title>MSP StageM</title>', `<title>MSP StageM</title>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="StageM">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-256.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="MSP StageM">
 <meta property="og:url" content="${SITE}app/">
@@ -46,17 +46,28 @@ html = swap(html, '<title>MSP StageM</title>', `<title>MSP StageM</title>
 <script src="web.js"></script>`);
 put('index.html', html);
 fs.copyFileSync(path.join(root, 'renderer/web.js'), path.join(out, 'web.js'));
-fs.copyFileSync(path.join(root, 'renderer/brand/icon-256.png'), path.join(out, 'icon-256.png'));
-fs.copyFileSync(path.join(root, 'renderer/brand/icon-512.png'), path.join(out, 'icon-512.png'));
+// Phones cut icons to their own shape: the maskable one (Android) and the Apple one fill the whole square.
+const ICONS = ['apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
+for (const f of ICONS) fs.copyFileSync(path.join(root, 'renderer/brand', f), path.join(out, f));
 put('manifest.webmanifest', JSON.stringify({
   name: 'MSP StageM', short_name: 'StageM', description: ABOUT,
-  start_url: './', scope: './', display: 'standalone', orientation: 'any', background_color: '#0e0e0b', theme_color: '#0e0e0b',
-  icons: [{ src: 'icon-256.png', sizes: '256x256', type: 'image/png' }, { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' }],
+  id: '/msp-stage-m/app/', start_url: './', scope: './', display: 'standalone', orientation: 'any', background_color: '#0e0e0b', theme_color: '#0e0e0b',
+  categories: ['productivity', 'music', 'utilities'],
+  icons: [
+    { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+    { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+    { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+  ],
+  // Shown by the browser when it asks whether to install.
+  screenshots: [
+    { src: '../assets/screenshot.jpg', sizes: '1500x900', type: 'image/jpeg', form_factor: 'wide', label: 'Stage plot from above' },
+    { src: '../assets/screenshot-phone.jpg', sizes: '780x1688', type: 'image/jpeg', form_factor: 'narrow', label: 'StageM on a phone' },
+  ],
 }, null, 1));
 // Asked with no cache by the update check, so it's not in the offline copy.
 put('version.json', JSON.stringify({ version, beta }));
 
-const files = ['icon-256.png', 'icon-512.png', 'index.html', 'manifest.webmanifest', 'web.js'];
+const files = [...ICONS, 'index.html', 'manifest.webmanifest', 'web.js'];
 const hash = crypto.createHash('sha256');
 for (const f of files) hash.update(f).update(fs.readFileSync(path.join(out, f)));
 const cache = `stagem-${version}-${hash.digest('hex').slice(0, 10)}`;

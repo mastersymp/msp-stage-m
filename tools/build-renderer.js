@@ -1,6 +1,5 @@
 // Builds renderer/index.html: the whole app in one page that works offline, with the fonts,
-// logos, three.js and jsPDF inside it. The desktop app, the web version and the page people
-// can keep on a USB stick are all this one file.
+// logos, three.js and jsPDF inside it. The web app is this page plus what build-web.js adds.
 //   node tools/build-renderer.js
 'use strict';
 const fs = require('fs');
@@ -44,7 +43,8 @@ function build() {
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${CSP}">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141410" media="(prefers-color-scheme: dark)">
 <title>MSP StageM</title>
 <link rel="icon" href="data:image/png;base64,${b64('renderer/brand/icon-small.png')}">
 <style id="fonts">

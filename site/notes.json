@@ -1,4 +1,12 @@
 {
+  "v1.3.0": {
+    "date": "2026-12-23",
+    "notes": [
+      "Install StageM like an app: press Install at the top. On iPhone, iPad and Safari it shows the steps",
+      "New app icons that fill the shape your phone or tablet uses",
+      "Installing takes the place of the offline HTML download"
+    ]
+  },
   "v1.2.1": {
     "date": "2026-12-23",
     "notes": [

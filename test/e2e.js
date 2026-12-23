@@ -33,6 +33,24 @@ const ok = (t) => console.log(`ok  ${t}`);
     await page.locator('#splash').waitFor({ state: 'detached' });
     ok('splash shows the version, and a click skips it');
 
+    // Installing: Chrome finds nothing missing, and the button works with and without the browser's own question.
+    const cdp = await ctx.newCDPSession(page);
+    const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors');
+    assert.deepEqual(installabilityErrors.filter((e) => e.errorId !== 'in-incognito'), []);
+    await page.goto(`${url}#install`); await page.reload();
+    assert.ok(await page.locator('#insSteps').isVisible() && await page.locator('#insNow').isHidden());
+    const offer = () => page.evaluate(() => { const e = new Event('beforeinstallprompt', { cancelable: true }); e.prompt = () => { window.asked = true; }; e.userChoice = Promise.resolve({ outcome: 'accepted' }); window.dispatchEvent(e); });
+    await offer();
+    assert.ok(await page.locator('#insNow').isVisible() && await page.locator('#insSteps').isHidden());
+    await page.locator('#splash').click(); await page.locator('#splash').waitFor({ state: 'detached' });
+    await page.click('#insNow button');
+    assert.ok(await page.evaluate(() => window.asked));
+    await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
+    assert.ok(await page.locator('#installBtn').isHidden());
+    await offer();
+    assert.ok(await page.locator('#installBtn').isVisible());
+    ok('can be installed, from the button or the front page');
+
     const width = (sel) => page.locator(sel).evaluate((e) => e.getBoundingClientRect().width);
     const height = (sel) => page.locator(sel).evaluate((e) => e.getBoundingClientRect().height);
     const drag = async (sel, dx, dy) => { const b = await page.locator(sel).boundingBox(); const x = b.x + b.width / 2, y = b.y + b.height / 2; await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y + dy, { steps: 4 }); await page.mouse.up(); };

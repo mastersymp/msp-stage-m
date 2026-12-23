@@ -147,7 +147,8 @@ tr.sel td{background:var(--accent-soft)}
 .app:not([data-lay=wide]) .group{flex-wrap:nowrap}.app:not([data-lay=wide]) .viewctl{flex-wrap:nowrap}
 .app:not([data-lay=wide]) .bar>.plotname{flex:1 1 90px;width:90px;min-width:90px;background:var(--panel-2)}
 @media (max-width:640px){.app[data-lay=bottom] .bar{flex-wrap:wrap;gap:6px 8px;padding:6px 10px}.app[data-lay=bottom] .bar .plotname{flex:1 1 90px;width:0}
-  .app[data-lay=bottom] .bar .btn{padding:5px 6px;font-size:12px}.app[data-lay=bottom] .bar .group{gap:4px}.app[data-lay=bottom] .bar .status{display:none}.app[data-lay=bottom] .bar [aria-label="Venue type"] button{padding:5px 7px;font-size:12.5px}.app[data-lay=bottom] .bar .brand{padding:0}}
+  .app[data-lay=bottom] .bar .btn{padding:5px 6px;font-size:12px}.app[data-lay=bottom] .bar .group{gap:4px}.app[data-lay=bottom] .bar .status{display:none}.app[data-lay=bottom] .bar [aria-label="Venue type"] button{padding:5px 7px;font-size:12.5px}.app[data-lay=bottom] .bar .brand{padding:0}
+  .app[data-lay=bottom] .bar>:is(.brand,.plotname,.seg){order:-2}.app[data-lay=bottom] #installBtn{order:-1}}
 .app[data-lay=side] #panelSeg{grid-area:view;justify-self:end;align-self:center;margin-right:12px;z-index:4}.app[data-lay=side] .viewbar{padding-right:196px}
 .app[data-lay=side] .bar{padding-top:4px;padding-bottom:4px}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
@@ -216,6 +217,7 @@ td.clash input{color:var(--danger)!important;border-color:var(--danger)!importan
 .notice .ntext{flex:1 1 260px}
 .about{display:grid;gap:8px;margin:12px 0}.about .chk{display:flex;gap:8px;align-items:center}
 .mver{font:600 9px/1 var(--f-mono);margin-top:4px;color:var(--muted);white-space:nowrap}.betatag{font:700 9px/1 var(--f-ui);letter-spacing:1px;text-transform:uppercase;background:#d4a800;color:#151510;border-radius:3px;padding:1px 4px;margin:0 4px}
+#insNow{margin:14px 0}#insNow .btn{font-size:15px;padding:10px 20px}.steps{margin:14px 0;padding-left:22px;display:grid;gap:8px;font-size:15px}
 button.brand{border:0;background:none}.mword em,.lockA em{font-style:normal;color:light-dark(#d4a800,#7fae1e)}
 @media print{#splash,.notice{display:none!important}}
 

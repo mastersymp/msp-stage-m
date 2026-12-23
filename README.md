@@ -20,11 +20,9 @@ Stage plots, lighting, 2D and 3D audience views, and tech riders in a web app th
 
 ## Install
 
-StageM runs in the browser. To keep it on a device, open it and use **Add to Home Screen** (iPad, iPhone), **Install app** (Android, Chrome, Edge) or **Add to Dock** (Safari on a Mac). After the first visit it opens with no internet, and it says when there is a new version.
+Open [StageM](https://mastersymp.github.io/msp-stage-m/app/) and press **Install**. Chrome, Edge and Android install it straight away; on an iPad, iPhone or Safari on a Mac it shows the steps (**Share → Add to Home Screen**, or **File → Add to Dock**). It gets its own icon and window, opens with no internet, and says when there is a new version.
 
-For a computer that is never online, download `MSP-StageM.html` from **Releases** and open it in a browser.
-
-Plots and the gear library are kept in the browser they were made in. Use **Export → Plot file** to move a plot to another device.
+Plots and the gear library are kept in the browser they were made in. On Apple devices the installed app keeps its own, so it starts empty. Use **Export → Plot file** to move a plot to another device.
 
 ## Develop
 
@@ -37,7 +35,7 @@ npm run test:e2e   # runs the real app in Chromium (npx playwright install chrom
 
 Every push to `main` runs the tests, then publishes the front page and the app to GitHub Pages.
 
-**To put out a new version:** raise `version` in `package.json`, add its notes at the top of `site/notes.json`, and merge to `main`. People who have StageM open are offered the update, and a GitHub Release is made with the one-file copy. Without a new version number the site still updates, but nobody is told.
+**To put out a new version:** raise `version` in `package.json`, add its notes at the top of `site/notes.json`, and merge to `main`. People who have StageM open are offered the update, and a GitHub Release is made with the notes. Without a new version number the site still updates, but nobody is told.
 
 **Stable and beta.** Every version is a beta until `channels.json` names it as `stable`. The app, the front page and the GitHub Release all show the Beta label from that. To make a beta stable, change `stable` to its version and merge to `main`.
 
@@ -50,7 +48,7 @@ Every push to `main` runs the tests, then publishes the front page and the app t
 - `renderer/stageq.js`: reads and writes StageQ lighting files (`.stageqlights`)
 - `renderer/body.html`, `renderer/style.css`: layout and look, with the splash screen
 - jsPDF comes from npm, so `npm audit` covers it
-- `renderer/web.js`: offline copy and update check, only in the web version
+- `renderer/web.js`: offline copy, update check and installing, only in the web version
 - `tools/build-renderer.js`: puts the app into one page, `renderer/index.html`
 - `tools/build-web.js`, `tools/build-site.js`: the web version, and the whole GitHub Pages site
 - `site/`: the front page and the version notes

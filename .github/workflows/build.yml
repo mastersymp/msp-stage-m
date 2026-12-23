@@ -62,7 +62,7 @@ jobs:
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "StageM v$v"
           git push origin HEAD:refs/heads/gh-pages
 
-  # Each version is a GitHub Release with the one-file copy. A push with the same version
+  # Each version is a GitHub Release with its notes. A push with the same version
   # refreshes that release. It is a pre-release (beta) until channels.json names it as stable.
   release:
     needs: pages
@@ -80,8 +80,6 @@ jobs:
       - id: ver
         run: |
           npm ci
-          npm run build
-          mkdir out && cp renderer/index.html out/MSP-StageM.html
           node tools/release-notes.js > notes.md
           echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
           echo "beta=$(node -p "require('./tools/build-renderer').beta")" >> "$GITHUB_OUTPUT"
@@ -90,8 +88,6 @@ jobs:
           tag_name: v${{ steps.ver.outputs.version }}
           name: MSP StageM ${{ steps.ver.outputs.version }}${{ steps.ver.outputs.beta == 'true' && ' beta' || '' }}
           target_commitish: ${{ github.sha }}
-          files: out/*
-          overwrite_files: true
           body_path: notes.md
           prerelease: ${{ steps.ver.outputs.beta == 'true' }}
           make_latest: ${{ steps.ver.outputs.beta != 'true' }}

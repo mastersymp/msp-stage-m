@@ -51,7 +51,7 @@ test('a version is a beta until channels.json names it stable', () => {
 
 test('files the front page links are there', () => {
   const page = fs.readFileSync(path.join(site, 'index.html'), 'utf8');
-  for (const [, u] of page.matchAll(/(?:src|href)="(?!https?:|#)([^"]+)"/g)) assert.ok(fs.existsSync(path.join(site, u)), u);
+  for (const [, u] of page.matchAll(/(?:src|href)="(?!https?:|#)([^"#]+)/g)) assert.ok(fs.existsSync(path.join(site, u)), u);
 });
 
 test('a shared link has a picture, a title and a description', () => {
@@ -64,4 +64,24 @@ test('a shared link has a picture, a title and a description', () => {
     for (const k of ['og:image', 'twitter:image']) assert.ok(meta(k).startsWith(base) && fs.existsSync(path.join(site, meta(k).slice(base.length))), `${page} ${k}`);
   }
   assert.ok(fs.statSync(path.join(site, 'assets/share.jpg')).size < 300 * 1024, 'WhatsApp skips large pictures');
+});
+
+test('the app can be installed: icons and pictures are there, in the sizes it says', () => {
+  const m = JSON.parse(fs.readFileSync(path.join(site, 'app/manifest.webmanifest'), 'utf8'));
+  assert.equal(m.id, '/msp-stage-m/app/'); // changing it would make installed copies a different app
+  assert.equal(m.display, 'standalone');
+  for (const s of ['192x192', '512x512']) assert.ok(m.icons.some((i) => i.sizes === s && i.purpose === 'any'), s);
+  assert.ok(m.icons.some((i) => i.purpose === 'maskable'));
+  for (const i of m.icons) {
+    const png = fs.readFileSync(path.join(site, 'app', i.src));
+    assert.equal(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, i.sizes, i.src);
+  }
+  for (const s of m.screenshots) assert.ok(fs.existsSync(path.join(site, 'app', s.src)), s.src);
+});
+
+test('the front page offers installing, not a file to download', () => {
+  const page = fs.readFileSync(path.join(site, 'index.html'), 'utf8');
+  assert.match(page, /href="app\/#install"/);
+  assert.doesNotMatch(page, /MSP-StageM\.html/);
+  assert.ok(!fs.existsSync(path.join(site, 'MSP-StageM.html')));
 });
