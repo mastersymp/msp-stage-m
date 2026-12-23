@@ -36,8 +36,13 @@ html = swap(html, '<title>MSP StageM</title>', `<title>MSP StageM</title>
 <meta property="og:url" content="${SITE}app/">
 <meta property="og:title" content="MSP StageM">
 <meta property="og:description" content="${ABOUT}">
-<meta property="og:image" content="${SITE}assets/og-image.jpg">
+<meta property="og:image" content="${SITE}assets/share.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MSP StageM: Plot ’em. Light ’em. Stage ’em.">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="${SITE}assets/share.jpg">
 <script src="web.js"></script>`);
 put('index.html', html);
 fs.copyFileSync(path.join(root, 'renderer/web.js'), path.join(out, 'web.js'));

@@ -53,3 +53,15 @@ test('files the front page links are there', () => {
   const page = fs.readFileSync(path.join(site, 'index.html'), 'utf8');
   for (const [, u] of page.matchAll(/(?:src|href)="(?!https?:|#)([^"]+)"/g)) assert.ok(fs.existsSync(path.join(site, u)), u);
 });
+
+test('a shared link has a picture, a title and a description', () => {
+  for (const [page, url] of [['index.html', ''], ['app/index.html', 'app/']]) {
+    const head = fs.readFileSync(path.join(site, page), 'utf8').slice(0, 5000); // some apps only read the start of a page
+    const meta = (k) => (head.match(new RegExp(`<meta (?:property|name)="${k}" content="([^"]+)"`)) || [])[1];
+    const base = 'https://mastersymp.github.io/msp-stage-m/';
+    assert.equal(meta('og:url'), base + url);
+    assert.ok(meta('og:title') && meta('og:description'));
+    for (const k of ['og:image', 'twitter:image']) assert.ok(meta(k).startsWith(base) && fs.existsSync(path.join(site, meta(k).slice(base.length))), `${page} ${k}`);
+  }
+  assert.ok(fs.statSync(path.join(site, 'assets/share.jpg')).size < 300 * 1024, 'WhatsApp skips large pictures');
+});
