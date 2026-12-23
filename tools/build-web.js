@@ -22,8 +22,11 @@ fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 const put = (name, data) => fs.writeFileSync(path.join(out, name), data);
 
+// Bug reports are the only thing sent anywhere. Google answers them from its second address.
+const [, inbox] = fs.readFileSync(path.join(root, 'renderer/web.js'), 'utf8').match(/REPORT_URL = '(https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec)'/);
+
 let html = build();
-html = swap(html, CSP, "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; connect-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'");
+html = swap(html, CSP, `default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; connect-src 'self' data: blob: ${inbox} https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'`);
 html = swap(html, '<title>MSP StageM</title>', `<title>MSP StageM</title>
 <meta name="description" content="${ABOUT}">
 <meta name="apple-mobile-web-app-capable" content="yes">

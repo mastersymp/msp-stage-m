@@ -255,8 +255,7 @@ const ok = (t) => console.log(`ok  ${t}`);
     await page.click('.modal [data-ab="check"]');
     await page.locator('.modal .updmsg', { hasText: `You have the newest version (${version}` }).waitFor();
     await page.click('#mClose');
-    assert.equal(await page.locator('#inspector a', { hasText: 'Report a bug' }).getAttribute('href'), 'https://github.com/mastersymp/msp-stage-m/issues');
-    ok('checks for updates and reports a bug from Settings > About and from the logo');
+    ok('checks for updates from Settings > About and from the logo');
 
     // Pretend a newer version was published: same page, higher number.
     for (const f of ['index.html', 'sw.js', 'version.json']) {

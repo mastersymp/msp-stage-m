@@ -95,3 +95,27 @@ test('the guide has every section once, and the front page links a real manual',
   assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
   assert.match(fs.readFileSync(path.join(site, 'index.html'), 'utf8'), /data-manual="\d+\.\d+\.\d+"[\s\S]*PDF · [1-9]\d* pages/);
 });
+
+test('the app can only send to MSP’s bug inbox, and the one-file copy can’t send at all', () => {
+  const csp = (h) => h.match(/Content-Security-Policy" content="([^"]+)"/)[1].match(/connect-src ([^;]+)/)[1].split(' ');
+  const inbox = fs.readFileSync(path.join(site, 'app/web.js'), 'utf8').match(/REPORT_URL = '([^']+)'/)[1];
+  assert.match(inbox, /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/);
+  assert.deepEqual(csp(fs.readFileSync(path.join(site, 'app/index.html'), 'utf8')), ["'self'", 'data:', 'blob:', inbox, 'https://script.googleusercontent.com']);
+  assert.deepEqual(csp(html), ['data:', 'blob:']);
+});
+
+test('a bug report names the browser and device', () => {
+  const src = fs.readFileSync(path.join(root, 'renderer/report.js'), 'utf8');
+  const name = new Function(`${src.slice(src.indexOf('function deviceName'), src.indexOf('const thisDevice'))};return deviceName;`)();
+  const chrome = 'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0';
+  for (const [ua, touch, want] of [
+    [`Mozilla/5.0 (Windows NT 10.0; Win64; x64) ${chrome} Safari/537.36`, 0, 'Chrome 143, Windows'],
+    [`Mozilla/5.0 (Windows NT 10.0; Win64; x64) ${chrome} Safari/537.36 Edg/143.0.0.0`, 0, 'Edge 143, Windows'],
+    [`Mozilla/5.0 (Linux; Android 10; K) ${chrome} Mobile Safari/537.36`, 5, 'Chrome 143, Android'],
+    ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15', 0, 'Safari 26.1, Mac'],
+    ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15', 5, 'Safari 26.1, iPad'],
+    ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/143.0 Mobile/15E148 Safari/604.1', 5, 'Chrome 143, iPhone'],
+    ['Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0', 0, 'Firefox 146, Linux'],
+    ['something else', 0, 'Other browser, Other'],
+  ]) assert.equal(name(ua, touch), want);
+});

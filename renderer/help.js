@@ -214,8 +214,18 @@ const HELP_SECTIONS=[
 <li><b>A rider won't open.</b> Old Word files (.doc) and PDFs with a password can't be read. Save it as .docx or as a PDF without a password. If an iPhone photo (HEIC) won't open, save it as a JPEG.</li>
 <li><b>3D is slow.</b> Untick <b>Audience</b> and <b>Beams</b>, or close other tabs.</li>
 <li><b>My saved plots are gone.</b> They are in the browser they were saved in, so try that browser and device first.</li>
+</ul>`],
+
+['bugs','Report a bug',`
+<p>Something went wrong? Open <b>Settings → About</b> and click <b>Report a bug…</b>, then say what happened and what you were doing. Add your email or phone only if you would like a reply.</p>
+<p><button class="btn primary" type="button" data-act="report">Report a bug…</button></p>
+<ul>
+<li><b>You see exactly what goes,</b> and nothing is sent until you press <b>Send report</b>.</li>
+<li><b>What is sent:</b> what you typed, the StageM version, your browser and type of device, and a random ID that limits how many reports one browser can send. Unless you untick it, it also has the window size, the view you were on, the number of items on the plot and any recent error messages.</li>
+<li><b>What is not sent:</b> your plot, its contacts, your photos and your gear.</li>
+<li><b>No internet, or no answer?</b> StageM keeps the report on this device and sends it when it can. To delete it instead, open <b>Report a bug…</b> again.</li>
 </ul>
-<p><b>Report a bug:</b> open <b>Settings → About</b> and click <b>Report a bug…</b>, or go to <a href="https://github.com/mastersymp/msp-stage-m/issues" target="_blank" rel="noopener">github.com/mastersymp/msp-stage-m/issues</a>. You need a free GitHub account. Say what you did, what happened, and the version shown under the logo. That page is public, so leave out names and phone numbers.</p>`],
+<p>Reports go to a private Google Sheet belonging to MasterSym Productions, and are emailed to us. As with any website, Google can see the internet address a report came from. It isn’t written in the sheet.</p>`],
 ];
 /* [what it does, [keys]]. Ctrl is ⌘ on a Mac. */
 const HELP_KEYS=[
