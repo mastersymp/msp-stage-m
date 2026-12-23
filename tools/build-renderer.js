@@ -29,7 +29,17 @@ const FONTS = [
 // The page never loads or sends anything: the policy only allows what is inside it.
 const CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src data: blob:";
 
-function build() {
+// The PDF reader (pdf.js) is large, so it isn't part of the page's own script. The web version loads it
+// from its own file when a PDF is opened; the one-file copy carries it as text and runs it then.
+let pdfText;
+function pdfReader() {
+  pdfText = pdfText || esbuild.buildSync({
+    entryPoints: [path.join(root, 'renderer/pdf-read.js')], bundle: true, minify: true, format: 'iife', legalComments: 'inline', target: 'es2022', write: false,
+  }).outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
+  return pdfText;
+}
+
+function build({ pdf = true } = {}) {
   const fonts = FONTS.map(([family, weight, file]) => `@font-face{font-family:'${family}';font-weight:${weight};font-display:swap;src:url(data:font/woff2;base64,${b64(`node_modules/${file}`)}) format('woff2')}\n`).join('');
   const view3d = esbuild.buildSync({
     entryPoints: [path.join(root, 'renderer/view3d.js')], bundle: true, minify: true, format: 'iife', legalComments: 'inline', write: false,
@@ -57,14 +67,14 @@ ${read('renderer/style.css')}
 ${body}
 <script>${read('node_modules/jspdf/dist/jspdf.umd.min.js').replace(/^\/\/# sourceMappingURL=.*$/m, '')}</script>
 <script>${view3d}</script>
-<script>
+${pdf ? `<script type="text/plain" id="pdfRead">${pdfReader()}</script>\n` : ''}<script>
 ${app}</script>
 </body>
 </html>
 `;
 }
 
-module.exports = { build, CSP, isBeta, beta };
+module.exports = { build, pdfReader, CSP, isBeta, beta };
 if (require.main === module) {
   const html = build();
   fs.writeFileSync(path.join(root, 'renderer/index.html'), html);

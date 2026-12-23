@@ -5,7 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { build, CSP, beta } = require('./build-renderer');
+const { build, pdfReader, CSP, beta } = require('./build-renderer');
 
 const root = path.join(__dirname, '..');
 const out = path.join(root, 'dist-web');
@@ -22,7 +22,7 @@ fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 const put = (name, data) => fs.writeFileSync(path.join(out, name), data);
 
-let html = build();
+let html = build({ pdf: false });
 html = swap(html, CSP, "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; connect-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'");
 html = swap(html, '<title>MSP StageM</title>', `<title>MSP StageM</title>
 <meta name="description" content="${ABOUT}">
@@ -45,6 +45,7 @@ html = swap(html, '<title>MSP StageM</title>', `<title>MSP StageM</title>
 <meta name="twitter:image" content="${SITE}assets/share.jpg">
 <script src="web.js"></script>`);
 put('index.html', html);
+put('pdf-read.js', pdfReader());
 fs.copyFileSync(path.join(root, 'renderer/web.js'), path.join(out, 'web.js'));
 // Phones cut icons to their own shape: the maskable one (Android) and the Apple one fill the whole square.
 const ICONS = ['apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
@@ -67,7 +68,7 @@ put('manifest.webmanifest', JSON.stringify({
 // Asked with no cache by the update check, so it's not in the offline copy.
 put('version.json', JSON.stringify({ version, beta }));
 
-const files = [...ICONS, 'index.html', 'manifest.webmanifest', 'web.js'];
+const files = [...ICONS, 'index.html', 'manifest.webmanifest', 'pdf-read.js', 'web.js'];
 const hash = crypto.createHash('sha256');
 for (const f of files) hash.update(f).update(fs.readFileSync(path.join(out, f)));
 const cache = `stagem-${version}-${hash.digest('hex').slice(0, 10)}`;

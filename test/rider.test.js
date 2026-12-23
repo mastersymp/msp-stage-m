@@ -1,0 +1,74 @@
+'use strict';
+// Reading tech riders: what counts as gear, how many, and what it looks like on the plot.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+
+const R = new Function(`${fs.readFileSync(path.join(__dirname, '../renderer/rider-read.js'), 'utf8')};return RiderRead`)();
+const app = fs.readFileSync(path.join(__dirname, '../renderer/app.js'), 'utf8');
+const read = (t) => R.fromRows(R.textRows(t));
+const brief = (o) => o.items.filter((i) => i.state !== 'off').map((i) => `${i.qty} ${i.name} ${i.base}`);
+
+test('counts are read the ways people write them, and sizes are not counts', () => {
+  for (const [t, qty, rest] of [['4 x SM58', 4, 'SM58'], ['4x SM58', 4, 'SM58'], ['(2) DI boxes', 2, 'DI boxes'], ['Wedges x 4', 4, 'Wedges'], ['Chair: 4', 4, 'Chair'], ['a pair of wedges', 2, 'wedges'], ['two chairs', 2, 'chairs'], ['2 x 10ft truss', 2, '10ft truss'], ['- 3 towers', 3, 'towers']]) { const q = R.qtyOf(t); assert.deepEqual([q.qty, q.rest], [qty, rest], t); }
+  for (const t of ['16 channel snake', '8x8 riser', '2 x 2m riser', '100 amp supply', '4x12 cab', '15" wedge']) assert.equal(R.qtyOf(t).qty, 1, t);
+});
+
+test('sizes come out in metres, and speaker counts are left alone', () => {
+  assert.deepEqual(R.sizeOf("8' x 8' x 1'", 'riser'), { w: 2.44, h: 2.44, tall: 0.3 });
+  assert.deepEqual(R.sizeOf('2.4 x 1.2', 'riser'), { w: 2.4, h: 1.2 });
+  assert.deepEqual(R.sizeOf('4 x 2.25 m', 'ledwall'), { w: 4, tall: 2.25 });
+  assert.deepEqual(R.sizeOf('4x12', 'gtramp'), {});
+});
+
+test('every guess is an item the app has', () => {
+  const keys = new Set([...app.matchAll(/^L?T\('(\w+)'/gm)].map((m) => m[1]));
+  const src = fs.readFileSync(path.join(__dirname, '../renderer/rider-read.js'), 'utf8');
+  for (const [, k] of src.matchAll(/\/, '(\w+)', '\w+'\]/g)) assert.ok(keys.has(k), k);
+  for (const k of Object.values(R.FALLBACK)) assert.ok(keys.has(k), k);
+});
+
+test('a rider typed as text', () => {
+  const o = read(`THE RIVER LANTERNS
+MONITORS
+4 x wedges (15" preferred)
+BACKLINE
+- 1x Drum kit (Yamaha or similar) 22" kick, 12" rack tom, 16" floor tom
+- Fender Twin Reverb
+- 6 x XLR cables
+- Drum riser 8' x 8' x 1'
+INPUT LIST
+1   Kick        Beta 52     Short boom
+2   Bass        DI
+LIGHTING
+8x LED PAR cans
+No strobe lights please.
+HOSPITALITY
+1 table and 6 chairs`);
+  assert.equal(o.act, 'THE RIVER LANTERNS');
+  assert.deepEqual(brief(o), ['1 Kick inst', '1 Bass di', '4 Wedges wedge', '1 Drum kit kit', '1 Fender Twin Reverb gtramp', '8 LED PAR cans par', '1 Drum riser riser']);
+  assert.deepEqual([o.items[0].ch, o.items[0].make, o.items[0].stand], ['1', 'Beta 52', 'Short boom']);
+  assert.match(o.text.hosp, /6 chairs/);
+});
+
+test('sentences give gear to check, and "do not" is never ticked', () => {
+  const o = read('The venue should supply four monitor wedges and one drum riser. Please do not use a hazer.');
+  assert.deepEqual(brief(o), ['4 Monitor wedges wedge', '1 Drum riser riser']);
+  assert.ok(o.items.every((i) => i.state !== 'sure'));
+});
+
+test('PDF words become rows by where they sit, with empty cells kept', () => {
+  const at = (s, x, y, h = 10) => ({ s, x, y, w: s.length * 5, h });
+  const page = [at('Input list', 40, 40, 14), at('Ch', 40, 60), at('Source', 80, 60), at('Mic', 200, 60), at('Stand', 300, 60), at('48V', 380, 60),
+    at('1', 42, 80), at('Kick in', 80, 80), at('Beta 91', 200, 80), at('Yes', 380, 80), at('2', 42, 100), at('Vocal', 80, 100), at('SM58', 200, 100), at('Tall', 300, 100)];
+  const [a, b] = R.fromRows(R.pdfRows([page])).items;
+  assert.deepEqual([a.ch, a.name, a.make, a.p48, a.stand], ['1', 'Kick in', 'Beta 91', true, '']);
+  assert.deepEqual([b.base, b.stand, b.p48], ['vox', 'Tall boom', false]);
+});
+
+test('an unknown thing in a table is kept and flagged, and strange input does not break it', () => {
+  const o = read('BACKLINE\nQty\tItem\tNotes\n2\tHurdy gurdy\tTuned to G');
+  assert.deepEqual([o.items[0].qty, o.items[0].name, o.items[0].state], [2, 'Hurdy gurdy', 'check']);
+  for (const t of ['', '\n\n', '|||', '999999 x x', '<img src=x onerror=alert(1)>', 'x'.repeat(50000), 'a 1 '.repeat(20000)]) assert.ok(Array.isArray(read(t).items));
+});

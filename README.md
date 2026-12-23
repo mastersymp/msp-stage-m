@@ -14,6 +14,7 @@ Stage plots, lighting, 2D and 3D audience views, and tech riders in a web app th
 - **Your space.** Stage and room shapes, heights, steps, colours and surroundings, indoors or out.
 - **Your screen.** Drag panels to size, hide the ones you don't need, or press F for only the stage. Works on phones and tablets too.
 - **Libraries.** Add, edit, import and export gear and fixtures.
+- **Rider Palette.** Upload a tech rider, or fill one in step by step, and get a palette of just that gear, ready to place. There is a blank rider to download too (fillable PDF or Word).
 - **Tech rider.** Filled in from the plot, with sections you can edit.
 - **MSP StageQ.** Bring in the lights from a StageQ show or lighting template, place them, and send the positions back as a lighting template (in StageQ, **File → Load Lighting Template…**).
 - **Exports.** PDF, Word, PNG, JPG, SVG, CSV, 3D model (GLB) and plot files (JSON).
@@ -42,6 +43,8 @@ Every push to `main` runs the tests, then publishes the front page and the app t
 ## Layout
 
 - `renderer/app.js`: the app (gear, drawing, lists, rider, exports, updates)
+- `renderer/rider-palette.js`, `renderer/rider-read.js`: the Rider Palette (blank rider, wizard, opening files), and the part that finds gear in a rider's text
+- `renderer/pdf-read.js`: reads PDFs with pdf.js. The web version only loads it when someone opens a PDF
 - `renderer/layout.js`: panel sizes, showing and hiding, and the phone and tablet layouts
 - `renderer/view3d.js`: the 3D views (three.js)
 - `renderer/photo.js`, `renderer/photo-match.js`: the Photo view, and the maths that works out where a photo was taken from

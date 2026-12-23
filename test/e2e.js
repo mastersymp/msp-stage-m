@@ -109,6 +109,32 @@ const ok = (t) => console.log(`ok  ${t}`);
     }
     ok('PNG, PDF, Word and plot file exports download');
 
+    // A rider becomes a palette: the blank PDF comes back blank, the wizard's own PDF comes back whole, and text works too.
+    const upload = async (file) => { await page.click('#rpOpen'); await page.setInputFiles('#rpFile', file); await page.waitForFunction(() => document.querySelector('#rvSave, #rpMsg.bad')); };
+    const download = async (sel) => { const [d] = await Promise.all([page.waitForEvent('download'), page.click(sel)]); const to = path.join(fs.mkdtempSync(path.join(require('os').tmpdir(), 'stagem-')), d.suggestedFilename()); await d.saveAs(to); return to; };
+    for (const k of ['pdf', 'docx']) {
+      await page.click('#rpOpen'); const blank = await download(`[data-blank="${k}"]`); await page.click('#mClose');
+      await upload(blank); assert.match(await page.textContent('#rpMsg'), /still blank/); await page.click('#mClose');
+    }
+    await page.click('#rpOpen'); await page.click('#rpWiz'); await page.fill('#wz_show_act', 'E2E Band'); await page.click('#wzNext');
+    await page.click('[data-q="kit"]'); await page.click('[data-q="gtramp"]'); await page.click('[data-q="gtramp"]'); await page.click('#wzNext');
+    await page.click('[data-qin] >> text=Drum kit'); await page.click('.wsteps button:last-child');
+    const found = () => page.$$eval('.frow', (r) => r.map((e) => `${e.querySelector('[data-f=qty]').value} ${e.querySelector('[data-f=name]').value} ${e.querySelector('select').value}`));
+    const made = {}; for (const k of ['pdf', 'docx']) made[k] = await download(`[data-wout="${k}"]`);
+    await page.click('#wzNext'); const direct = await found(); assert.equal(direct.length, 10); assert.ok(direct.includes('2 Guitar amp gtramp')); await page.click('#mClose');
+    for (const k of ['docx', 'pdf']) { await upload(made[k]); assert.equal(await page.inputValue('#rvName'), 'E2E Band'); assert.deepEqual(await found(), direct); if (k === 'docx') await page.click('#mClose'); }
+    await page.click('#rvSave');
+    assert.equal(await page.inputValue('#palPick'), 'E2E Band');
+    await page.click('#palCats .pal >> text=Kick');
+    assert.equal(await page.locator('#palCats .pal', { hasText: 'Kick' }).locator('.need').textContent(), '1/1');
+    assert.ok(await page.locator('#listBody tr.sel', { hasText: 'Beta 52' }).count());
+    await page.reload(); await page.locator('#splash').click(); await page.locator('#splash').waitFor({ state: 'detached' });
+    assert.equal(await page.inputValue('#palPick'), 'E2E Band');
+    await page.click('#rpOpen'); await page.click('[data-rdel]'); await page.click('[data-rdel]'); await page.click('#mClose');
+    assert.ok(await page.locator('#listBody tr', { hasText: 'Beta 52' }).count()); // gear already placed stays
+    await page.selectOption('#palPick', '');
+    ok('a rider, from the wizard or a file, becomes a palette');
+
     // A StageQ rig comes in, one light is placed on a stage photo, and the positions go back.
     const backdrop = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 64; c.height = 32; c.getContext('2d').fillRect(0, 0, 64, 32); return c.toDataURL('image/jpeg'); });
     const rig = { format: 'stageq-lighting', version: 1, name: 'E2E rig', scenes: [{ id: 'sc-1', name: 'Look' }], fixtures: [
