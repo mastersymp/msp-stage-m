@@ -1,4 +1,11 @@
 {
+  "v1.6.0": {
+    "date": "2026-12-23",
+    "notes": [
+      "Report a bug… in Settings → About now sends your report straight to MSP. You see exactly what goes, and your plot and contacts are never included",
+      "With no internet, StageM keeps the report and sends it when there is a connection"
+    ]
+  },
   "v1.5.7": {
     "date": "2026-12-23",
     "notes": [
