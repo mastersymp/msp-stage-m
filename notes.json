@@ -1,4 +1,13 @@
 {
+  "v1.6.2": {
+    "date": "2026-12-23",
+    "notes": [
+      "Rider Palette reads every photo and scan twice and combines the two, so far fewer channel numbers and items go missing",
+      "It reads white words on dark bands, two lists side by side, and photos on carpet, wood and cloth more reliably",
+      "Grainy scans that were refused before can now often be read. Items in them that are unclear are marked for you to check",
+      "A number that may be a channel instead of a count is marked"
+    ]
+  },
   "v1.6.1": {
     "date": "2026-12-23",
     "notes": [
