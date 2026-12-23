@@ -72,3 +72,18 @@ test('an unknown thing in a table is kept and flagged, and strange input does no
   assert.deepEqual([o.items[0].qty, o.items[0].name, o.items[0].state], [2, 'Hurdy gurdy', 'check']);
   for (const t of ['', '\n\n', '|||', '999999 x x', '<img src=x onerror=alert(1)>', 'x'.repeat(50000), 'a 1 '.repeat(20000)]) assert.ok(Array.isArray(read(t).items));
 });
+
+test('a picture of a table is read with letters a little wrong, and lost numbers are flagged', () => {
+  const at = (y, ...L) => L.map(([x, s, conf = 95]) => ({ s, x, y, w: s.length * 5, h: 10, conf }));
+  const page = [...at(20, [10, 'Ch'], [60, '[nstrument'], [160, 'Mic/Dl'], [260, 'Stand']), ...at(40, [12, 'l'], [60, 'Kick'], [160, 'Beta'], [185, '52'], [260, 'Boom']), ...at(60, [60, 'Snare'], [160, 'SM57'], [260, 'Boom']), ...at(80, [12, '3'], [60, 'Vocal', 30], [160, 'SM58'], [260, 'Boom'])];
+  page.scan = true; const o = R.fromRows(R.pdfRows([page]));
+  const by = Object.fromEntries(o.items.map((i) => [i.name, i]));
+  assert.deepEqual([by.Kick.ch, by.Kick.make, by.Kick.state], ['1', 'Beta 52', 'sure']);
+  assert.match(by.Snare.why, /channel was hard to read/);
+  assert.match(by.Vocal.why, /Hard to read/);
+});
+
+test('a very long rider is cut short, not read for minutes', () => {
+  const from = Date.now(), o = read('2 x SM58 microphones for the singers\n'.repeat(2e5));
+  assert.ok(o.cut); assert.ok(Date.now() - from < 6000);
+});

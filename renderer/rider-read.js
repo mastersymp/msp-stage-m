@@ -139,7 +139,11 @@ const RiderRead = (() => {
     ['item', /^(item|equipment|gear|description|product|article|what you need)s?$/], ['make', /^(make|model|brand|make\s*(\/|and|&|or)\s*model|manufacturer|preferred( make)?)$/], ['type', /^(type|kind)$/], ['size', /^(size|dimensions?|w\s*x\s*d.*)$/],
     ['notes', /^(notes?|comments?|remarks?|info|purpose|supplied by|provided by)$/], ['detail', /^(details?|answer|your answer)$/], ['role', /^(role|position held|title)$/], ['name', /^name$/], ['phone', /^(phone|tel(ephone)?|mobile|cell)$/], ['email', /^e-?mail$/], ['time', /^time$/], ['what', /^what$/], ['topic', /^(topic|show)$/],
   ];
-  function header(cells) {
+  // One letter wrong, as when a picture is read: "lnstrument", "Mic/Dl".
+  const PLAIN = ['instrument', 'source', 'channel', 'input', 'mic/di', 'microphone', 'stand', 'notes', 'position', 'monitor', 'type', 'item', 'quantity', 'make', 'model', 'description', 'comments', 'fixture'];
+  const near = (a, b) => { if (Math.abs(a.length - b.length) > 1) return false; let i = 0, j = 0, off = 0; while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++off > 1) return false; if (a.length >= b.length) i++; if (b.length >= a.length) j++; } return off + (a.length - i) + (b.length - j) <= 1; };
+  function header(cells, low) {
+    if (low) cells = cells.map((c) => { const s = tidy(c.t).toLowerCase(), w = s.length > 3 && s.length < 14 && PLAIN.find((x) => near(s, x)); return w ? { ...c, t: w } : c; });
     if (cells.filter((c) => c.t).length < 2) return null;
     const used = new Set(), cols = [];
     cells.forEach((c, i) => { const s = tidy(c.t).toLowerCase().replace(/\s*\((m|ft|x|y\/n|w x d.*)\)$/, ''); const f = s && COLS.find(([k, re]) => !used.has(k) && re.test(s)); if (f) { used.add(f[0]); cols.push({ k: f[0], i, x: c.x, w: c.w }); } else if (s) cols.push({ k: '', i, x: c.x, w: c.w }); });
@@ -148,6 +152,9 @@ const RiderRead = (() => {
     let kind = '';
     if (has('phone', 'email')) kind = 'contacts'; else if (has('topic') && has('detail')) kind = 'topic'; else if (has('unit') && has('fixture')) kind = 'fixtures'; else if (has('time') && has('what', 'item', 'notes')) kind = 'sched'; else if (has('mix')) kind = 'mons';
     else if (has('mic', 'source', 'stand') && (has('ch') || has('source') && has('mic', 'stand')) && !has('qty')) kind = 'inputs'; else if (has('item') && has('detail')) kind = 'kv'; else if (has('qty', 'make', 'type', 'size', 'notes') && has('item', 'fixture', 'make', 'source', 'type', 'mic')) kind = 'gear'; else if (has('ch')) kind = 'inputs';
+    // A column with a heading of its own kind, or one that was hard to read: fill the gap that matters, from the left.
+    const gap = (k) => { const c = !has(k) && cols.find((x) => !x.k); if (c) { c.k = k; used.add(k); } };
+    if (kind === 'inputs' && !has('item', 'name')) { gap('source'); gap('mic'); } else if (kind === 'mons' && !has('source', 'item', 'name')) gap('who');
     return kind ? { kind, cols, sect: '' } : null;
   }
   function byColumn(row, T, tbl) {
@@ -165,7 +172,8 @@ const RiderRead = (() => {
     const out = { act: '', event: '', date: '', contacts: [], sched: [], text: {}, items: [], left: [], rows: 0 };
     const put = (i) => { i.qty = Math.max(1, Math.min(200, Math.round(i.qty) || 1)); out.items.push(i); return i; };
     function input(o) {
-      const source = tidy(o.source || o.item || o.name), mic = tidy(o.mic || o.make || o.type); if (!source && !mic) return;
+      let source = tidy(o.source || o.item || o.name); const m = !o.ch && source.match(/^(\d{1,2}(?:\s*[-/&]\s*\d{1,2})?)\s+(\D.*)$/); if (m) { source = m[2]; o = { ...o, ch: m[1] }; }
+      const mic = tidy(o.mic || o.make || o.type); if (!source && !mic) return;
       const base = o.base || guessInput(source, mic, o.stand), st = stand(o.stand), notes = [tidy(o.notes), st === 'Other' ? tidy(o.stand) : ''].filter(Boolean).join('. ');
       put({ sect: 'inputs', base, qty: +o.qty || 1, name: cut(source || mic, 60), make: cut(source ? mic : '', 120), ch: tidy(o.ch).replace(/^ch\w*\.?\s*/i, '').slice(0, 12), stand: st || (/\b(oh|over\s?heads?)\b/i.test(source) ? 'Tall boom' : ''), p48: yes(o.p48), notes: cut(notes, 200), state: 'sure', src: '' });
     }
@@ -195,7 +203,7 @@ const RiderRead = (() => {
 
   // Long paragraphs are read a sentence or so at a time, and nothing is searched that's longer than that.
   function* shorten(rows) {
-    let n = 0, left = 250000; const till = Date.now() + 4000; rows.cut = false;
+    let n = 0, left = 250000; const till = Date.now() + 4000; rows.cut = !!rows.over;
     for (const r of rows) {
       if (++n > 5000 || left < 0 || Date.now() > till) { rows.cut = true; return; }
       const cells = r.cells.slice(0, 60); for (const c of cells) left -= Math.min(400, String(c.t || '').length) + 4;
@@ -208,7 +216,7 @@ const RiderRead = (() => {
   function fromRows(rows) {
     const C = collector(), { out } = C, prose = [], fixtures = []; let sect = '', T = null, last = null, title = '';
     let dot = false;
-    const isHead = (r) => { if (r.cells.length > 1) return ''; const t = r.cells[0].t, words = t.split(/\s+/).length; if (words > 7 || r.bullet && !r.big || qtyOf(t).said && !/^\d+[.)]/.test(t) || /\?$/.test(t)) return ''; const loud = r.big || /:$/.test(t) || !/[a-z]/.test(t) && /[A-Z]{2}/.test(t); return loud || /^(input list|channel list|monitors?|backline|lighting|staging|power|hospitality|catering|video|schedule|contacts?|crew and access|pa and front of house|video and set|stage and venue|stage plot)$/i.test(t) ? headSect(t) || (r.big ? 'other' : '') : ''; };
+    const isHead = (r) => { if (r.cells.length > 1) return ''; const t = r.cells[0].t, words = t.split(/\s+/).length; if (words > 7 || r.bullet && !r.big || qtyOf(t).said && !/^\d+[.)]/.test(t) || /\?$/.test(t)) return ''; const loud = r.big || /:$/.test(t) || !/[a-z]/.test(t) && /[A-Z]{2}/.test(t); return loud || /^(input list|channel list|monitors?|monitor (?:mix(?:es)?|list|requirements)|backline|lighting|staging|power|hospitality|catering|video|schedule|contacts?|crew and access|pa and front of house|video and set|stage and venue|stage plot)$/i.test(t) ? headSect(t) || (r.big ? 'other' : '') : ''; };
     let low = 0; const unsure = (r) => { for (; low < out.items.length; low++) { const i = out.items[low]; if (r && r.low && i.state === 'sure') { i.state = 'check'; i.why = 'Hard to read in the picture'; i.src = r.cells.map((c) => c.t).join('  '); } } };
     let before = null;
     for (const r0 of shorten(rows)) {
@@ -219,7 +227,7 @@ const RiderRead = (() => {
       if (dot) { r.bullet = true; dot = false; }
       if (/^(example|tip|how to use)s?\s*:/i.test(line)) continue;
       if (T && (T.tbl || r.tbl) && T.tbl !== r.tbl) T = null;
-      const h = header(r.cells); if (h) { T = h; T.tbl = r.tbl; T.sect = sect; last = null; continue; }
+      const h = header(r.cells, r.scan); if (h) { T = h; T.tbl = r.tbl; T.sect = sect; last = null; continue; }
       if (!r.tbl && /^\W*[•●▪■◦·*–-]\W*$/.test(full[0].t) && full.length > 1) { r = { ...r, bullet: true, big: false, cells: r.cells.slice(1) }; full.shift(); }
       if (full.length === 1) {
         const own = full[0].t; if (!title && (r.big || !out.items.length && !/[a-z]/.test(own) && /[A-Z]{3}/.test(own)) && !headSect(own) && !/^(technical|tech)?\s*rider\b/i.test(own)) title = own;
@@ -237,6 +245,9 @@ const RiderRead = (() => {
           else if (T.kind === 'fixtures') fixtures.push(o); else if (T.kind === 'contacts') { if (o.name || o.phone || o.email) out.contacts.push({ role: o.role || '', name: o.name || '', phone: o.phone || '', email: o.email || '' }); }
           else if (T.kind === 'sched') { const w = o.what || o.item || o.notes; if (o.time && w) out.sched.push({ time: o.time, what: w }); } else if (T.kind === 'topic') topic(out, o.topic, o.detail);
           else if (T.kind === 'kv' && /^\d{1,2}$/.test(o.detail || '') && guess(o.item, 'staging') && !/^steps$/i.test(o.item)) C.gear({ item: o.item, qty: o.detail }, 'staging', line);
+          // Lone numbers are the first thing to get lost in a picture.
+          const it = out.items[n], gone = r.scan && it && it.state === 'sure' && (T.kind === 'gear' && T.cols.some((c) => c.k === 'qty') && !o.qty ? 'count' : T.kind === 'inputs' && T.cols.some((c) => c.k === 'ch') && !it.ch ? 'channel' : ''); if (gone) { it.state = 'check'; it.why = `The ${gone} was hard to read`; it.src = line; }
+          if (['inputs', 'mons'].includes(T.kind) && out.items.length === n && /[a-z]{3}/i.test(line)) out.left.push(line);
           last = { it: out.items.length > n ? out.items[out.items.length - 1] : null, y: r.y, h: r.h || 10 }; continue;
         }
       }
@@ -299,21 +310,22 @@ const RiderRead = (() => {
     const hs = pages.flat().map((i) => i.h).sort((a, b) => a - b), mid = hs[hs.length >> 1] || 10, rows = [];
     pages.forEach((all, p) => {
       // Letters in a picture vary in height, table lines turn into bars, and a 1 can look like an l.
-      const scan = !!all.scan, items = scan ? all.map((i) => ({ ...i, s: /^[lI]$/.test(i.s) ? '1' : i.s.replace(/^[|_[\]{}~]+|[|_[\]{}~]+$/g, '') })).filter((i) => i.s) : all;
+      const scan = !!all.scan, items = scan ? all.map((i) => ({ ...i, s: /^[lI]$/.test(i.s) ? '1' : i.s.replace(/^[|_[\]{}~]+|[|_[\]{}~]+$/g, '').replace(/^OH([LR])$/, 'OH $1') })).filter((i) => i.s) : all;
       const lines = []; for (const i of [...items].sort((a, b) => a.y - b.y || a.x - b.x)) { const l = lines[lines.length - 1]; if (l && Math.abs(l.y - i.y) < Math.max(l.h, i.h) * .45) { l.items.push(i); l.h = Math.max(l.h, i.h); } else lines.push({ y: i.y, h: i.h, items: [i] }); }
+      const tall = lines.map((l) => l.h).sort((a, b) => a - b), usual = tall[tall.length >> 1] || 10;
       for (const l of lines) {
         const cells = []; for (const i of l.items.sort((a, b) => a.x - b.x)) { const c = cells[cells.length - 1], gap = c ? i.x - (c.x + c.w) : 0; if (c && gap < l.h * .85) { c.t += (gap > l.h * .12 && !/\s$/.test(c.t) && !/^\s/.test(i.s) ? ' ' : '') + i.s; c.w = Math.max(c.w, i.x + i.w - c.x); } else cells.push({ t: i.s, x: i.x, w: i.w }); }
-        rows.push({ page: p, cells, big: l.h > (scan ? 16 : mid * 1.18), low: scan && l.items.some((i) => i.conf < 60), bullet: /^\s*[•●▪■◦·*➢–-]\s*\S/.test(cells[0].t), y: p * 1e5 + l.y, h: l.h });
+        rows.push({ page: p, cells, big: l.h > (scan ? usual * 1.25 : mid * 1.18), scan, low: scan && l.items.some((i) => i.conf < 60), bullet: /^\s*[•●▪■◦·*➢–-]\s*\S/.test(cells[0].t), y: p * 1e5 + l.y, h: l.h });
       }
     });
     // Page headers and footers: the same words at the same height on several pages.
     const key = (r) => `${r.cells.map((c) => c.t).join(' ').replace(/\d+/g, '#')}@${Math.round((r.y - r.page * 1e5) / 4)}`, on = new Map();
     for (const r of rows) { const k = key(r); on.set(k, (on.get(k) || new Set()).add(r.page)); }
-    return rows.filter((r) => on.get(key(r)).size < 2 || header(r.cells));
+    return rows.filter((r) => on.get(key(r)).size < 2 || header(r.cells, r.scan));
   }
   /* Typed or pasted text. Tabs, bars and runs of spaces are columns. */
   function textRows(text) {
-    const L = String(text).slice(0, 2e6).replace(/\r\n?/g, '\n').split('\n').slice(0, 5000), out = []; let block = 0;
+    const all = String(text).slice(0, 2e6).replace(/\r\n?/g, '\n').split('\n'), L = all.slice(0, 5000), out = []; let block = 0; out.over = all.length > L.length;
     for (const l0 of L) { const l = l0.slice(0, 20000), t = l.trimEnd(); if (!t.trim() || /^[\s|:+=-]+$/.test(t)) { if (!t.trim()) block++; continue; }
       const big = /^#{1,4}\s/.test(t), s = t.replace(/^#{1,4}\s+/, '').replace(/\*\*/g, ''), bar = (s.match(/\|/g) || []).length > 1, tab = s.includes('\t');
       const parts = bar ? s.replace(/^\s*\||\|\s*$/g, '').split('|') : tab ? s.split('\t') : s.trim().split(/\s{3,}/);

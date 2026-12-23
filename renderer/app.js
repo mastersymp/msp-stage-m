@@ -933,7 +933,7 @@ const HINTS={plan:'Click gear to add it. Drag to move. Drag empty space to pan, 
   front:'Seen straight on from the house. Drag sideways to move. Drag hanging gear up or down to set its height.',
   '3d':'',rider:'',photo:''};
 const HINT3={seat:'Drag to look around, scroll to zoom. Arrow keys move your seat, or drag the eye marker in the Top view.',back:'Drag to look around, scroll to zoom.',performer:'What the performers see. Drag to look around.',orbit:'Drag to turn, scroll to zoom, Shift+drag to slide. Click an item to select it, then drag it to move it.'};
-const API3={get plot(){return plot;},TYPES,HZ:()=>HZ,zOf,walkZ,toPlan,seatFlip,isHung,isLight,isRig,lightPos,beamEnd,kindOf:gearKind,gel,lum,stagePoly,roomPoly,SB,stageH,ceilH,polyBounds,polyArea,offsetPoly,stepRect,stepZ,audTop,rakeZ,seatPos,eyeH,pip,FLAT};
+const API3={get plot(){return plot;},TYPES,HZ:()=>HZ,zOf,walkZ,toPlan,seatFlip,isHung,isLight,isRig,lightPos,beamEnd,kindOf:i=>gearKind(i),gel,lum,stagePoly,roomPoly,SB,stageH,ceilH,polyBounds,polyArea,offsetPoly,stepRect,stepZ,audTop,rakeZ,seatPos,eyeH,pip,FLAT};
 function ensure3d(){if(V3||v3fail)return V3;try{V3=window.StageView3D.create($('#v3host'),{
     pick(id){if(shapeEdit)return;selId=id;V3.select(id);renderHeader();renderLists();showInspTab(id?'item':'plot');},
     grab(id){const it=plot.items.find(i=>i.id===id);return {it,x:it.x,y:it.y,rig:grabRig(it)};},

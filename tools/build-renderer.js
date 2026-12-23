@@ -53,7 +53,7 @@ const ocrFiles = once(() => ({ 'ocr-read.js': bundle('renderer/ocr-read.js'), ..
 function oneFile() {
   const ocr = ocrFiles(), text = (id, t) => `<script type="text/plain" id="${id}">${String(t).replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--')}</script>\n`;
   const more = text('pdfRead', pdfReader()) + text('ocrRead', ocr['ocr-read.js']) + text('ocrWorker', `${ocr['tesseract-core-simd-lstm.wasm.js']};\n${ocr['worker.min.js']}`) + text('ocrLang', ocr['eng.traineddata.gz'].toString('base64'));
-  const csp = CSP.replace("script-src 'unsafe-inline'", "script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:") + ' worker-src blob:;';
+  const csp = CSP.replace("script-src 'unsafe-inline'", "script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:") + '; worker-src blob:';
   let html = build();
   for (const [from, to] of [[CSP, csp], ['<script>\n(function(){', more + '<script>\n(function(){']]) { if (html.split(from).length !== 2) throw new Error(`build: expected exactly one ${JSON.stringify(from.slice(0, 40))}`); html = html.split(from).join(to); }
   return html;

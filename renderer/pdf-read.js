@@ -13,6 +13,7 @@ const { paintImageXObject, paintInlineImageXObject, paintImageMaskXObject } = pd
 class Canvases {
   create(w, h) { const canvas = new OffscreenCanvas(w, h); return { canvas, context: canvas.getContext('2d') }; }
   reset(c, w, h) { c.canvas.width = w; c.canvas.height = h; }
+  getNoAlphaContext(canvas) { return canvas.getContext('2d', { alpha: false }); }
   destroy(c) { c.canvas.width = c.canvas.height = 0; c.canvas = c.context = null; }
 }
 class NoFilters { addFilter() { return 'none'; } addHCMFilter() { return 'none'; } addAlphaFilter() { return 'none'; } addLuminosityFilter() { return 'none'; } addKnockoutFilter() { return 'none'; } addHighlightHCMFilter() { return 'none'; } addSelectionHCMFilter() { return 'none'; } createSelectionStyle() { return null; } destroy() {} }
