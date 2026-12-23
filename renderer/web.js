@@ -33,14 +33,14 @@
         return latest.version ? latest : null;
       } catch { return null; }
     },
-    // Sends a bug report. { ok: true }, { ok: false, said } when the inbox turned it down, or { ok: false } when it couldn't be reached.
+    // Sends a bug report. { ok: true }, { ok: false, said } when the inbox turned it down, or { ok: false, offline } when no answer came.
     async sendReport(r) {
       const stop = new AbortController(), t = setTimeout(() => stop.abort(), 20000);
       try {
         const a = await fetch(REPORT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ kind: 'stagem', token: REPORT_TOKEN, ...r }), credentials: 'omit', referrerPolicy: 'no-referrer', signal: stop.signal });
         const j = await a.json();
         return j.ok === true ? { ok: true } : { ok: false, said: String(j.message || 'not accepted').slice(0, 100) };
-      } catch { return { ok: false }; } finally { clearTimeout(t); }
+      } catch { return { ok: false, offline: !navigator.onLine }; } finally { clearTimeout(t); }
     },
     // Reload once the new version has finished downloading. False, and no reload, if that takes over a minute.
     async reload() {

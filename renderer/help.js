@@ -223,7 +223,7 @@ const HELP_SECTIONS=[
 <li><b>You see exactly what goes,</b> and nothing is sent until you press <b>Send report</b>.</li>
 <li><b>What is sent:</b> what you typed, the StageM version, your browser and type of device, and a random ID that limits how many reports one browser can send. Unless you untick it, it also has the window size, the view you were on, the number of items on the plot and any recent error messages.</li>
 <li><b>What is not sent:</b> your plot, its contacts, your photos and your gear.</li>
-<li><b>No internet?</b> StageM keeps the report on this device and sends it when there is a connection. To delete it instead, open <b>Report a bug…</b> again.</li>
+<li><b>No internet, or no answer?</b> StageM keeps the report on this device and sends it when it can. To delete it instead, open <b>Report a bug…</b> again.</li>
 </ul>
 <p>Reports go to a private Google Sheet belonging to MasterSym Productions, and are emailed to us. As with any website, Google can see the internet address a report came from. It isn’t written in the sheet.</p>`],
 ];
