@@ -7185,7 +7185,7 @@ const StageCam=(()=>{
   return {camera,project,ray,plane,along,solve,f35};
 })();
 
-/* MSP StageQ link. StageQ saves and loads its rig (patch, stage, trusses) as a "lighting template" (.stageqlights).
+/* MSP StageQ link. StageQ saves and loads its rig (patch, stage, trusses) as a "lighting template" (.stageqlx, or .stageqlights before StageQ 1.13.1).
    This reads one (or a whole .stageq show) and writes one back with the lights where they are in the plot.
    Everything StageQ knows about a light that StageM does not is carried through untouched.
    StageQ measures: x from the middle of the stage, height from the stage floor, depth from the back of the stage. */
@@ -7209,7 +7209,7 @@ function makeStageQ(A){
     const Z=onFloor(s,st)?Math.min(1,(s.y-fl)/(1-fl)):s.z!=null?s.z:mountOf(s,st)==='hang'?.45:.2;return {X,Y:high(s.y,st),Z:Z*S.d};}
   const lean=(s,up)=>{const a=(+s.angle||0)*R,p=(+s.pitch||0)*R;return [Math.sin(a)*Math.cos(p),up*Math.cos(a)*Math.cos(p),Math.sin(p)];};
 
-  function read(data){if(!data||typeof data!=='object'||!Array.isArray(data.fixtures)||!(data.format==='stageq-lighting'||data.format==='msp-show'))throw new Error('That file is not from MSP StageQ. Use a lighting template (.stageqlights) or a show (.stageq).');
+  function read(data){if(!data||typeof data!=='object'||!Array.isArray(data.fixtures)||!(data.format==='stageq-lighting'||data.format==='msp-show'))throw new Error('That file is not from MSP StageQ. Use a lighting template (.stageqlx or .stageqlights) or a show (.stageq).');
     const fixtures=data.fixtures.filter(f=>f&&typeof f==='object'&&f.id!=null).map(copy);if(!fixtures.length)throw new Error('That StageQ file has no lights in its patch yet.');const st=copy(data.stage&&typeof data.stage==='object'?data.stage:{});st.trusses=Array.isArray(st.trusses)?st.trusses.filter(t=>t&&t.id!=null):[];return {fixtures,stage:st,name:String(data.name||'')};}
   const sqKey=it=>it.sq||((A.isLight(it)?'fx-sm-':'tr-sm-')+it.id); // the id a light made here gets when it goes to StageQ
 
@@ -7385,7 +7385,7 @@ function photoForm(body){const f=U(),q=plot.photo,b=SB(),s=plot.stage,src=phSrc(
 const gearKind=i=>(TYPES[i.t]&&TYPES[i.t].base)||i.t;
 const SQ=makeStageQ({plot:()=>plot,SB,stageH,ceilH,mk,clamp,lightPos,beamEnd,isLight,isRig,hungOn,tallOf,calcHeights,floorZ:(x,y)=>walkZ(x,y),typeName:i=>TYPES[i.t].name,kindOf:gearKind});
 const sN=(n,w)=>n+' '+w+(n===1?'':'s');
-function sqOpen(){const i=document.createElement('input');i.type='file';i.onchange=async()=>{const f=i.files[0];if(!f)return;let s;try{const t=await f.text();let d;try{d=JSON.parse(t);}catch(e){throw new Error('That file is not from MSP StageQ. Use a lighting template (.stageqlights) or a show (.stageq).');}s=SQ.read(d);}catch(e){toast(e.message);return;}s.name=f.name.replace(/\.[^.]+$/,'');sqAsk(s);};i.click();}
+function sqOpen(){const i=document.createElement('input');i.type='file';i.onchange=async()=>{const f=i.files[0];if(!f)return;let s;try{const t=await f.text();let d;try{d=JSON.parse(t);}catch(e){throw new Error('That file is not from MSP StageQ. Use a lighting template (.stageqlx or .stageqlights) or a show (.stageq).');}s=SQ.read(d);}catch(e){toast(e.message);return;}s.name=f.name.replace(/\.[^.]+$/,'');sqAsk(s);};i.click();}
 function sqAsk(s){const z=Object.assign({w:12,d:8,h:6},s.stage.size||{});openModal('Bring in lights from StageQ',`<p class="note"><b>${esc(s.name)}</b> has ${sN(s.fixtures.length,'light')}${s.stage.trusses.length?' and '+sN(s.stage.trusses.length,'truss piece'):''}. Its stage is ${fmtLen(z.w)} wide and ${fmtLen(z.d)} deep.</p><div class="cards"><button type="button" class="tcard" data-sq="add"><b>Add to this plot</b><span>Keeps your stage and photo. Lights that are already here stay where you put them and only their name and DMX address update.</span></button><button type="button" class="tcard" data-sq="new"><b>Start a new plot</b><span>Makes a stage the size StageQ has.${dirty?' <b>This plot has unsaved changes.</b>':''}</span></button></div>`);
   $('#mBody').addEventListener('click',e=>{const b=e.target.closest('[data-sq]');if(!b)return;if(b.dataset.sq==='new'){const p=blankPlot('indoor');p.name=s.name;p.stage.w=r2(clamp(+z.w||12,1,200));p.stage.d=r2(clamp(+z.d||8,1,200));setPlot(p);plot.env.ceil=r2(stageH()+(+z.h||6));lastSaved='';}
     calcHeights();const n=SQ.bring(s);normalizeSq();commit();closeModal();renderAll();if(mode!=='photo')fit();if(plot.photo&&phCam())PH.tab='place';syncViewbar();toast([n.add&&sN(n.add,'light')+' added',n.upd&&sN(n.upd,'light')+' updated',n.truss&&sN(n.truss,'truss piece')+' added',n.skip&&sN(n.skip,'circle truss').replace('trusss','trusses')+' kept for StageQ only'].filter(Boolean).join(', ')+'.');});}
@@ -7565,12 +7565,12 @@ const HELP_SECTIONS=[
 <p>The photo stays in this browser and isn't sent anywhere. A plot file from <b>Export</b> carries the photo with it. In Export, <b>On your photo</b> saves the picture with your lights drawn on it.</p>`],
 
 ['stageq','Working with MSP StageQ',`
-<p>MSP StageQ runs the show, and StageM places the lights for it. They swap a StageQ lighting template, a <code>.stageqlights</code> file.</p>
+<p>MSP StageQ runs the show, and StageM places the lights for it. They swap a StageQ lighting template: a <code>.stageqlx</code> file from StageQ 1.13.1 or newer, or <code>.stageqlights</code> from older versions. StageM opens both.</p>
 <ol>
 <li><b>In StageQ,</b> choose <b>File → Save Lighting Template…</b></li>
 <li><b>In StageM,</b> choose <b>Export → Bring in lights…</b> (it is also in the Photo view's panel) and pick that file. A whole StageQ show (<code>.stageq</code>) works too. Add the lights to the plot you have open, or start a new plot with a stage the size StageQ has.</li>
 <li><b>Place the lights</b> in any view.</li>
-<li>Choose <b>Export → StageQ file…</b>, read the summary and download the file.</li>
+<li>Choose <b>Export → StageQ file…</b>, read the summary and download the file. It is a <code>.stageqlights</code> file, which every version of StageQ with lighting templates can load.</li>
 <li><b>In StageQ,</b> open your show and choose <b>File → Load Lighting Template…</b></li>
 </ol>
 <p>Loading it replaces the lights and stage layout in that show. Your cues, songs, looks and Live page stay as they are, and Undo in StageQ puts the old layout back.</p>
@@ -7703,7 +7703,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='F1')return;e.preventDefault(
 
 /* ---------- Settings, splash and updates ----------
    The web version (renderer/web.js) keeps an offline copy and asks the site which version is newest. */
-const VERSION='1.6.3',BETA='yes'==='yes',WEB=window.mspWeb||null,SITE='https://mastersymp.github.io/msp-stage-m/',LS_PREFS='msp.stagem.prefs.v1';
+const VERSION='1.6.4',BETA='yes'==='yes',WEB=window.mspWeb||null,SITE='https://mastersymp.github.io/msp-stage-m/',LS_PREFS='msp.stagem.prefs.v1';
 const prefs=Object.assign({splash:true,checkUpdates:true,skip:'',installed:false},(()=>{try{return JSON.parse(lsGet(LS_PREFS)||'{}');}catch(e){return {};}})());
 const BETATAG='<span class="betatag">Beta</span>';
 const savePrefs=()=>lsSet(LS_PREFS,JSON.stringify(prefs));
