@@ -230,6 +230,25 @@ button.brand{border:0;background:none}.mword em,.lockA em{font-style:normal;colo
 .phfit{margin:0;padding:8px 10px;border-radius:8px;border-left:4px solid var(--line);background:var(--panel-2);font-size:13px;line-height:1.45}.phfit.good{border-color:#5aa500}.phfit.fair{border-color:var(--gold)}.phfit.bad{border-color:var(--danger)}
 .group.wrap{flex-wrap:wrap}#phVid{width:100%;max-height:60vh;background:#000;border-radius:8px}.sqlist{margin:0;padding-left:18px;display:grid;gap:6px;line-height:1.45}
 
+/* Rider Palette */
+.rpways{display:grid;gap:8px}.rpway{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--panel-2)}.rpway>div:first-child{flex:1 1 260px;display:grid;gap:3px}.rpway b{font-size:15px}.rpway div>span{color:var(--muted);font-size:13px;line-height:1.4}.rpway.best{border:2px solid var(--acc);background:var(--accent-soft)}
+.needs{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px 14px}.needs .check{font-size:14px}.rvwarn{margin:0;padding:9px 12px;border-left:4px solid var(--gold);border-radius:8px;background:var(--panel-2);font-size:13px;line-height:1.45}
+.palrider{display:grid;gap:8px}.palrider .btn{justify-content:center}.pal{position:relative}.pal b{color:var(--ch)}.pal>span{overflow-wrap:anywhere}
+.need{font:600 10.5px/1 var(--f-mono);font-style:normal;padding:3px 6px;border-radius:9px;background:var(--panel);border:1px solid var(--line);color:var(--muted)}.need.done{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.rpdrop{display:grid;gap:4px;justify-items:center;padding:26px 16px;border:2px dashed var(--line);border-radius:12px;background:var(--panel-2)}.rpdrop b{font-size:16px}.rpdrop span{color:var(--muted);font-size:13px;line-height:1.4;max-width:60ch}.rpdrop:hover,.rpdrop.over{border-color:var(--acc);background:var(--accent-soft)}
+div.tcard:hover{border-color:var(--line)}
+#rpMsg:empty{display:none}#rpMsg{font-size:14px;color:var(--ink)}#rpMsg.bad{color:var(--danger)}.tcard .group{margin-top:8px}
+.rppaste summary{cursor:pointer;font-weight:600;padding:4px 0}.rppaste .copyarea{min-height:140px;margin:6px 0}
+.wsteps{display:flex;gap:5px}.wsteps button{flex:1;height:20px;border:0;background:none;padding:7px 0}.wsteps button::after{content:"";display:block;height:6px;border-radius:3px;background:var(--line)}.wsteps button.on::after{background:var(--acc)}.wsteps button[aria-current]::after{background:var(--gold)}
+.wpart{display:grid;gap:10px}.wrows{display:grid;gap:8px;justify-items:start}.chips{display:flex;flex-wrap:wrap;gap:6px}.chips .pal{width:84px}
+.wrow{display:grid;gap:6px;width:100%;align-items:end;padding-bottom:8px;border-bottom:1px solid var(--line)}.wc{display:grid;gap:3px;min-width:0}.wc span{font-size:11.5px;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wc :is(input:not([type=checkbox]),select),.frow :is(input[type=text],input[type=number],select){border:1px solid var(--line);background:var(--panel-2);border-radius:6px;padding:6px 8px;width:100%;min-width:0}.wc-p48 input{width:18px;height:18px;margin:7px 0}
+.w-gear{grid-template-columns:58px 1.5fr 1.2fr 1fr 1fr 22px}.w-inputs{grid-template-columns:50px 1.4fr 1.2fr 1.1fr 34px 1fr 22px}.w-monitors{grid-template-columns:50px 1.5fr 1.2fr 58px 1fr 22px}.w-contacts{grid-template-columns:1.1fr 1.2fr 1fr 1.4fr 22px}
+.wfoot{position:sticky;bottom:-18px;display:flex;flex-wrap:wrap;gap:8px;margin:4px -16px -18px;padding:12px 16px;background:var(--panel);border-top:1px solid var(--line)}.wfoot .spacer{flex:1}
+.flist{display:grid;gap:4px}.frow{display:grid;grid-template-columns:20px 50px minmax(0,1fr) 170px 62px;gap:8px;align-items:center;padding:6px 8px;border:1px solid var(--line);border-radius:8px}.frow.off>:not(:first-child){opacity:.5}.frow input[type=checkbox]{width:17px;height:17px}.frow .meta{font-size:12px;color:var(--muted);margin-top:3px;overflow-wrap:anywhere}.fwhy b{color:light-dark(#7a5a00,#e3b505)}.fleft{display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:13px;padding:3px 0;border-bottom:1px solid var(--line)}
+@media (max-width:760px){.wrow{grid-template-columns:repeat(6,minmax(0,1fr)) 22px}.wc{grid-column:span 3}.wrow .lnk{grid-column:7;grid-row:1}:is(.wc-qty,.wc-ch,.wc-mix,.wc-p48){grid-column:span 1}:is(.wc-item,.wc-source,.w-monitors .wc-who){grid-column:span 5}.w-inputs .wc-stand{grid-column:span 2}.w-inputs .wc-notes{grid-column:span 6}.w-monitors .wc-type{grid-column:span 5}.wrow input:not([type=checkbox]),.wrow select{font-size:16px}
+  .frow{grid-template-columns:20px 50px minmax(0,1fr) 62px}.frow .gicon{display:block}.frow select{grid-column:2/4;grid-row:2}.frow>input[type=number]{grid-column:4;grid-row:2}.fmain{grid-column:3/5}}
+
 /* How to Use guide */
 .modal.guide{width:min(1050px,100%);height:min(780px,calc(100% - 20px))}.modal.guide .body{flex:1;min-height:0;padding:0;overflow:hidden;flex-direction:row;gap:0}
 #guideToc{position:relative;width:226px;flex:none;overflow:auto;padding:12px 8px;border-right:1px solid var(--line);background:var(--panel-2);display:flex;flex-direction:column;gap:2px}
@@ -241,3 +260,5 @@ button.brand{border:0;background:none}.mword em,.lockA em{font-style:normal;colo
 #guide table{width:100%;border-collapse:collapse}#guide td{padding:6px 0;border-bottom:1px solid var(--line)}#guide td+td{text-align:right;white-space:nowrap}
 @media (max-width:760px){.overlay:has(.guide){padding:0}.modal.guide{width:100%;height:100%;max-height:100%;border-radius:0;padding-top:env(safe-area-inset-top,0px)}.modal.guide .body{flex-direction:column}
   #guideToc{width:auto;flex-direction:row;gap:6px;padding:8px 10px;overflow:auto hidden;border-right:0;border-bottom:1px solid var(--line);scrollbar-width:none}#guideToc :is(button,a){white-space:nowrap;min-height:38px;padding:6px 13px;margin:0}#guideToc a{display:flex;align-items:center}#guide{padding:0 18px 32px;font-size:15.5px}}
+/* A notice waits while a window is open, so it never sits on its buttons. */
+body:has(.overlay) #notice{visibility:hidden}

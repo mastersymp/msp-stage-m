@@ -21,7 +21,7 @@ const ok = (t) => console.log(`ok  ${t}`);
     const page = await ctx.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(`${m.text()} ${m.location().url || ''}`); });
 
     await page.goto(url);
     assert.ok(await page.locator('#splash').isVisible());
@@ -120,6 +120,61 @@ const ok = (t) => console.log(`ok  ${t}`);
     }
     ok('PNG, PDF, Word and plot file exports download');
 
+    // A rider becomes a palette: the blank PDF comes back blank, the wizard's own PDF comes back whole, and text works too.
+    const upload = async (file) => { await page.click('#rpOpen'); await page.setInputFiles('#rpFile', file); await page.waitForFunction(() => document.querySelector('#rvSave, #rpMsg.bad')); };
+    const download = async (sel) => { const [d] = await Promise.all([page.waitForEvent('download'), page.click(sel)]); const to = path.join(fs.mkdtempSync(path.join(require('os').tmpdir(), 'stagem-')), d.suggestedFilename()); await d.saveAs(to); return to; };
+    for (const k of ['pdf', 'docx']) {
+      await page.click('#rpOpen'); await page.click('#rpBlank'); const blank = await download(`[data-blank="${k}"]`); await page.click('#mClose');
+      await upload(blank); assert.match(await page.textContent('#rpMsg'), /still blank/); await page.click('#mClose');
+    }
+    await page.click('#rpOpen'); await page.click('#rpWiz'); await page.click('[data-show="talk"]'); assert.equal(await page.locator('[data-need="lighting"]').isChecked(), false);
+    await page.click('[data-show="band"]'); await page.uncheck('[data-need="monitors"]'); await page.click('#askGo');
+    assert.deepEqual(await page.$$eval('.wsteps button', (b) => b.length), 5); // the show, backline, inputs, lighting, notes
+    await page.fill('#wz_show_act', 'E2E Band'); await page.click('#wzNext');
+    await page.click('[data-q="kit"]'); await page.click('[data-q="gtramp"]'); await page.click('[data-q="gtramp"]'); await page.click('#wzNext');
+    await page.click('[data-qin] >> text=Drum kit'); await page.click('.wsteps button:last-child');
+    await page.click('[data-addpart="monitors"]'); assert.equal(await page.textContent('.modal h3, .modal h2'), 'Monitors'); await page.click('.wsteps button:last-child');
+    const found = () => page.$$eval('.frow', (r) => r.map((e) => `${e.querySelector('[data-f=qty]').value} ${e.querySelector('[data-f=name]').value} ${e.querySelector('select').value}`));
+    const made = {}; for (const k of ['pdf', 'docx']) made[k] = await download(`[data-wout="${k}"]`);
+    await page.click('#wzNext'); const direct = await found(); assert.equal(direct.length, 10); assert.ok(direct.includes('2 Guitar amp gtramp')); await page.click('#mClose');
+    for (const k of ['docx', 'pdf']) { await upload(made[k]); assert.equal(await page.inputValue('#rvName'), 'E2E Band'); assert.deepEqual(await found(), direct); if (k === 'docx') await page.click('#mClose'); }
+    await page.click('#rvSave');
+    assert.equal(await page.inputValue('#palPick'), 'E2E Band');
+    await page.click('#palCats .pal >> text=Kick');
+    assert.equal(await page.locator('#palCats .pal', { hasText: 'Kick' }).locator('.need').textContent(), '1/1');
+    assert.ok(await page.locator('#listBody tr.sel', { hasText: 'Beta 52' }).count());
+    await page.reload(); await page.locator('#splash').click(); await page.locator('#splash').waitFor({ state: 'detached' });
+    assert.equal(await page.inputValue('#palPick'), 'E2E Band');
+    await page.click('#rpOpen'); await page.click('[data-rdel]'); await page.click('[data-rdel]'); await page.click('#mClose');
+    assert.ok(await page.locator('#listBody tr', { hasText: 'Beta 52' }).count()); // gear already placed stays
+    await page.selectOption('#palPick', '');
+    ok('a rider, from the wizard or a file, becomes a palette');
+
+    // A scan and a photo are read on this device: nothing is fetched until then, only from StageM itself, and it works offline after.
+    const asked = []; ctx.on('request', (r) => asked.push(r.url())); const os = require('os'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stagem-'));
+    const paper = await browser.newPage({ viewport: { width: 1000, height: 700 }, deviceScaleFactor: 2 });
+    await paper.setContent('<body style="font:22px Arial;margin:50px;transform:rotate(1.5deg)"><h2>Input list</h2><style>td{border:1px solid #555;padding:6px 14px}</style><table style="border-collapse:collapse"><tr><td>Ch<td>Source<td>Mic<td>Stand<tr><td>1<td>Kick<td>Beta 52<td>Short boom<tr><td>2<td>Snare<td>SM57<td>Short boom<tr><td>3<td>Lead Vocal<td>SM58<td>Tall boom</table>');
+    fs.writeFileSync(path.join(dir, 'photo.jpg'), await paper.screenshot({ type: 'jpeg', quality: 80 }));
+    await paper.setContent(`<body style="margin:0"><img style="width:100%" src="data:image/jpeg;base64,${fs.readFileSync(path.join(dir, 'photo.jpg')).toString('base64')}">`);
+    await paper.pdf({ path: path.join(dir, 'scan.pdf') }); await paper.close();
+    const readsIt = async (f) => { await upload(path.join(dir, f)); assert.deepEqual((await found()).map((t) => t.toLowerCase()).sort(), ['1 kick inst', '1 lead vocal vox', '1 snare inst'], f); assert.match(await page.textContent('.rvwarn'), /from a picture/); await page.click('#mClose'); };
+    await readsIt('scan.pdf'); assert.ok(asked.some((u) => u.includes('/ocr/eng.traineddata.gz')));
+    await ctx.setOffline(true); await readsIt('photo.jpg'); await ctx.setOffline(false);
+    assert.deepEqual(asked.filter((u) => !/^(data|blob):/.test(u) && !u.startsWith(url)), []);
+    ok('a scan and a photo are read on the device, and offline after the first time');
+
+    // Small files that unpack into huge ones are turned away, and the page stays quick.
+    const zip = (name, text) => { const zlib = require('zlib'), raw = zlib.deflateRawSync(text), n = Buffer.from(name), h = (sig, extra, at) => { const b = Buffer.alloc(sig === 0x04034b50 ? 30 : 46); b.writeUInt32LE(sig, 0); const o = sig === 0x04034b50 ? 0 : 2; b.writeUInt16LE(8, 8 + o); b.writeUInt32LE(raw.length, 18 + o); b.writeUInt32LE(text.length, 22 + o); b.writeUInt16LE(n.length, 26 + o); return Buffer.concat([b, n]); };
+      const local = Buffer.concat([h(0x04034b50), raw]), dirEntry = h(0x02014b50), end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(1, 8); end.writeUInt16LE(1, 10); end.writeUInt32LE(dirEntry.length, 12); end.writeUInt32LE(local.length, 16); return Buffer.concat([local, dirEntry, end]); };
+    const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"', doc = (inner) => Buffer.from(`<w:document ${W}><w:body>${inner}</w:body></w:document>`);
+    fs.writeFileSync(path.join(dir, 'ok.docx'), zip('word/document.xml', doc('<w:p><w:r><w:t>2 x Fender Twin guitar amps</w:t></w:r></w:p>')));
+    fs.writeFileSync(path.join(dir, 'huge.docx'), zip('word/document.xml', Buffer.alloc(3e8, 32)));
+    fs.writeFileSync(path.join(dir, 'tags.xlsx'), zip('xl/worksheets/sheet1.xml', Buffer.from(`<worksheet><sheetData>${'<row><c><v>1</v></c></row>'.repeat(4e5)}</sheetData></worksheet>`)));
+    fs.writeFileSync(path.join(dir, 'long.txt'), '1 x wedge monitor for the singer, and '.repeat(8e5));
+    await upload(path.join(dir, 'ok.docx')); assert.equal((await found()).length, 1); await page.click('#mClose');
+    for (const f of ['huge.docx', 'tags.xlsx', 'long.txt']) { const t = Date.now(); await upload(path.join(dir, f)); if (f !== 'long.txt') assert.match(await page.textContent('#rpMsg'), /too large/); assert.ok(Date.now() - t < 6000, `${f} took ${Date.now() - t} ms`); await page.click('#mClose'); }
+    ok('harmful files are turned away quickly');
+
     // A StageQ rig comes in, one light is placed on a stage photo, and the positions go back.
     const backdrop = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 64; c.height = 32; c.getContext('2d').fillRect(0, 0, 64, 32); return c.toDataURL('image/jpeg'); });
     const rig = { format: 'stageq-lighting', version: 1, name: 'E2E rig', scenes: [{ id: 'sc-1', name: 'Look' }], fixtures: [
@@ -189,7 +244,7 @@ const ok = (t) => console.log(`ok  ${t}`);
     assert.equal(await page.inputValue('#plotName'), 'E2E plot');
     ok('offers a new version, updates to it and keeps the plot');
 
-    assert.deepEqual(errors, []);
+    assert.deepEqual(errors.filter((e) => !/ERR_INTERNET_DISCONNECTED .*version\.json/.test(e)), []); // the update check, while it was offline on purpose
     ok('no errors in the page');
   } finally { await browser.close(); server.close(); }
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -1,0 +1,337 @@
+/* ---------- Reading a tech rider: rows of text in, a list of gear out ----------
+   No page or app code in here, so it can be tested on its own (test/rider.test.js).
+   A row is {cells:[{t,x,w}], tbl, big, bullet}: x and w only from PDFs, tbl only from real tables. */
+const RiderRead = (() => {
+  const SECTS = { inputs: 'Inputs', monitors: 'Monitors', pa: 'PA', backline: 'Band', lighting: 'Lighting', video: 'Video & drapes', staging: 'Staging', power: 'Power & tech' };
+  // What a thing becomes when the rider only says where it belongs.
+  const FALLBACK = { inputs: 'inst', monitors: 'wedge', pa: 'main', backline: 'block', lighting: 'par', video: 'block', staging: 'block', power: 'power', '': 'block' };
+
+  // First match wins, so the specific ones come first. [pattern, built-in item, section]
+  const GEAR = [
+    [/drum\s*(riser|platform)|\brisers?\b|\bpodests?\b/, 'riser', 'staging'], [/drum\s*fill/, 'drumfill', 'monitors'], [/drum\s*(rug|carpet|mat)|\brugs?\b|\bcarpets?\b/, 'zone', 'staging'],
+    [/drum\s*(shield|screen)|plexi/, 'wall', 'staging'], [/throne|drum\s*(stool|seat)/, 'throne', 'backline'],
+    [/side\s*-?\s*fills?/, 'sidefill', 'monitors'], [/front\s*-?\s*fills?/, 'ffill', 'pa'], [/\biems?\b|in[\s-]?ears?|\bpsm\s?\d+|\bp16\b|personal mix/, 'iem', 'monitors'],
+    [/confidence|teleprompter|prompter|comfort monitor/, 'tv', 'video'], [/\bwedges?\b|(floor|stage|foldback)\s+monitors?|\bfoldbacks?\b/, 'wedge', 'monitors'],
+    [/follow\s*-?\s*spots?/, 'follow', 'lighting'], [/lighting (desk|console|control|board)|light board|\blx (desk|console)|grand\s?ma|\bma[23]\b|avolites|chamsys|\bhog\s?4/, 'ldesk', 'lighting'],
+    [/dimmers?/, 'dimmer', 'lighting'], [/haz(e|er|ers)\b|(fog|smoke)( machines?|gers?)?\b|foggers?/, 'hazer', 'lighting'],
+    [/blinders?|molefay|mole\b/, 'blinder', 'lighting'], [/strobes?|atomic\s?3000/, 'strobe', 'lighting'], [/uplight(s|er|ers)?|up-light(s|ers)?/, 'uplight', 'lighting'],
+    [/truss\s*(tower|totem)s?|totems?/, 'tower', 'lighting'], [/truss(es|ing)?\b/, 'truss', 'lighting'], [/light(ing)?\s*(stand|tree)s?|t-?bars?\b/, 'lstand', 'lighting'],
+    [/(led|pixel)\s*(bar|batten|strip)s?|battens?|cyc\s*lights?/, 'lbar', 'lighting'], [/light(ing)?\s*(bar|pipe)s?|electrics\b/, 'pipe', 'lighting'],
+    [/(moving|mover).*wash|wash\s*mov|mac aura|wash\s*(light|fixture)s?/, 'wash', 'lighting'], [/(moving|mover).*beam|beam\s*(light|fixture|moving)|sharpy/, 'lbeam', 'lighting'], [/moving\s*(head|light|spot)s?|\bmovers?\b|spot\s*(light|fixture|moving)/, 'mspot', 'lighting'],
+    [/fresnels?/, 'fres', 'lighting'], [/lekos?|ellipsoidals?|source\s?(four|4)|profile\s*(spot|light|fixture)s?|\bprofiles\b/, 'ellip', 'lighting'], [/\bpars?\b|par\s?-?\s?(can|64|56|38)s?|par\s?cans?/, 'par', 'lighting'],
+    [/(led|video)\s*(wall|screen|panel)s?/, 'ledwall', 'video'], [/projectors?/, 'projector', 'video'], [/(projection|projector)\s*screens?|\bscreens?\b/, 'screen', 'video'], [/back\s?drops?|drap(e|es|ing)\b|curtains?|\bcyc(lorama)?\b/, 'drape', 'video'],
+    [/banners?|scrims?/, 'banner', 'video'], [/\btvs?\b|television|displays?\b/, 'tv', 'video'], [/cameras?/, 'camera', 'video'],
+    [/sub\s?-?woofers?|\bsubs?\b/, 'sub', 'pa'], [/delay\s*(tower|speaker|stack)s?/, 'delay', 'pa'], [/line\s*array|flown (pa|speaker|main)s?/, 'flown', 'pa'],
+    [/stage\s*box(es)?|\bsnakes?\b|multi-?core|\bdl(16|32|153|155)\b/, 'snake', 'inputs'],
+    [/bass\s*(guitar\s*)?(amp|cab|rig|head|combo|stack)|ampeg|\bsvt\b|markbass|aguilar|darkglass|gallien|hartke|ashdown|trace elliot|\b8\s?x\s?10\b/, 'bassamp', 'backline'],
+    [/(guitar|gtr|gui?t)\.?\s*(amp|cab|rig|head|combo|stack)|\bfender\b.*(twin|deluxe|reverb|hot\s?rod|princeton|bassman|blues)|(twin|deluxe)\s*reverb|marshall|\bvox\s?ac|\bac\s?(15|30)\b|mesa\s?boogie|\bjcm\s?\d+|\bjc-?\s?120|jazz chorus|\b[124]\s?x\s?12\b/, 'gtramp', 'backline'],
+    [/leslie/, 'gtramp', 'backline'], [/hammond|\borgans?\b/, 'organ', 'backline'], [/(digital|stage|electric)\s*pianos?|keyboards?\b(?!\s*stand)|\bsynth(s|esi[sz]ers?)?\b|\bnord\b|\brhodes\b|\bwurli\w*|\bkorg\b|\bmoog\b|\bkeys\b/, 'keys', 'backline'],
+    [/pianos?\b|steinway/, 'piano', 'backline'], [/congas?|bongos?|timbales?|caj[oó]ns?|djembes?|percussion/, 'perc', 'backline'],
+    [/kick\s*drums?|bass\s*drums?|^kick$/, 'kick', 'backline'], [/snare(\s*drums?)?\b/, 'snare', 'backline'], [/floor\s*toms?/, 'ftom', 'backline'], [/(rack\s*)?\btoms?\b/, 'rtom', 'backline'], [/hi-?\s?hats?/, 'hh', 'backline'], [/cymbals?|\bcrash\b|\bchina\b|\bride\b/, 'cym', 'backline'],
+    [/drum\s*-?\s*(kit|set)s?|\bdrums\b|\b[4-9]\s*-?\s*(piece|pc)\b.*(drum|kit)|(yamaha|\bdw\b|pearl|tama|gretsch|ludwig|sonor|mapex).*(kit|maple|birch|custom)/, 'kit', 'backline'],
+    [/\bamp(s|lifiers?)?\b|\bcombos?\b/, 'gtramp', 'backline'], [/\b(vocalist|singer)s?\b/, 'vocalist', 'backline'], [/\b(guitarist|bassist|drummer|keyboardist|musician|dancer|player|performer)s?\b/, 'musician', 'backline'],
+    [/music\s*stands?/, 'mstand', 'staging'], [/lecterns?|podiums?(?!\s*mic)/, 'lectern', 'staging'], [/pulpits?/, 'pulpit', 'staging'], [/ramps?\b/, 'ramp', 'staging'], [/stairs?|\bsteps\b/, 'stairs', 'staging'], [/chairs?|stools?/, 'chair', 'staging'], [/\btables?\b/, 'table', 'staging'],
+    [/stage\s*(deck|section)s?|decking/, 'deck', 'staging'], [/barricades?|crowd barriers?/, 'barricade', 'staging'], [/tents?|gazebos?|marquees?/, 'tent', 'staging'],
+    [/generators?|\bgenn(y|ies)\b/, 'generator', 'power'], [/distros?\b|power distribution/, 'distro', 'power'], [/power\s*(strip|bar)s?|extension (cord|lead|cable)s?|multi-?\s?plugs?/, 'strip', 'power'], [/power\s*(drop|outlet|socket|point|supply|feed)s?|\b(quad box|edison|outlets?|sockets?)(es)?\b|\d+\s*a(mp)?\b.*(phase|supply|circuit)|circuits?\b/, 'power', 'power'],
+    [/talk\s?back/, 'tb', 'inputs'], [/stereo\s*di\b/, 'sdi', 'inputs'], [/\bd\.?i\.?s?\b(\s*box(es)?)?|direct\s*box(es)?|\bj48\b|\bjdi\b/, 'di', 'inputs'],
+    [/head\s?sets?|lava?l?i?ers?\b|\blavs?\b/, 'headset', 'inputs'], [/(wireless|radio|rf)\s*(\w+\s*)?(mics?|microphones?|handhelds?|vocals?)|handheld\s*(wireless|radio)|\b(ulx|slx|blx|qlx)-?d?\b/, 'wvox', 'inputs'],
+    [/choir\s*mics?/, 'choir', 'inputs'], [/(podium|lectern|gooseneck)\s*mics?/, 'podium', 'inputs'], [/(crowd|audience|ambien\w+)\s*mics?/, 'amb', 'inputs'], [/\be\s?604\b|clip[\s-]?on|\b4099\b|beta\s?98/, 'clip', 'inputs'],
+    [/\b(sm|beta)\s?-?\s?58a?\b|\be\s?[89][3-6]5\b|\bkms\s?10\d|\bbeta\s?87|(vocal|vox)\s*(mics?|microphones?)/, 'vox', 'inputs'], [/\bsm\s?-?\s?(57|81|7b?)\b|\bbeta\s?-?\s?(52|57|91)a?\b|\bmd\s?421|\be\s?(602|609|901|902|906|914)\b|\bd\s?112|\bakg\b|\bm88\b|\bmics?\b|\bmicrophones?\b|condensers?/, 'inst', 'inputs'],
+    [/laptops?|playback|macbook/, 'playback', 'inputs'],
+    [/(sound|audio|mixing|foh|digital|monitor)\s*(desk|console|board|mixer)|\bmixers?\b|\bconsoles?\b|\bfoh\b|\b(m32|x32|cl5|ql5|sd\d+|sq-?\d|dlive|avantis)\b/, 'foh', 'pa'],
+    [/\bpa\s*(system|speaker)?s?\b|loud\s?speakers?|speakers?\b|\bmains?\b/, 'main', 'pa'], [/pedal\s?boards?/, 'block', 'backline'], [/\bmonitors?\b/, 'wedge', 'monitors'],
+  ];
+  const SIZE = { pedalboard: { w: .7, h: .4, tall: .12 } };
+  const SMALL = /\b(cables?|leads?|xlrs?|tape|gaff\w*|batter(y|ies)|towels?|water|clips?|adapt[eo]rs?|strings?|picks?|sticks?|spares?|(mic|microphone|boom|keyboard|guitar|x)\s*stands?|stands? for|booms?)\b/i;
+  const NEVER = /\b(no|not|without|never|don'?t|do not|cannot|can'?t|isn'?t)\b/i;
+  const WORDS = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12 };
+  const NOTQTY = /^(-|\/|["'”’′″]|ch\b|chan|way\b|k?w\b|k?va\b|amps?\b(?!\s*(\(|$|for))|a\b|ph(ase)?\b|v\b|volts?|hz|mm\b|cm\b|m\b|ft\b|feet|foot|in\b|inch|inputs?\b|outputs?\b|sp(ace)?\b|u\b|(st|nd|rd|th)\b|piece|pc\b|string|octave|key\b|note\b|hours?|hrs?|min|people|persons?|crew|days?|weeks?|am\b|pm\b|%|\+|°)/i;
+
+  const tidy = (s) => String(s == null ? '' : s).replace(/[\u0000-\u001f\u00a0\s]+/g, ' ').trim();
+  const cut = (s, n) => s.length <= n ? s : s.slice(0, n).replace(/\s+\S*$/, '') || s.slice(0, n);
+
+  /* What is this? Section words settle the ones that mean different things in different places. */
+  function guess(text, sect) {
+    const s = tidy(text).toLowerCase(); if (!s) return null;
+    if (sect === 'video' && /monitors?\b/.test(s)) return { base: 'tv', sect };
+    if (sect === 'lighting') { if (/\b(desk|console|board)\b/.test(s)) return { base: 'ldesk', sect }; if (/distro|dimm/.test(s)) return { base: 'dimmer', sect }; if (/\bspots?\b/.test(s) && !/follow/.test(s)) return { base: 'mspot', sect }; if (/\bwash(es)?\b/.test(s)) return { base: 'wash', sect }; if (/\bbeams?\b/.test(s)) return { base: 'lbeam', sect }; }
+    if (sect === 'backline' && /\bbass(es)?\b/.test(s) && /amp|cab|head/.test(s)) return { base: 'bassamp', sect };
+    for (const [re, base, own] of GEAR) if (re.test(s)) return { base, sect: own, hit: s.match(re)[0] };
+    return null;
+  }
+
+  /* An input channel: the mic decides, then the source. */
+  function guessInput(source, mic, stand) {
+    const m = tidy(mic).toLowerCase(), s = tidy(source).toLowerCase(), st = tidy(stand).toLowerCase(), all = `${s} ${m}`;
+    const stereo = /stereo|\bst\b|\bl\s*[/&+]\s*r\b/.test(all);
+    if (/talk\s?back/.test(all)) return 'tb';
+    if (/head\s?set|\blav|lapel/.test(`${all} ${st}`)) return 'headset';
+    if (/wireless|radio|\brf\b|\b[uqsbg]lx/.test(all) && !/\bdi\b/.test(m) && !/guitar|gtr|bass/.test(s)) return 'wvox';
+    if (/playback|tracks?\b|laptop|computer|ableton|ipad|\bclick\b|backing|\bdj\b|video audio/.test(s) || /laptop/.test(m)) return 'playback';
+    if (/\bd\.?i\.?\b|direct|\bj48\b|\bjdi\b|\bline\b|\bxlr\b/.test(m)) return stereo ? 'sdi' : 'di';
+    if (/podium|lectern|pulpit|gooseneck/.test(`${all} ${st}`)) return 'podium';
+    if (/choir/.test(s)) return 'choir';
+    if (/crowd|audience|ambien|\bamb\b/.test(s)) return 'amb';
+    if (/clip|\be\s?604|4099|beta\s?98|\bd-?vote/.test(`${m} ${st}`)) return 'clip';
+    if (/\bvox\b|vocal|\bvoc\b|\bbvs?\b|\bsing(er|ers)?\b|\bmc\b|speech|speaker/.test(s) || /(sm|beta)\s?-?58|\bkms/.test(m)) return 'vox';
+    if (m) return 'inst';
+    if (/\bkeys?\b|keyboard|synth|piano|nord|\bbass\b(?! drum)|acoustic|\bpad\b|spd|sampler|fiddle|violin/.test(s)) return stereo || /keys|keyboard|synth|piano|nord/.test(s) ? 'sdi' : 'di';
+    return 'inst';
+  }
+  const STAND = [[/clip/, 'Clip'], [/goose/, 'Gooseneck'], [/hand/, 'Handheld'], [/head/, 'Headset'], [/tall|long|large|high/, 'Tall boom'], [/short|small|low|mini/, 'Short boom'], [/straight|round|upright/, 'Straight stand'], [/desk|table/, 'Desk stand'], [/port/, 'Kick port'], [/inside|in(ternal)?$|pillow/, 'Inside drum'], [/^d\.?i\.?$/, 'DI'], [/boom/, 'Tall boom']];
+  function stand(v) { const s = tidy(v).toLowerCase(); if (!s || /^(-|n\/?a|none|no|x|y|yes)$/.test(s)) return ''; const f = STAND.find(([re]) => re.test(s)); return f ? f[1] : 'Other'; }
+  const yes = (v) => { const s = tidy(v).toLowerCase(); return !!s && !/^(n|no|-|–|0|off|false|n\/a)$/.test(s); };
+
+  /* "2 x Shure SM58 (with clips)" -> 2, "Shure SM58", "with clips" */
+  function qtyOf(text) {
+    let s = tidy(text).replace(/^[•●▪■◦·*–—➢✓-]+\s*/, ''), m;
+    if ((m = s.match(/^\(?(\d{1,3})\)?\s*(?:pairs?|prs?)\b\.?\s*(?:of\s+)?(.+)/i))) return { qty: +m[1] * 2, rest: m[2], said: true };
+    if ((m = s.match(/^(\d{1,3})\s*[x×]\s*(?=\d+(?:[.,]\d+)?\s*(?:'|’|ft|feet|m\b|meter|metre))(.+)/i)) && /truss|pipe|bar\b|drape|section/i.test(m[2]) && !/^\S+\s*[x×]/i.test(m[2])) return { qty: +m[1], rest: m[2], said: true };
+    if ((m = s.match(/^\(?(\d{1,3})\)?\s*(?:[x×]|no\.|pcs?\.?|off|units?|sets?(?: of)?)\s+(?=\S)(.+)/i)) && !/^\d+(?:[.,]\d+)?\s*(?:'|’|ft|feet|m\b|["”]|\w*\s*(?:riser|stage|platform|deck)|[x×]\s*\d+\s*(?:'|ft|m\b))/i.test(m[2])) return { qty: +m[1], rest: m[2], said: true };
+    if ((m = s.match(/^\(?(\d{1,3})[x×]\s?(?=[a-z])(.+)/i))) return { qty: +m[1], rest: m[2], said: true };
+    if ((m = s.match(/^\((\d{1,3})\)\s*(.+)/))) return { qty: +m[1], rest: m[2], said: true };
+    if ((m = s.match(/^(\d{1,3})\s+(.+)/)) && !NOTQTY.test(m[2]) && !/^[x×]\s*\d/i.test(m[2])) return { qty: +m[1], rest: m[2], said: true };
+    if ((m = s.match(/^(a pair of)\s+(.+)/i))) return { qty: 2, rest: m[2], said: true };
+    if ((m = s.match(/^(a|an|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\s+(?:\(\d+\)\s*)?(.+)/i))) return { qty: WORDS[m[1].toLowerCase()], rest: m[2], said: true };
+    if ((m = s.match(/^(.+?)\s*[-–:(]?\s*(?:[x×]\s*(\d{1,3})|\(\s*[x×]?\s*(\d{1,3})\s*[x×]?\s*\))\)?$/i)) && !/\d\s*(?:'|ft|m|")?$/.test(m[1])) return { qty: +(m[2] || m[3]), rest: m[1], said: true };
+    if ((m = s.match(/^([^:]{3,}):\s*(\d{1,2})$/))) return { qty: +m[2], rest: m[1], said: true };
+    return { qty: 1, rest: s, said: false };
+  }
+  function nameOf(text) {
+    let s = tidy(text).replace(/^(of|the|good|quality|high-quality|professional)\s+/i, ''), notes = '';
+    const m = s.match(/^(.{3,}?)\s*(?:\(|;|,|:\s| [-–—] |\s(?=(?:with|incl|including|for|from|on|to be|w\/|must|should|minimum|or (?:similar|equivalent|better))\b))(.*)$/i);
+    if (m) { s = m[1]; notes = text.slice(text.indexOf(m[1]) + m[1].length).replace(/^[\s(;,:–—-]+/, '').trim(); if (!notes.includes('(')) notes = notes.replace(/\)/, ''); }
+    s = s.replace(/[\s.,:;–-]+$/, '');
+    return { name: cut(s.charAt(0).toUpperCase() + s.slice(1), 60), notes: cut(notes, 200) };
+  }
+
+  /* 8' x 8' x 1', 2.4 x 2.4 m, 10 ft. Metres out. Speaker counts such as 4x12 are not sizes. */
+  const UNIT = `(mm|cm|m|met(?:er|re)s?|ft|feet|foot|in(?:ch(?:es)?)?|'|’|′|"|”|″)?`;
+  const RE_SIZE = new RegExp(`(\\d+(?:[.,]\\d+)?)\\s*${UNIT}(?:\\s*(\\d+)\\s*(?:"|”|in))?\\s*(?:x|×|by)\\s*(\\d+(?:[.,]\\d+)?)\\s*${UNIT}(?:\\s*(\\d+)\\s*(?:"|”|in))?(?:\\s*(?:x|×|by)\\s*(\\d+(?:[.,]\\d+)?)\\s*${UNIT})?(?![\\w])`, 'i');
+  const RE_LEN = /(\d+(?:[.,]\d+)?)\s*(mm|cm|m|met(?:er|re)s?|ft|feet|foot|'|’)(?![\w])/i;
+  const toM = (n, u, inches) => { const v = parseFloat(String(n).replace(',', '.')), k = (u || '').toLowerCase(); const f = /^mm/.test(k) ? .001 : /^cm/.test(k) ? .01 : /^m/.test(k) ? 1 : /^(ft|f|'|’|′)/.test(k) ? .3048 : .0254; return v * f + (inches ? inches * .0254 : 0); };
+  function sizeOf(text, base, column) {
+    const s = tidy(text), big = ['riser', 'deck', 'zone', 'screen', 'ledwall', 'table', 'drape', 'banner', 'tent', 'block', 'ramp'].includes(base), m = s.match(RE_SIZE), ok = (v, d) => v >= .05 && v <= 60 ? Math.round(v * 100) / 100 : d;
+    if (m) {
+      const any = m[2] || m[5] || m[8]; if (!any && !big && !column) return {};
+      const u = any || (+m[1] > 5 || +m[4] > 5 ? 'ft' : 'm'); if (/^(in|"|”|″)/.test(u) && !column && !big) return {};
+      const a = ok(toM(m[1], m[2] || u, m[3])), b = ok(toM(m[4], m[5] || u, m[6])), c = m[7] && ok(toM(m[7], m[8] || u));
+      if (!a || !b) return {};
+      return ['screen', 'ledwall', 'drape', 'banner'].includes(base) ? { w: a, tall: b } : { w: a, h: b, ...(c ? { tall: c } : {}) };
+    }
+    const l = s.match(RE_LEN); if (l && (['truss', 'pipe', 'drape', 'ledwall', 'screen', 'lbar', 'barricade', 'table', 'tower'].includes(base) || column)) { const v = ok(toM(l[1], l[2])); if (v) return base === 'tower' ? { tall: v } : { w: v }; }
+    return {};
+  }
+
+  const HEADS = [
+    ['inputs', /^(channel|input|patch|mic(rophone)?|audio input)s?\s*(\/?\s*(mic(rophone)?|di|input|channel|patch)s?)?\s*(list|patch|sheet|plot|requirements)?$/], ['monitors', /monitor|in[\s-]?ear|\biem|foldback/], ['lighting', /light|\blx\b/], ['video', /video|visual|projection|screens?\b|^set$|scenery|media/],
+    ['hosp', /hospitality|catering|dressing|green\s?room|meals?|refreshments|accommodation|rider extras/], ['crew', /\bcrew\b|personnel|labou?r|parking|access|load[\s-]?(in|out)|security|merch|payment|insurance|cancel/], ['sched', /schedule|timetable|run(ning)? (order|sheet)|timings?/], ['contacts', /contacts?\b/],
+    ['backline', /back\s?line|instruments?\b|band (gear|equipment|setup)|^(the )?band$|^drums?$|^(guitars?|bass|keys|keyboards)$/], ['pa', /\bp\.?a\.?\b|front of house|\bfoh\b|sound (system|reinforcement|requirements)|^(audio|sound)$|consoles?$/],
+    ['power', /power|electric/], ['plot', /stage plot|plan$/], ['staging', /stag(e|ing)|risers?|furniture/], ['other', /^(other|general|notes?|misc|additional|special|introduction|about|important)/],
+  ];
+  const headSect = (t) => { const s = tidy(t).toLowerCase().replace(/^(\d+[.)]|[a-z][.)]|[ivx]+\.)\s*/, '').replace(/[:.\s]+$/, '').replace(/\b(technical|tech|requirements?|specifications?|specs?|needs|details)\b/g, '').trim(); if (!s) return ''; const f = HEADS.find(([, re]) => re.test(s)); return f ? f[0] : ''; };
+  const QUIET = ['hosp', 'crew', 'sched', 'contacts', 'plot', 'other']; // read for notes, not for gear
+
+  const COLS = [
+    ['p48', /^(\+?48\s?v?|phantom( power)?)$/], ['ch', /^(ch|chan|channel|ch(annel)?\.?\s*(no|number|#)|input\s*(#|no))\.?$/], ['num', /^(#|no|nr|num(ber)?)\.?$/], ['qty', /^(qty|quantity|quant|amount|count|how many|pcs|units)\.?$/],
+    ['mic', /^(mic(rophone)?s?(\s*(\/|or|&)\s*(di|line|d\.i\.|input))?|di\s*\/\s*mic|preferred mic|mic (type|model)|capture|transducer)$/], ['source', /^(source|instrument|input( name| source)?|signal|channel name)$/], ['stand', /^(stand|mic stand|stands?\s*(\/|or)\s*(mount|clip)|stand type|mount(ed)?)$/],
+    ['mix', /^(mix|aux|mon(itor)? mix|send|mix\s*(#|no))\.?$/], ['who', /^(monitor|who( for)?|for|position|performer|musician|artist|location)$/], ['unit', /^unit$/], ['fixture', /^(fixture|light|luminaire)s?$/],
+    ['item', /^(item|equipment|gear|description|product|article|what you need)s?$/], ['make', /^(make|model|brand|make\s*(\/|and|&|or)\s*model|manufacturer|preferred( make)?)$/], ['type', /^(type|kind)$/], ['size', /^(size|dimensions?|w\s*x\s*d.*)$/],
+    ['notes', /^(notes?|comments?|remarks?|info|purpose|supplied by|provided by)$/], ['detail', /^(details?|answer|your answer)$/], ['role', /^(role|position held|title)$/], ['name', /^name$/], ['phone', /^(phone|tel(ephone)?|mobile|cell)$/], ['email', /^e-?mail$/], ['time', /^time$/], ['what', /^what$/], ['topic', /^(topic|show)$/],
+  ];
+  // One letter wrong, as when a picture is read: "lnstrument", "Mic/Dl".
+  const PLAIN = ['instrument', 'source', 'channel', 'input', 'mic/di', 'microphone', 'stand', 'notes', 'position', 'monitor', 'type', 'item', 'quantity', 'make', 'model', 'description', 'comments', 'fixture'];
+  const near = (a, b) => { if (Math.abs(a.length - b.length) > 1) return false; let i = 0, j = 0, off = 0; while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++off > 1) return false; if (a.length >= b.length) i++; if (b.length >= a.length) j++; } return off + (a.length - i) + (b.length - j) <= 1; };
+  function header(cells, low) {
+    if (low) cells = cells.map((c) => { const s = tidy(c.t).toLowerCase(), w = s.length > 3 && s.length < 14 && PLAIN.find((x) => near(s, x)); return w ? { ...c, t: w } : c; });
+    if (cells.filter((c) => c.t).length < 2) return null;
+    const used = new Set(), cols = [];
+    cells.forEach((c, i) => { const s = tidy(c.t).toLowerCase().replace(/\s*\((m|ft|x|y\/n|w x d.*)\)$/, ''); const f = s && COLS.find(([k, re]) => !used.has(k) && re.test(s)); if (f) { used.add(f[0]); cols.push({ k: f[0], i, x: c.x, w: c.w }); } else if (s) cols.push({ k: '', i, x: c.x, w: c.w }); });
+    const named = cols.filter((c) => c.k), has = (...k) => k.some((x) => used.has(x)); if (named.length < 2 || named.length < cols.length / 2) return null;
+    const num = cols.find((c) => c.k === 'num'); if (num) { num.k = has('mic', 'source', 'stand') ? 'ch' : 'qty'; used.add(num.k); }
+    let kind = '';
+    if (has('phone', 'email')) kind = 'contacts'; else if (has('topic') && has('detail')) kind = 'topic'; else if (has('unit') && has('fixture')) kind = 'fixtures'; else if (has('time') && has('what', 'item', 'notes')) kind = 'sched'; else if (has('mix')) kind = 'mons';
+    else if (has('mic', 'source', 'stand') && (has('ch') || has('source') && has('mic', 'stand')) && !has('qty')) kind = 'inputs'; else if (has('item') && has('detail')) kind = 'kv'; else if (has('qty', 'make', 'type', 'size', 'notes') && has('item', 'fixture', 'make', 'source', 'type', 'mic')) kind = 'gear'; else if (has('ch')) kind = 'inputs';
+    // A column with a heading of its own kind, or one that was hard to read: fill the gap that matters, from the left.
+    const gap = (k) => { const c = !has(k) && cols.find((x) => !x.k); if (c) { c.k = k; used.add(k); } };
+    if (kind === 'inputs' && !has('item', 'name')) { gap('source'); gap('mic'); } else if (kind === 'mons' && !has('source', 'item', 'name')) gap('who');
+    return kind ? { kind, cols, sect: '' } : null;
+  }
+  function byColumn(row, T, tbl) {
+    const o = {};
+    for (let i = 0; i < row.cells.length; i++) {
+      const c = row.cells[i]; if (!c.t) continue; let col;
+      if (tbl) col = T.cols.find((k) => k.i === i);
+      else { let best = 0; for (const k of T.cols) { const ov = Math.min(c.x + c.w, k.x + k.w) - Math.max(c.x, k.x); if (ov > best) { best = ov; col = k; } } if (!col) for (const k of T.cols) if (k.x <= c.x + 4) col = k; if (!col) col = T.cols[0]; }
+      if (col && col.k) o[col.k] = o[col.k] ? `${o[col.k]} ${c.t}` : c.t;
+    }
+    return o;
+  }
+
+  function collector() {
+    const out = { act: '', event: '', date: '', contacts: [], sched: [], text: {}, items: [], left: [], rows: 0 };
+    const put = (i) => { i.qty = Math.max(1, Math.min(200, Math.round(i.qty) || 1)); out.items.push(i); return i; };
+    function input(o) {
+      let source = tidy(o.source || o.item || o.name); const m = !o.ch && source.match(/^(\d{1,2}(?:\s*[-/&]\s*\d{1,2})?)\s+(\D.*)$/); if (m) { source = m[2]; o = { ...o, ch: m[1] }; }
+      const mic = tidy(o.mic || o.make || o.type); if (!source && !mic) return;
+      const base = o.base || guessInput(source, mic, o.stand), st = stand(o.stand), notes = [tidy(o.notes), st === 'Other' ? tidy(o.stand) : ''].filter(Boolean).join('. ');
+      put({ sect: 'inputs', base, qty: +o.qty || 1, name: cut(source || mic, 60), make: cut(source ? mic : '', 120), ch: tidy(o.ch).replace(/^ch\w*\.?\s*/i, '').slice(0, 12), stand: st || (/\b(oh|over\s?heads?)\b/i.test(source) ? 'Tall boom' : ''), p48: yes(o.p48), notes: cut(notes, 200), state: 'sure', src: '' });
+    }
+    function mon(o) {
+      const who = tidy(o.who || o.source || o.name || o.item), type = tidy(o.type || o.make); if (!who && !type) return; const g = guess(type, 'monitors') || guess(who, 'monitors'), base = o.base || (g && g.sect === 'monitors' ? g.base : 'wedge');
+      put({ sect: 'monitors', base, qty: +o.qty || qtyOf(type).qty || 1, name: cut(who || type, 60), make: cut(who && type && !/^\W*(\d+\s*x?\s*)?(wedges?|iem( packs?)?|in[\s-]?ears?|side\s?fills?|drum\s?fills?)$/i.test(type) ? type : '', 120), mix: tidy(o.mix).replace(/^mix\s*/i, '').slice(0, 12), notes: cut(tidy(o.notes), 200), state: 'sure', src: '' });
+    }
+    function gear(o, sect, src) {
+      let item = tidy(o.item || o.fixture || o.source || o.type || o.mic).slice(0, 400), make = tidy(o.make).slice(0, 400); if (!item && make) { item = make; make = ''; } if (!item) return;
+      const q = qtyOf(item), said = parseInt(tidy(o.qty), 10), n = nameOf(q.rest), g = o.base ? { base: o.base, sect } : guess(n.name, sect) || guess(`${q.rest} ${make}`, sect);
+      if (!g && !sect) { out.left.push(src || item); return; }
+      const base = g ? g.base : FALLBACK[sect], small = !o.base && SMALL.test(n.name) && !(g && /^(mstand|lstand|strip|vox|inst|clip|podium)$/.test(g.base) && !/stands?\b/i.test(n.name.replace(/music stands?/i, '')));
+      const dim = sizeOf(`${o.size || q.rest}`, base, !!o.size); if (dim.w && !o.size) n.name = tidy(n.name.replace(RE_SIZE, ' ').replace(RE_LEN, ' ')).replace(/^\W+|[\s,(–-]+$/g, '').replace(/^./, (c) => c.toUpperCase()) || n.name;
+      const extra = /pedal\s?board/i.test(item) ? SIZE.pedalboard : {};
+      put({ sect: g && !(sect && FALLBACK[sect] === 'block' && !g.sect) ? g.sect || sect : sect, base, qty: said > 0 ? said : /^0/.test(tidy(o.qty)) ? 1 : q.qty, name: n.name, make: cut(make, 120), notes: cut([n.notes, tidy(o.notes)].filter(Boolean).join('. '), 200), ...extra, ...dim,
+        state: small ? 'off' : g ? 'sure' : 'check', why: small ? 'Small item, not usually on a plot' : g ? '' : 'Not sure what this looks like', src: src || '' });
+    }
+    return { out, put, input, mon, gear };
+  }
+
+  const TOPICS = [['stage', /stage|venue|access/], ['pa', /sound|\bpa\b|front of house/], ['lighting', /light/], ['crew', /crew/], ['hosp', /hosp|food|meal/], ['other', /other|anything/]];
+  function topic(out, k, v) {
+    k = tidy(k).toLowerCase(); v = String(v || '').trim(); if (!v) return;
+    if (/^(artist|act|band|production)/.test(k)) out.act = tidy(v); else if (/^event/.test(k)) out.event = tidy(v); else if (/^date/.test(k)) out.date = tidy(v);
+    else { const t = TOPICS.find(([, re]) => re.test(k)); if (t) out.text[t[0]] = [out.text[t[0]], v].filter(Boolean).join('\n'); }
+  }
+
+  // Long paragraphs are read a sentence or so at a time, and nothing is searched that's longer than that.
+  function* shorten(rows) {
+    let n = 0, left = 250000; const till = Date.now() + 4000; rows.cut = !!rows.over;
+    for (const r of rows) {
+      if (++n > 5000 || left < 0 || Date.now() > till) { rows.cut = true; return; }
+      const cells = r.cells.slice(0, 60); for (const c of cells) left -= Math.min(400, String(c.t || '').length) + 4;
+      if (cells.length === 1 && String(cells[0].t).length > 400) for (const t of (String(cells[0].t).slice(0, 40000).match(/[^.!?\n]{1,300}[.!?\n]*/g) || [])) yield { ...r, big: false, cells: [{ ...cells[0], t }] };
+      else yield { ...r, cells: cells.map((c) => ({ ...c, t: String(c.t == null ? '' : c.t).slice(0, 400) })) };
+    }
+  }
+
+  /* Any rider: follow the headings, use tables where there are some, and read lists and sentences for gear. */
+  function fromRows(rows) {
+    const C = collector(), { out } = C, prose = [], fixtures = []; let sect = '', T = null, last = null, title = '';
+    let dot = false;
+    const isHead = (r) => { if (r.cells.length > 1) return ''; const t = r.cells[0].t, words = t.split(/\s+/).length; if (words > 7 || r.bullet && !r.big || qtyOf(t).said && !/^\d+[.)]/.test(t) || /\?$/.test(t)) return ''; const loud = r.big || /:$/.test(t) || !/[a-z]/.test(t) && /[A-Z]{2}/.test(t); return loud || /^(input list|channel list|monitors?|monitor (?:mix(?:es)?|list|requirements)|backline|lighting|staging|power|hospitality|catering|video|schedule|contacts?|crew and access|pa and front of house|video and set|stage and venue|stage plot)$/i.test(t) ? headSect(t) || (r.big ? 'other' : '') : ''; };
+    let low = 0; const unsure = (r) => { for (; low < out.items.length; low++) { const i = out.items[low]; if (r && r.low && i.state === 'sure') { i.state = 'check'; i.why = 'Hard to read in the picture'; i.src = r.cells.map((c) => c.t).join('  '); } } };
+    let before = null;
+    for (const r0 of shorten(rows)) {
+      unsure(before); before = r0;
+      const cells = r0.cells.map((c) => ({ ...c, t: tidy(c.t) })), full = cells.filter((c) => c.t); if (!full.length) { continue; }
+      let r = { ...r0, cells: r0.tbl ? cells : full }; const line = full.map((c) => c.t).join('  ').slice(0, 600);
+      if (/^[•●▪■◦·*➢–-]$/.test(line)) { dot = true; continue; } // a bullet that landed on its own line
+      if (dot) { r.bullet = true; dot = false; }
+      if (/^(example|tip|how to use)s?\s*:/i.test(line)) continue;
+      if (T && (T.tbl || r.tbl) && T.tbl !== r.tbl) T = null;
+      const h = header(r.cells, r.scan); if (h) { T = h; T.tbl = r.tbl; T.sect = sect; last = null; continue; }
+      if (!r.tbl && /^\W*[•●▪■◦·*–-]\W*$/.test(full[0].t) && full.length > 1) { r = { ...r, bullet: true, big: false, cells: r.cells.slice(1) }; full.shift(); }
+      if (full.length === 1) {
+        const own = full[0].t; if (!title && (r.big || !out.items.length && !/[a-z]/.test(own) && /[A-Z]{3}/.test(own)) && !headSect(own) && !/^(technical|tech)?\s*rider\b/i.test(own)) title = own;
+        const inside = T && !r.tbl && full[0].x > T.cols[0].x + 6; // a cell of the table, however large its type
+        const hs = inside ? '' : isHead({ ...r, cells: full }); if (hs) { sect = hs; T = null; const g = guess(full[0].t, sect); if (g && ['kit', 'piano', 'keys'].includes(g.base) && /kit|set|piano/i.test(full[0].t)) C.gear({ item: full[0].t.replace(/:$/, '') }, sect, line); continue; }
+      }
+      if (T) {
+        const o = byColumn(r, T, r.tbl), keys = Object.keys(o); out.rows++;
+        // The rest of a cell that didn't fit on one line.
+        if (!r.tbl && last && keys.length === 1 && !['ch', 'qty', 'mix'].includes(keys[0]) && last.y != null && r.y - last.y < last.h * 1.6 && !qtyOf(line).said) { const it = last.it, k = { source: 'name', item: 'name', who: 'name', mic: 'make', make: 'make', notes: 'notes' }[keys[0]]; if (it && k) it[k] = cut(`${it[k] || ''} ${o[keys[0]]}`.trim(), 200); continue; }
+        if (!r.tbl && full.length === 1 && full[0].t.split(' ').length > 9) { T = null; } else {
+          const n = out.items.length;
+          if (T.kind === 'inputs') C.input(o); else if (T.kind === 'mons') C.mon(o);
+          else if (T.kind === 'gear') { if (!QUIET.includes(T.sect)) C.gear(o, SECTS[T.sect] ? T.sect : '', line); }
+          else if (T.kind === 'fixtures') fixtures.push(o); else if (T.kind === 'contacts') { if (o.name || o.phone || o.email) out.contacts.push({ role: o.role || '', name: o.name || '', phone: o.phone || '', email: o.email || '' }); }
+          else if (T.kind === 'sched') { const w = o.what || o.item || o.notes; if (o.time && w) out.sched.push({ time: o.time, what: w }); } else if (T.kind === 'topic') topic(out, o.topic, o.detail);
+          else if (T.kind === 'kv' && /^\d{1,2}$/.test(o.detail || '') && guess(o.item, 'staging') && !/^steps$/i.test(o.item)) C.gear({ item: o.item, qty: o.detail }, 'staging', line);
+          // Lone numbers are the first thing to get lost in a picture.
+          const it = out.items[n], gone = r.scan && it && it.state === 'sure' && (T.kind === 'gear' && T.cols.some((c) => c.k === 'qty') && !o.qty ? 'count' : T.kind === 'inputs' && T.cols.some((c) => c.k === 'ch') && !it.ch ? 'channel' : ''); if (gone) { it.state = 'check'; it.why = `The ${gone} was hard to read`; it.src = line; }
+          if (['inputs', 'mons'].includes(T.kind) && out.items.length === n && /[a-z]{3}/i.test(line)) out.left.push(line);
+          last = { it: out.items.length > n ? out.items[out.items.length - 1] : null, y: r.y, h: r.h || 10 }; continue;
+        }
+      }
+      if (QUIET.includes(sect)) { if (['hosp', 'crew'].includes(sect)) out.text[sect] = cut([out.text[sect], line].filter(Boolean).join('\n'), 3000); continue; }
+      // "Wedges    4", or "4    Wedges"
+      const real = SECTS[sect] ? sect : ''; const nums = full.map((c) => /^\(?[x×]?\s*\d{1,3}\s*[x×]?\)?$/i.test(c.t));
+      if (full.length === 2 && nums[0] !== nums[1]) { const a = full[nums[0] ? 1 : 0].t, n = parseInt(full[nums[0] ? 0 : 1].t.replace(/\D/g, ''), 10), g = guess(a, real); if (real === 'inputs' && nums[0]) { C.input({ ch: String(n), source: a }); out.rows++; continue; } if (g || real) { C.gear({ item: a, qty: n }, real, line); out.rows++; continue; } }
+      if (real === 'inputs' && !r.tbl) { // an input list typed without a table: "1 Kick Beta 52", "1. Kick - Beta 52"
+        const m = line.match(/^(?:ch(?:annel)?\.?\s*)?(\d{1,2}(?:\s*[-/&]\s*\d{1,2})?)[\s.):–-]+(\D.*)$/i);
+        if (m && !/^\s*[x×]\s/i.test(m[2])) { const p = m[2].split(/\s{2,}|\s[-–—|]\s|\t|:\s/).map(tidy).filter(Boolean); const k = p.length > 1 ? p : m[2].split(/\s+(?=(?:shure|sennheiser|akg|audix|neumann|rode|beta|sm\s?\d|e\s?\d{3}|d\s?112|di\b|xlr\b))/i); C.input({ ch: m[1], source: k[0], mic: k[1], stand: /stand|boom|clip/i.test(k[2] || '') ? k[2] : '', notes: k.slice(/stand|boom|clip/i.test(k[2] || '') ? 3 : 2).join(' ') }); out.rows++; continue; }
+      }
+      for (const c of full) for (const part of split(c.t)) one(part, real, r);
+    }
+    unsure(before); out.cut = !!rows.cut;
+    function one(t, real, r) {
+      const words = t.split(/\s+/).length, q = qtyOf(t), g = guess(q.rest, real), listed = (words <= 14 || q.said && words <= 40 && nameOf(q.rest).name.split(' ').length <= 5) && (q.said || r.bullet || r.tbl || real) && !/[.!?]\s+[A-Z]/.test(t) && !(/[.]$/.test(t) && words > 6 && !q.said) && !/\b(must|shall|should|will|please|provides?|requires?|needs?|is|are|has|have)\b/i.test(q.rest);
+      if (listed && (g || real && (q.said || r.bullet))) { const n = out.items.length; C.gear({ item: t }, real || g.sect, t); const it = out.items[n]; if (it && NEVER.test(t)) { it.state = 'off'; it.why = 'The rider may say no to this'; } else if (it && !q.said && !real) { it.state = 'check'; it.why = it.why || 'Found in a line of text'; } return; }
+      if (g || words > 14) prose.push([t, real]); else if (q.said || r.bullet) out.left.push(t);
+    }
+    // Sentences: only things with a number in front of them, and only if no list already has them.
+    const seen = new Set(out.items.map((i) => i.base));
+    for (const [t, real] of prose) for (const m of t.matchAll(/(?<![\w.,'’-])(\d{1,2}|an?|one|two|three|four|five|six|seven|eight|nine|ten|twelve)(?:\s*[x×]\s*|\s+)(?:\(\d+\)\s*)?((?:[\w'’/-]+\s+){0,3}?[\w'’/-]+)/gi)) {
+      const at = t.slice(m.index + m[0].length - m[2].length), phrase = tidy(at.split(/[,.;:()]|\s(?:and|or|with|for|on|at|to|in|is|are|must|should|will|per|from)\s/i)[0]); if (NOTQTY.test(phrase)) continue;
+      const g = guess(phrase, real); if (!g || seen.has(g.base) || phrase.split(' ').length > 6) continue; seen.add(g.base);
+      const no = NEVER.test(t.slice(Math.max(0, m.index - 40), m.index)); const n = out.items.length; C.gear({ item: g.hit ? phrase.slice(0, phrase.toLowerCase().indexOf(g.hit) + g.hit.length) : phrase, qty: WORDS[m[1].toLowerCase()] || m[1] }, g.sect, t); const it = out.items[n]; if (it && it.state !== 'off') { it.state = no ? 'off' : 'check'; it.why = no ? 'The rider may say no to this' : 'Found in a sentence'; }
+    }
+    // A list of single lights only counts when the rider has no totals for them.
+    if (fixtures.length && !out.items.some((i) => i.sect === 'lighting' && !/truss|bar|tower|stand|desk|haz|dimmer/i.test(i.name))) { const by = new Map(); for (const f of fixtures) { const n = tidy(f.type || f.fixture); if (n) by.set(n, (by.get(n) || 0) + 1); } for (const [n, q] of by) C.gear({ item: n, qty: q }, 'lighting', n); }
+    if (!out.act && title && title.length < 60 && !headSect(title)) out.act = title.replace(/\s*[-–—:|]?\s*(tech(nical)?\s*)?rider.*$/i, '').trim();
+    return finish(out);
+  }
+  /* "2x SM58, 1x Beta 52 and 3 DIs" is three things; "Kick, snare" is left alone. */
+  function split(t) { const p = t.split(/\s*(?:[,;+]|\band\b|&)\s*(?=\(?(?:\d{1,2}\s*(?:[x×]\s*)?|two |three |four |an? )[a-z])/i); return p.length > 1 && p.filter((x) => qtyOf(x).said).length >= p.length - 1 && t.split(/\s+/).length <= 30 && !/\b(must|shall|should|will|please|provides?|requires?|needs?)\b/i.test(t) ? p : [t]; }
+
+  /* StageM's own form (the wizard, or the fillable PDF), where every answer has its place. */
+  function fromForm(f) {
+    const C = collector(), { out } = C, s = f.show || {};
+    for (const k of ['act', 'event', 'date']) out[k] = tidy(s[k]);
+    for (const c of f.contacts || []) if (tidy(c.name) || tidy(c.phone) || tidy(c.email)) out.contacts.push({ role: tidy(c.role), name: tidy(c.name), phone: tidy(c.phone), email: tidy(c.email) });
+    for (const r of f.inputs || []) C.input(r);
+    for (const r of f.monitors || []) C.mon(r);
+    for (const k of ['backline', 'pa', 'lighting', 'video', 'staging', 'power']) for (const r of f[k] || []) C.gear(r, k, '');
+    for (const i of out.items) if (i.state === 'off') { i.state = 'check'; } // it was asked for by hand, so keep it
+    for (const [k, v] of Object.entries(f.notes || {})) if (String(v || '').trim()) out.text[k] = String(v).trim();
+    out.rows = out.items.length;
+    return finish(out);
+  }
+
+  /* Same thing twice becomes one with a bigger count. Channels and mixes stay apart. */
+  function finish(out) {
+    const by = new Map(), items = [];
+    for (const i of out.items) { const k = [i.sect, i.base, i.name.toLowerCase(), i.ch || '', i.mix || '', i.make.toLowerCase(), i.w || '', i.h || ''].join('|'), o = by.get(k); if (o && !(i.sect === 'inputs' && i.ch)) o.qty = Math.min(200, o.qty + i.qty); else { by.set(k, i); items.push(i); } }
+    const order = Object.keys(SECTS); out.items = items.map((i, n) => [i, n]).sort((a, b) => order.indexOf(a[0].sect) - order.indexOf(b[0].sect) || a[1] - b[1]).map((x) => x[0]).slice(0, 400);
+    out.left = [...new Set(out.left)].slice(0, 100);
+    return out;
+  }
+
+  /* Words on a PDF page -> rows. */
+  function pdfRows(pages) {
+    const hs = pages.flat().map((i) => i.h).sort((a, b) => a - b), mid = hs[hs.length >> 1] || 10, rows = [];
+    pages.forEach((all, p) => {
+      // Letters in a picture vary in height, table lines turn into bars, and a 1 can look like an l.
+      const scan = !!all.scan, items = scan ? all.map((i) => ({ ...i, s: /^[lI]$/.test(i.s) ? '1' : i.s.replace(/^[|_[\]{}~]+|[|_[\]{}~]+$/g, '').replace(/^OH([LR])$/, 'OH $1') })).filter((i) => i.s) : all;
+      const lines = []; for (const i of [...items].sort((a, b) => a.y - b.y || a.x - b.x)) { const l = lines[lines.length - 1]; if (l && Math.abs(l.y - i.y) < Math.max(l.h, i.h) * .45) { l.items.push(i); l.h = Math.max(l.h, i.h); } else lines.push({ y: i.y, h: i.h, items: [i] }); }
+      const tall = lines.map((l) => l.h).sort((a, b) => a - b), usual = tall[tall.length >> 1] || 10;
+      for (const l of lines) {
+        const cells = []; for (const i of l.items.sort((a, b) => a.x - b.x)) { const c = cells[cells.length - 1], gap = c ? i.x - (c.x + c.w) : 0; if (c && gap < l.h * .85) { c.t += (gap > l.h * .12 && !/\s$/.test(c.t) && !/^\s/.test(i.s) ? ' ' : '') + i.s; c.w = Math.max(c.w, i.x + i.w - c.x); } else cells.push({ t: i.s, x: i.x, w: i.w }); }
+        rows.push({ page: p, cells, big: l.h > (scan ? usual * 1.25 : mid * 1.18), scan, low: scan && l.items.some((i) => i.conf < 60), bullet: /^\s*[•●▪■◦·*➢–-]\s*\S/.test(cells[0].t), y: p * 1e5 + l.y, h: l.h });
+      }
+    });
+    // Page headers and footers: the same words at the same height on several pages.
+    const key = (r) => `${r.cells.map((c) => c.t).join(' ').replace(/\d+/g, '#')}@${Math.round((r.y - r.page * 1e5) / 4)}`, on = new Map();
+    for (const r of rows) { const k = key(r); on.set(k, (on.get(k) || new Set()).add(r.page)); }
+    return rows.filter((r) => on.get(key(r)).size < 2 || header(r.cells, r.scan));
+  }
+  /* Typed or pasted text. Tabs, bars and runs of spaces are columns. */
+  function textRows(text) {
+    const all = String(text).slice(0, 2e6).replace(/\r\n?/g, '\n').split('\n'), L = all.slice(0, 5000), out = []; let block = 0; out.over = all.length > L.length;
+    for (const l0 of L) { const l = l0.slice(0, 20000), t = l.trimEnd(); if (!t.trim() || /^[\s|:+=-]+$/.test(t)) { if (!t.trim()) block++; continue; }
+      const big = /^#{1,4}\s/.test(t), s = t.replace(/^#{1,4}\s+/, '').replace(/\*\*/g, ''), bar = (s.match(/\|/g) || []).length > 1, tab = s.includes('\t');
+      const parts = bar ? s.replace(/^\s*\||\|\s*$/g, '').split('|') : tab ? s.split('\t') : s.trim().split(/\s{3,}/);
+      if (bar || tab) out.push({ cells: parts.map((x) => ({ t: x })), tbl: `t${block}` });
+      else { let x = 0; const cells = parts.map((p) => { const at = l.indexOf(p, x); x = at + p.length; return { t: p, x: at * 6, w: p.length * 6 }; }); out.push({ cells, big, bullet: /^\s*[•●▪*–-]\s/.test(s), y: out.length * 12, h: 10 }); } }
+    return out;
+  }
+  return { SECTS, FALLBACK, guess, guessInput, qtyOf, sizeOf, fromRows, fromForm, pdfRows, textRows };
+})();
