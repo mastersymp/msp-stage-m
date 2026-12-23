@@ -1,4 +1,32 @@
 {
+  "v1.2.0": {
+    "date": "2026-12-23",
+    "notes": [
+      "Drag the edge of any panel to make it wider or taller. Double-click the edge to reset it",
+      "Show or hide the gear, lists and settings panels, or press F for only the stage",
+      "The stage view fits itself to the space it has, at any window size",
+      "Phones and tablets: the stage stays on screen, with one panel at a time beside or below it"
+    ]
+  },
+  "v1.1.1": {
+    "date": "2026-12-23",
+    "notes": [
+      "Save tells you when the browser's storage is full, and offers a file instead",
+      "The library keeps every plot: no more 100-plot limit",
+      "Each open tab keeps its own unsaved work, and offers it back if the tab was closed",
+      "Damaged plot files no longer leave the drawing blank",
+      "Newer PDF library, and safer input list spreadsheets"
+    ]
+  },
+  "v1.1.0": {
+    "date": "2026-12-23",
+    "notes": [
+      "Photo view: line your plot up on a photo of the real stage, then place lights and trusses where they really hang",
+      "Place lights one tap at a time, or drag them on the photo",
+      "Bring lights in from MSP StageQ and send their positions back",
+      "Save the photo with your plot drawn on it"
+    ]
+  },
   "v1.0.0": {
     "date": "2026-12-23",
     "notes": [
