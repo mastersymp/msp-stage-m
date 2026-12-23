@@ -194,7 +194,7 @@ const HELP_SECTIONS=[
 </ul>
 <p>The Install button goes away once StageM is installed. Open the app once at home before you go to a venue with no signal.</p>
 <p><b>On an iPhone or iPad, and in Safari on a Mac,</b> the installed app starts empty, because Apple keeps it separate from the browser. To bring a plot over, choose <b>Export → Plot file (JSON)</b> in the browser, then <b>Export → Open a plot file…</b> in the app.</p>
-<p><b>Updates.</b> When there is a new version, a bar offers it. Click <b>Update now</b>: the app reloads and your plots stay. To check by hand, click the StageM logo at the top left, then <b>Check for updates</b>. You can turn off the update message and the splash screen there too.</p>
+<p><b>Updates.</b> When there is a new version, a bar offers it. Click <b>Update now</b>: the app reloads and your plots stay. To check by hand, open <b>Settings → About</b> on the right and click <b>Check for updates now</b>. You can turn off the update message and the splash screen there too. Clicking the StageM logo at the top left opens the same settings.</p>
 <p><b>Beta.</b> A version marked Beta has the newest features but has had less testing, so check your exports before a show.</p>`],
 
 ['tips','Tips and fixing problems',`
