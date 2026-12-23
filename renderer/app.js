@@ -517,7 +517,7 @@ function addItem(t){const b=SB(),R=polyBounds(roomPoly());const c=mode==='plan'?
   let x=clamp(c.x,R.x0,R.x1),y=clamp(c.y,R.y0,R.y1);
   const n=plot.items.filter(i=>Math.abs(i.x-x)<.05&&Math.abs(i.y-y)<.05).length;x+=n*.3;y+=n*.3;
   const it=mk(t,r2(snapV(x)),r2(snapV(y)));if(it.z>0){const top=ceilH();if(it.z>top-.3)it.z=r2(Math.max(1,top-.5));}
-  if(TYPES[t].light){if(it.mount==='Floor')setAim(it,'back');else if(t==='blinder')setAim(it,'aud');else setAim(it,'centre');snapToRig(it);}
+  if(TYPES[t].light){if(it.mount==='Floor')setAim(it,'back');else if(gearKind(it)==='blinder')setAim(it,'aud');else setAim(it,'centre');snapToRig(it);}
   if(TYPES[t].input){const same=plot.items.filter(i=>i.t===t).length;if(same)it.label=TYPES[t].label+' '+(same+1);}
   const back=TYPES[t].back||['riser','zone','tent'].includes(TYPES[t].shape);if(back)plot.items.unshift(it);else plot.items.push(it);
   selId=it.id;commit();renderAll();showInspTab('item');toast(TYPES[t].name+(TYPES[t].light&&it.mount!=='Floor'?' added. Drop it on a truss to hang it, then drag the target to aim it.':' added. Drag it into place.'));}
@@ -844,7 +844,7 @@ function elevShape(it,def,w,h){const c=it.color||def.color,box=(x,y,ww,hh,f,o)=>
   switch(def.shape){
     case 'mic':if(it.stand==='Clip'||it.stand==='Inside drum'||it.stand==='Kick port')return `<circle cy="${-h}" r="6" fill="${c}"/>`;return micStand(h,c,/boom/i.test(it.stand||''));
     case 'pmic':return micStand(h,c,false);
-    case 'wmic':return it.t==='headset'||it.stand==='Headset'?`<circle cy="${-h}" r="5" fill="${c}"/>`:`<path d="M0,${-h+6} v16" stroke="#2c3340" stroke-width="5" stroke-linecap="round"/><circle cy="${-h}" r="6.5" fill="${c}"/>`;
+    case 'wmic':return gearKind(it)==='headset'||it.stand==='Headset'?`<circle cy="${-h}" r="5" fill="${c}"/>`:`<path d="M0,${-h+6} v16" stroke="#2c3340" stroke-width="5" stroke-linecap="round"/><circle cy="${-h}" r="6.5" fill="${c}"/>`;
     case 'laptop':return box(-w/2,-h,w,h*.9,c,'rx="2"')+box(-w/2-3,-3,w+6,3,'#8a93a3');
     case 'wedge':return `<path d="M${-w/2},0 H${w/2} L${w*.44},${-h} H${-w*.44} Z" fill="${c}"/>`;
     case 'spk':case 'amp':return B(c,'rx="3"')+(facing()||def.shape==='amp'?`<circle cy="${-h*.3}" r="${Math.min(w*.36,h*.24)}" fill="none" stroke="#fff" stroke-width="3" opacity=".7"/><rect x="${-w*.32}" y="${-h*.88}" width="${w*.64}" height="${h*.2}" rx="3" fill="#fff" opacity=".35"/>`:'');
@@ -852,7 +852,7 @@ function elevShape(it,def,w,h){const c=it.color||def.color,box=(x,y,ww,hh,f,o)=>
     case 'sub':return B(c,'rx="3"')+`<circle cy="${-h/2}" r="${m*.34}" fill="none" stroke="#fff" stroke-width="3" opacity=".7"/>`;
     case 'tv':return `<path d="M${-w*.2},0 H${w*.2} M0,0 V${-h*.5}" stroke="#4a5160" stroke-width="5"/>`+box(-w/2,-h,w,h*.52,c,'rx="2"');
     case 'kit':{const k=Math.min(w/220,h/140);const s=(x,y,ww,hh,f)=>box(x*k-ww*k/2,-y*k,ww*k,hh*k,f,'rx="3"');const cy=(x,y,r)=>`<path d="M${x*k},0 V${-y*k}" stroke="#8a93a3" stroke-width="2"/><ellipse cx="${x*k}" cy="${-y*k}" rx="${r*k}" ry="${3.5*k}" fill="${C.gold}"/>`;return cy(-78,132,30)+cy(70,138,28)+cy(86,92,18)+s(-58,64,46,48,'#2b3e66')+s(-18,96,30,26,'#1d2433')+s(18,96,30,26,'#1d2433')+s(48,70,38,16,'#ece7dc')+`<circle cx="0" cy="${-31*k}" r="${31*k}" fill="${c}" stroke="#d4a800" stroke-width="${3*k}"/>`;}
-    case 'drum':return it.t==='kick'?`<circle cy="${-h/2}" r="${h/2}" fill="${c}" stroke="#8a93a3" stroke-width="3"/>`:`<path d="M${-w*.35},0 L0,${-h*.6} L${w*.35},0" stroke="#8a93a3" stroke-width="2" fill="none"/>`+box(-w/2,-h,w,Math.min(h*.6,w*.75),c,'rx="2" stroke="#8a93a3" stroke-width="2"');
+    case 'drum':return gearKind(it)==='kick'?`<circle cy="${-h/2}" r="${h/2}" fill="${c}" stroke="#8a93a3" stroke-width="3"/>`:`<path d="M${-w*.35},0 L0,${-h*.6} L${w*.35},0" stroke="#8a93a3" stroke-width="2" fill="none"/>`+box(-w/2,-h,w,Math.min(h*.6,w*.75),c,'rx="2" stroke="#8a93a3" stroke-width="2"');
     case 'hh':case 'cym':return `<path d="M-12,0 L0,-12 L12,0 M0,-12 V${-h}" stroke="#8a93a3" stroke-width="2.4" fill="none"/><ellipse cy="${-h}" rx="${w/2}" ry="4" fill="${c}"/>`;
     case 'throne':return `<path d="M-12,0 L0,-14 L12,0 M0,-14 V${-h}" stroke="#8a93a3" stroke-width="3" fill="none"/>`+box(-w/2,-h,w,9,c,'rx="4"');
     case 'keys':return `<path d="M${-w*.32},0 L${w*.32},${-h+12} M${w*.32},0 L${-w*.32},${-h+12}" stroke="#4a5160" stroke-width="4"/>`+box(-w/2,-h,w,13,c,'rx="2"')+box(-w*.46,-h-3,w*.92,4,'#fff','stroke="#4a5160" stroke-width="1"');
@@ -933,7 +933,7 @@ const HINTS={plan:'Click gear to add it. Drag to move. Drag empty space to pan, 
   front:'Seen straight on from the house. Drag sideways to move. Drag hanging gear up or down to set its height.',
   '3d':'',rider:'',photo:''};
 const HINT3={seat:'Drag to look around, scroll to zoom. Arrow keys move your seat, or drag the eye marker in the Top view.',back:'Drag to look around, scroll to zoom.',performer:'What the performers see. Drag to look around.',orbit:'Drag to turn, scroll to zoom, Shift+drag to slide. Click an item to select it, then drag it to move it.'};
-const API3={get plot(){return plot;},TYPES,HZ:()=>HZ,zOf,walkZ,toPlan,seatFlip,isHung,isLight,isRig,lightPos,beamEnd,gel,lum,stagePoly,roomPoly,SB,stageH,ceilH,polyBounds,polyArea,offsetPoly,stepRect,stepZ,audTop,rakeZ,seatPos,eyeH,pip,FLAT};
+const API3={get plot(){return plot;},TYPES,HZ:()=>HZ,zOf,walkZ,toPlan,seatFlip,isHung,isLight,isRig,lightPos,beamEnd,kindOf:gearKind,gel,lum,stagePoly,roomPoly,SB,stageH,ceilH,polyBounds,polyArea,offsetPoly,stepRect,stepZ,audTop,rakeZ,seatPos,eyeH,pip,FLAT};
 function ensure3d(){if(V3||v3fail)return V3;try{V3=window.StageView3D.create($('#v3host'),{
     pick(id){if(shapeEdit)return;selId=id;V3.select(id);renderHeader();renderLists();showInspTab(id?'item':'plot');},
     grab(id){const it=plot.items.find(i=>i.id===id);return {it,x:it.x,y:it.y,rig:grabRig(it)};},
@@ -1218,6 +1218,17 @@ function listCanvas(title,head,rows,w){const S=1.6,c=document.createElement('can
 /*@include photo.js*/
 /*@include layout.js*/
 
+/* ---------- The How to Use guide (? Help, F1) ---------- */
+/*@include help.js*/
+const MANUAL='https://mastersymp.github.io/msp-stage-m/manual/MSP-StageM-User-Manual.pdf';
+function openHelp(id){if($('#guide'))return;if($('#notice .newhere'))$('#notice').hidden=true;const S=[...HELP_SECTIONS,['keys','Keyboard shortcuts',helpKeysHTML()]];
+  openModal('How to Use StageM',`<nav id="guideToc" aria-label="Guide sections">${S.map(([k,t])=>`<button type="button" data-g="${k}">${t}</button>`).join('')}<a href="${MANUAL}" target="_blank" rel="noopener">User Manual (PDF)</a></nav><div id="guide" tabindex="-1">${S.map(([k,t,h])=>`<section id="g-${k}"><h3>${t}</h3>${h}</section>`).join('')}</div>`);
+  $('.modal').classList.add('guide');const g=$('#guide'),mark=()=>{const y=g.scrollTop+60,all=[...g.children],end=g.scrollTop+g.clientHeight>=g.scrollHeight-4;const on=end?all[all.length-1]:all.filter(s=>s.offsetTop-g.offsetTop<=y).pop()||all[0];
+    document.querySelectorAll('#guideToc [data-g]').forEach(b=>{const is='g-'+b.dataset.g===on.id;if(is&&b.getAttribute('aria-current')!=='true'){const n=$('#guideToc');n.scrollLeft=b.offsetLeft-n.offsetLeft-16;}b.setAttribute('aria-current',is);});};
+  const go=k=>{const s=$('#g-'+k);if(s)g.scrollTop=s.offsetTop-g.offsetTop;};g.addEventListener('scroll',mark);$('#guideToc').onclick=e=>{const b=e.target.closest('[data-g]');if(b){go(b.dataset.g);mark();}};if(id)go(id);mark();}
+$('#helpBtn').onclick=()=>openHelp();
+document.addEventListener('keydown',e=>{if(e.key!=='F1')return;e.preventDefault();if(!$('#ov'))openHelp();});
+
 /* ---------- Settings, splash and updates ----------
    The web version (renderer/web.js) keeps an offline copy and asks the site which version is newest. */
 const VERSION='__STAGEM_VERSION__',BETA='__STAGEM_BETA__'==='yes',WEB=window.mspWeb||null,SITE='https://mastersymp.github.io/msp-stage-m/',LS_PREFS='msp.stagem.prefs.v1';
@@ -1255,8 +1266,8 @@ if(WEB){$('#installBtn').onclick=()=>WEB.canInstall()?installNow():openInstall()
   // A browser only offers to install what isn't installed, so an offer after removing the app brings the button back.
   WEB.onInstall(what=>{const done=what==='installed';if(prefs.installed!==done){prefs.installed=done;savePrefs();}if(done){if($('#insNow'))closeModal();toast('StageM is installed. Open it from your apps.');}showInstall();});showInstall();}
 function openAbout(){const box=(k,l)=>`<label class="chk"><input type="checkbox" data-pref="${k}" ${prefs[k]?'checked':''}> ${l}</label>`;
-  openModal('About MSP StageM',`${lockup()}<p class="note">Version ${VERSION}${BETA?' '+BETATAG:''} MasterSym Productions.${BETA?' A beta has the newest features but has had less testing, so check your exports before a show.':''}</p><div class="about">${box('splash','Show the splash screen at the start')}${WEB?box('checkUpdates','Tell me when a new version is available'):''}</div>${WEB?'<button class="btn primary" type="button" id="updCheck">Check for updates</button><p class="note" id="updMsg" role="status"></p>':`<p class="note">This is a one-file copy that doesn’t update itself. The app: <a href="${SITE}" target="_blank" rel="noopener">${SITE.slice(8)}</a></p>`}`);
-  $('#mBody').querySelectorAll('[data-pref]').forEach(c=>c.onchange=()=>{prefs[c.dataset.pref]=c.checked;savePrefs();});if(WEB)$('#updCheck').onclick=()=>checkForUpdates(true);}
+  openModal('About MSP StageM',`${lockup()}<p class="note">Version ${VERSION}${BETA?' '+BETATAG:''} MasterSym Productions.${BETA?' A beta has the newest features but has had less testing, so check your exports before a show.':''}</p><div class="about">${box('splash','Show the splash screen at the start')}${WEB?box('checkUpdates','Tell me when a new version is available'):''}</div><button class="btn" type="button" id="abHelp">How to use StageM</button>${WEB?'<button class="btn primary" type="button" id="updCheck">Check for updates</button><p class="note" id="updMsg" role="status"></p>':`<p class="note">This is a one-file copy that doesn’t update itself. The app: <a href="${SITE}" target="_blank" rel="noopener">${SITE.slice(8)}</a></p>`}`);
+  $('#abHelp').onclick=()=>openHelp();$('#mBody').querySelectorAll('[data-pref]').forEach(c=>c.onchange=()=>{prefs[c.dataset.pref]=c.checked;savePrefs();});if(WEB)$('#updCheck').onclick=()=>checkForUpdates(true);}
 $('.brand').onclick=openAbout;$('#hdrVer').innerHTML='v'+VERSION+(BETA?BETATAG:'');
 
 /* ---------- Boot ---------- */
@@ -1267,7 +1278,7 @@ for(const k of [LS_DRAFT+slot,LS_KEY]){const d=lsGet(k);if(!d||d===broken)contin
 if(!start)setPlot(TEMPLATES.church.make(),false,true);
 if(start){dirty=!isSaved(snapshot());if(!dirty)lastSaved=snapshot();else if(!lsGet(LS_DRAFT+slot))lsSet(LS_DRAFT+slot,snapshot());}updateStatus();
 meetTabs();setTimeout(()=>{if(broken)banner('The plot you had open is damaged and could not be opened.',[{label:'Save it as a file',primary:true,run:()=>offer('stagem-damaged-plot.txt',broken)},{label:'Close'}]);
-  else{const L=leftovers();if(L.length)banner(`<b>Unsaved work</b> ${L.length===1?`“${esc(L[0].plot.name||'Untitled plot')}” was`:L.length+' plots were'} left in a tab that was closed.`,[L.length===1?{label:'Open it',primary:true,run:()=>openLeftover(L[0].key)}:{label:'See them',primary:true,run:()=>$('#libBtn').click()},{label:'Not now'}]);}},700);
+  else{const L=leftovers();if(L.length)banner(`<b>Unsaved work</b> ${L.length===1?`“${esc(L[0].plot.name||'Untitled plot')}” was`:L.length+' plots were'} left in a tab that was closed.`,[L.length===1?{label:'Open it',primary:true,run:()=>openLeftover(L[0].key)}:{label:'See them',primary:true,run:()=>$('#libBtn').click()},{label:'Not now'}]);else if(!start&&!prefs.seenHelp){banner('<b class="newhere">New to StageM?</b> The guide shows you how to make your first plot.',[{label:'Open the guide',primary:true,run:()=>openHelp()},{label:'Not now'}]);prefs.seenHelp=true;savePrefs();}}},700);
 applyLayout();requestAnimationFrame(fit);
 setMode(mode);setTimeout(phTidy,8000);
 startSplash();
