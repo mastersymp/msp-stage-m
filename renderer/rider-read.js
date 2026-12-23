@@ -67,13 +67,14 @@ const RiderRead = (() => {
     if (/talk\s?back/.test(all)) return 'tb';
     if (/head\s?set|\blav|lapel/.test(`${all} ${st}`)) return 'headset';
     if (/wireless|radio|\brf\b|\b[uqsbg]lx/.test(all) && !/\bdi\b/.test(m) && !/guitar|gtr|bass/.test(s)) return 'wvox';
-    if (/playback|tracks?\b|laptop|computer|ableton|ipad|\bclick\b|backing|\bdj\b|video audio/.test(s) || /laptop/.test(m)) return 'playback';
+    const voice = /\bvox\b|vocal|\bvoc\b|\bbvs?\b|\bsing(er|ers|ing)?\b|voice|harmon(y|ies)/.test(s) && !/tracks?\b|playback/.test(s);
+    if (!voice && /playback|tracks?\b|laptop|computer|ableton|ipad|\bclick\b|backing|\bdj\b|video audio/.test(s) || /laptop/.test(m)) return 'playback';
     if (/\bd\.?i\.?\b|direct|\bj48\b|\bjdi\b|\bline\b|\bxlr\b/.test(m)) return stereo ? 'sdi' : 'di';
     if (/podium|lectern|pulpit|gooseneck/.test(`${all} ${st}`)) return 'podium';
     if (/choir/.test(s)) return 'choir';
     if (/crowd|audience|ambien|\bamb\b/.test(s)) return 'amb';
     if (/clip|\be\s?604|4099|beta\s?98|\bd-?vote/.test(`${m} ${st}`)) return 'clip';
-    if (/\bvox\b|vocal|\bvoc\b|\bbvs?\b|\bsing(er|ers)?\b|\bmc\b|speech|speaker/.test(s) || /(sm|beta)\s?-?58|\bkms/.test(m)) return 'vox';
+    if (voice || /\bmc\b|speech|speaker/.test(s) || /(sm|beta)\s?-?58|\bkms/.test(m)) return 'vox';
     if (m) return 'inst';
     if (/\bkeys?\b|keyboard|synth|piano|nord|\bbass\b(?! drum)|acoustic|\bpad\b|spd|sampler|fiddle|violin/.test(s)) return stereo || /keys|keyboard|synth|piano|nord/.test(s) ? 'sdi' : 'di';
     return 'inst';
@@ -207,7 +208,7 @@ const RiderRead = (() => {
     for (const r of rows) {
       if (++n > 5000 || left < 0 || Date.now() > till) { rows.cut = true; return; }
       const cells = r.cells.slice(0, 60); for (const c of cells) left -= Math.min(400, String(c.t || '').length) + 4;
-      if (cells.length === 1 && String(cells[0].t).length > 400) for (const t of (String(cells[0].t).slice(0, 40000).match(/[^.!?\n]{1,300}[.!?\n]*/g) || [])) yield { ...r, big: false, cells: [{ ...cells[0], t }] };
+      if (cells.length === 1 && String(cells[0].t).length > 400) for (const t of (String(cells[0].t).slice(0, 40000).match(/[^.!?\n]{1,300}[.!?\n]*/g) || [])) { if (++n > 5000) { rows.cut = true; return; } yield { ...r, big: false, cells: [{ ...cells[0], t }] }; }
       else yield { ...r, cells: cells.map((c) => ({ ...c, t: String(c.t == null ? '' : c.t).slice(0, 400) })) };
     }
   }
@@ -216,23 +217,25 @@ const RiderRead = (() => {
   function fromRows(rows) {
     const C = collector(), { out } = C, told = [], untold = [], prose = [], fixtures = []; let sect = '', T = null, last = null, title = '';
     let dot = false;
-    const isHead = (r) => { if (r.cells.length > 1) return ''; const t = r.cells[0].t, words = t.split(/\s+/).length; if (words > 7 || r.bullet && !r.big || qtyOf(t).said && !/^\d+[.)]/.test(t) || /\?$/.test(t)) return ''; const loud = r.big || /:$/.test(t) || !/[a-z]/.test(t) && /[A-Z]{2}/.test(t); return loud || /^(input list|channel list|monitors?|monitor (?:mix(?:es)?|list|requirements)|backline|lighting|staging|power|hospitality|catering|video|schedule|contacts?|crew and access|pa and front of house|video and set|stage and venue|stage plot)$/i.test(t) ? headSect(t) || (r.big ? 'other' : '') : ''; };
+    const isHead = (r) => { if (r.cells.length > 1) return ''; const t = r.cells[0].t, words = t.split(/\s+/).length; if (words > 7 || r.bullet && !r.big || qtyOf(t).said && !/^\d+[.)]/.test(t) || /\?$/.test(t)) return ''; const loud = r.big || /:$/.test(t) || !/[a-z]/.test(t) && /[A-Z]{2}/.test(t); return loud || /^(input list|channel list|monitors?|monitor (?:mix(?:es)?|list|requirements)|backline|lighting|staging|power|hospitality|catering|video|schedule|contacts?|crew and access|pa and front of house|video and set|stage and venue|stage plot)$/i.test(t) ? headSect(t) || (r.big ? 'new' : '') : ''; };
     let low = 0; const unsure = (r) => { for (; low < out.items.length; low++) { const i = out.items[low]; if (r && r.low && i.state === 'sure') { i.state = 'check'; i.why = 'Hard to read in the picture'; i.src = r.cells.map((c) => c.t).join('  '); } } };
     let before = null;
     for (const r0 of shorten(rows)) {
       unsure(before); before = r0;
-      const cells = r0.cells.map((c) => ({ ...c, t: tidy(c.t) })), full = cells.filter((c) => c.t); if (!full.length) { continue; }
+      const cells = r0.cells.map((c) => ({ ...c, t: tidy(c.t) })), full = cells.filter((c) => c.t); if (!full.length && !r0.sheet) { continue; }
       let r = { ...r0, cells: r0.tbl ? cells : full }; const line = full.map((c) => c.t).join('  ').slice(0, 600);
       if (/^[•●▪■◦·*➢–-]$/.test(line)) { dot = true; continue; } // a bullet that landed on its own line
       if (dot) { r.bullet = true; dot = false; }
       if (/^(example|tip|how to use)s?\s*:/i.test(line)) continue;
+      if (r.sheet) { sect = ''; T = null; last = null; if (!line) continue; }
       if (T && (T.tbl || r.tbl) && T.tbl !== r.tbl) T = null;
       const h = header(r.cells, r.scan); if (h) { T = h; T.tbl = r.tbl; T.sect = sect; last = null; continue; }
       if (!r.tbl && /^\W*[•●▪■◦·*–-]\W*$/.test(full[0].t) && full.length > 1) { r = { ...r, bullet: true, big: false, cells: r.cells.slice(1) }; full.shift(); }
       if (full.length === 1) {
         const own = full[0].t; if (!title && (r.big || !out.items.length && !/[a-z]/.test(own) && /[A-Z]{3}/.test(own)) && !headSect(own) && !/^(technical|tech)?\s*rider\b/i.test(own)) title = own;
         const inside = T && !r.tbl && full[0].x > T.cols[0].x + 6; // a cell of the table, however large its type
-        const hs = inside ? '' : isHead({ ...r, cells: full }); if (hs) { sect = hs; T = null; const g = guess(full[0].t, sect); if (g && ['kit', 'piano', 'keys'].includes(g.base) && /kit|set|piano/i.test(full[0].t)) C.gear({ item: full[0].t.replace(/:$/, '') }, sect, line); continue; }
+        const hs = inside ? '' : isHead({ ...r, cells: full }); if (hs) { sect = hs; T = null; // 'new' is a heading StageM doesn't know: what follows can be anything
+          const g = guess(full[0].t, sect); if (g && ['kit', 'piano', 'keys'].includes(g.base) && /kit|set|piano/i.test(full[0].t)) C.gear({ item: full[0].t.replace(/:$/, '') }, sect, line); continue; }
       }
       if (T) {
         const o = byColumn(r, T, r.tbl), keys = Object.keys(o); out.rows++;
@@ -241,25 +244,38 @@ const RiderRead = (() => {
         if (!r.tbl && full.length === 1 && full[0].t.split(' ').length > 9) { T = null; } else {
           const n = out.items.length;
           if (T.kind === 'inputs') C.input(o); else if (T.kind === 'mons') C.mon(o);
-          else if (T.kind === 'gear') { if (!QUIET.includes(T.sect)) C.gear(o, SECTS[T.sect] ? T.sect : '', line); }
+          else if (T.kind === 'gear') { C.gear(o, SECTS[T.sect] ? T.sect : '', line); const it = out.items[n]; if (it && QUIET.includes(T.sect) && T.sect !== 'other' && it.state === 'sure') { it.state = 'check'; it.why = 'Found in another part of the rider'; } }
           else if (T.kind === 'fixtures') fixtures.push(o); else if (T.kind === 'contacts') { if (o.name || o.phone || o.email) out.contacts.push({ role: o.role || '', name: o.name || '', phone: o.phone || '', email: o.email || '' }); }
           else if (T.kind === 'sched') { const w = o.what || o.item || o.notes; if (o.time && w) out.sched.push({ time: o.time, what: w }); } else if (T.kind === 'topic') topic(out, o.topic, o.detail);
           else if (T.kind === 'kv' && /^\d{1,2}$/.test(o.detail || '') && guess(o.item, 'staging') && !/^steps$/i.test(o.item)) C.gear({ item: o.item, qty: o.detail }, 'staging', line);
           // Lone numbers are the first thing to get lost in a picture.
           const it = out.items[n], gone = r.scan && it && it.state === 'sure' && (T.kind === 'gear' && T.cols.some((c) => c.k === 'qty') && !o.qty ? 'count' : T.kind === 'inputs' && T.cols.some((c) => c.k === 'ch') && !it.ch ? 'channel' : ''); if (gone) { it.state = 'check'; it.why = `The ${gone} was hard to read`; it.src = line; }
-          if (['inputs', 'mons'].includes(T.kind) && out.items.length === n && /[a-z]{3}/i.test(line)) out.left.push(line);
+          if (['inputs', 'mons', 'kv'].includes(T.kind) && out.items.length === n && /[a-z]{3}/i.test(line) && (T.kind !== 'kv' || o.detail && guess(o.item, ''))) out.left.push(line);
           last = { it: out.items.length > n ? out.items[out.items.length - 1] : null, y: r.y, h: r.h || 10 }; continue;
         }
       }
-      if (QUIET.includes(sect)) { if (['hosp', 'crew'].includes(sect)) out.text[sect] = cut([out.text[sect], line].filter(Boolean).join('\n'), 3000); continue; }
+      if (QUIET.includes(sect) && sect !== 'other') {
+        if (['hosp', 'crew'].includes(sect)) out.text[sect] = cut([out.text[sect], line].filter(Boolean).join('\n'), 3000);
+        const q = qtyOf(line); if (q.said && line.length < 200 && guess(q.rest, '')) out.left.push(line); // gear in an odd place: it's offered, not added
+        continue;
+      }
+      const had = out.items.length + out.left.length + prose.length, lost = () => { if (out.items.length + out.left.length + prose.length === had && (real || r.tbl) && /[a-z]{3}/i.test(line)) out.left.push(line); };
       // "Wedges    4", or "4    Wedges"
-      const real = SECTS[sect] ? sect : ''; const nums = full.map((c) => /^\(?[x×]?\s*\d{1,3}\s*[x×]?\)?$/i.test(c.t));
+      const real = SECTS[sect] ? sect : '', nums = full.map((c) => /^\(?[x×]?\s*\d{1,3}\s*[x×]?\)?$/i.test(c.t));
       if (full.length === 2 && nums[0] !== nums[1]) { const a = full[nums[0] ? 1 : 0].t, n = parseInt(full[nums[0] ? 0 : 1].t.replace(/\D/g, ''), 10), g = guess(a, real); if (real === 'inputs' && nums[0]) { C.input({ ch: String(n), source: a }); out.rows++; continue; } if (g || real) { C.gear({ item: a, qty: n }, real, line); out.rows++; continue; } }
+      // A table with no headings: "4 | Wedge | L-Acoustics X15"
+      if (full.length > 2 && nums[0] && !nums[1]) {
+        const n = parseInt(full[0].t.replace(/\D/g, ''), 10), rest = full.slice(1).map((c) => c.t);
+        if (real === 'inputs') { if (r.tbl) { C.input({ ch: String(n), source: rest[0], mic: rest[1], notes: rest.slice(2).join(' ') }); out.rows++; continue; } }
+        else if (real || guess(rest[0], '')) { C.gear({ item: rest[0], qty: n, make: rest[1], notes: rest.slice(2).join(' ') }, real, line); out.rows++; continue; }
+        else { out.left.push(line); continue; }
+      }
       if (real === 'inputs' && !r.tbl) { // an input list typed without a table: "1 Kick Beta 52", "1. Kick - Beta 52"
         const m = line.match(/^(?:ch(?:annel)?\.?\s*)?(\d{1,2}(?:\s*[-/&]\s*\d{1,2})?)[\s.):–-]+(\D.*)$/i);
         if (m && !/^\s*[x×]\s/i.test(m[2])) { const p = m[2].split(/\s{2,}|\s[-–—|]\s|\t|:\s/).map(tidy).filter(Boolean); const k = p.length > 1 ? p : m[2].split(/\s+(?=(?:shure|sennheiser|akg|audix|neumann|rode|beta|sm\s?\d|e\s?\d{3}|d\s?112|di\b|xlr\b))/i); C.input({ ch: m[1], source: k[0], mic: k[1], stand: /stand|boom|clip/i.test(k[2] || '') ? k[2] : '', notes: k.slice(/stand|boom|clip/i.test(k[2] || '') ? 3 : 2).join(' ') }); out.rows++; continue; }
       }
       for (const c of full) for (const part of split(c.t)) one(part, real, r);
+      lost();
     }
     unsure(before); out.cut = !!rows.cut;
     if (told.length > 1) for (const [it, t] of untold) if (it.state === 'sure') { it.state = 'check'; it.why = 'The count was hard to read'; it.src = t; }
@@ -275,6 +291,8 @@ const RiderRead = (() => {
       const g = guess(phrase, real); if (!g || seen.has(g.base) || phrase.split(' ').length > 6) continue; seen.add(g.base);
       const no = NEVER.test(t.slice(Math.max(0, m.index - 40), m.index)); const n = out.items.length; C.gear({ item: g.hit ? phrase.slice(0, phrase.toLowerCase().indexOf(g.hit) + g.hit.length) : phrase, qty: WORDS[m[1].toLowerCase()] || m[1] }, g.sect, t); const it = out.items[n]; if (it && it.state !== 'off') { it.state = no ? 'off' : 'check'; it.why = no ? 'The rider may say no to this' : 'Found in a sentence'; }
     }
+    // A sentence that names gear, but gave none: offered at the end, so nothing goes missing without a word.
+    for (const [t, real] of prose) { const g = guess(t, real); if (g && !out.items.some((i) => i.base === g.base) && !NEVER.test(t)) out.left.push(cut(t, 200)); }
     // A list of single lights only counts when the rider has no totals for them.
     if (fixtures.length && !out.items.some((i) => i.sect === 'lighting' && !/truss|bar|tower|stand|desk|haz|dimmer/i.test(i.name))) { const by = new Map(); for (const f of fixtures) { const n = tidy(f.type || f.fixture); if (n) by.set(n, (by.get(n) || 0) + 1); } for (const [n, q] of by) C.gear({ item: n, qty: q }, 'lighting', n); }
     if (!out.act && title && title.length < 60 && !headSect(title)) out.act = title.replace(/\s*[-–—:|]?\s*(tech(nical)?\s*)?rider.*$/i, '').trim();
@@ -301,8 +319,9 @@ const RiderRead = (() => {
   function finish(out) {
     const by = new Map(), items = [];
     for (const i of out.items) { const k = [i.sect, i.base, i.name.toLowerCase(), i.ch || '', i.mix || '', i.make.toLowerCase(), i.w || '', i.h || ''].join('|'), o = by.get(k); if (o && !(i.sect === 'inputs' && i.ch)) o.qty = Math.min(200, o.qty + i.qty); else { by.set(k, i); items.push(i); } }
-    const order = Object.keys(SECTS); out.items = items.map((i, n) => [i, n]).sort((a, b) => order.indexOf(a[0].sect) - order.indexOf(b[0].sect) || a[1] - b[1]).map((x) => x[0]).slice(0, 400);
-    out.left = [...new Set(out.left)].slice(0, 100);
+    const order = Object.keys(SECTS); out.items = items.map((i, n) => [i, n]).sort((a, b) => order.indexOf(a[0].sect) - order.indexOf(b[0].sect) || a[1] - b[1]).map((x) => x[0]); out.left = [...new Set(out.left)];
+    if (out.items.length > 400 || out.left.length > 300) out.cut = true;
+    out.items = out.items.slice(0, 400); out.left = out.left.slice(0, 300);
     return out;
   }
 
