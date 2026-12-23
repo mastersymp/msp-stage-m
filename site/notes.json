@@ -1,4 +1,11 @@
 {
+  "v1.4.0": {
+    "date": "2026-12-23",
+    "notes": [
+      "How to Use guide inside the app: press ? Help or F1. It works offline too",
+      "A User Manual in PDF, with pictures, on the front page"
+    ]
+  },
   "v1.3.0": {
     "date": "2026-12-23",
     "notes": [
