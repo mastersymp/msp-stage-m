@@ -137,3 +137,8 @@ test('in a picture, a number that may be a channel is never taken as a count wit
   for (const i of items) if (i.qty > 1 && !/wedge/i.test(i.name)) assert.equal(i.state, 'check', i.name);
   assert.equal(items.find((i) => /wedge/i.test(i.name)).qty, 4);
 });
+
+test('in a picture, a word read a bit too high or low stays in its row', () => {
+  const page = (dy) => { const L = [['Ch', 'Source', 'Mic'], ['1', 'Kick', 'Beta52'], ['2', 'Snare', 'SM57'], ['3', 'Bass', 'DI']].flatMap((r, n) => r.map((s, k) => ({ s, x: [0, 40, 120][k], y: 50 + n * 19 + (n === 2 ? dy[k] : 0), w: s.length * 6, h: 10, conf: 90 }))); L.scan = true; return R.fromRows(R.pdfRows([L])).items.map((i) => `${i.ch} ${i.qty} ${i.name}`); };
+  for (const dy of [[0, 0, 0], [5.5, 0, 0], [-6, 0, 0], [5.5, 0, 5.5], [0, 6, 0], [0, 0, -7]]) assert.deepEqual(page(dy), ['1 1 Kick', '2 1 Snare', '3 1 Bass'], String(dy));
+});

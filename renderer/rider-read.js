@@ -356,6 +356,18 @@ const RiderRead = (() => {
     return 0;
   }
   const linesOf = (items) => { const lines = []; for (const i of [...items].sort((a, b) => a.y - b.y || a.x - b.x)) { const l = lines[lines.length - 1]; if (l && Math.abs(l.y - i.y) < Math.max(l.h, i.h) * .45) { l.items.push(i); l.h = Math.max(l.h, i.h); } else lines.push({ y: i.y, h: i.h, items: [i] }); } return lines; };
+  /* In a picture, a lone word or number can be placed a bit too high or low. It goes back into the row beside it, if there's a gap for it there and the rows are far enough apart to be sure. */
+  const mendLines = (lines) => {
+    const full = lines.filter((l) => l.items.length > 1), gaps = full.slice(1).map((l, n) => l.y - full[n].y).filter((g, n) => g > full[n].h * .8).sort((a, b) => a - b), pitch = gaps[gaps.length >> 2] || 0;
+    const fits = (a, b) => a.items.every((i) => b.items.every((k) => i.x >= k.x + k.w || k.x >= i.x + i.w));
+    for (const l of [...lines].sort((a, b) => a.items.length - b.items.length)) {
+      const reach = Math.min(l.h * .85, pitch * .45), near = lines.filter((o) => o !== l && o.items.length && o.items.length >= l.items.length && Math.abs(o.y - l.y) < reach && fits(l, o)).sort((a, b) => Math.abs(a.y - l.y) - Math.abs(b.y - l.y))[0];
+      if (!l.items.length || l.items.length > 2 || !near) continue;
+      for (const i of l.items) i.conf = Math.min(i.conf, 55);
+      near.items.push(...l.items); near.h = Math.max(near.h, l.h); l.items = [];
+    }
+    return lines.filter((l) => l.items.length);
+  };
   const cellsOf = (l) => { const cells = []; for (const i of l.items.sort((a, b) => a.x - b.x)) { const c = cells[cells.length - 1], gap = c ? i.x - (c.x + c.w) : 0; if (c && gap < l.h * .85) { c.t += (gap > l.h * .12 && !/\s$/.test(c.t) && !/^\s/.test(i.s) ? ' ' : '') + i.s; c.w = Math.max(c.w, i.x + i.w - c.x); } else cells.push({ t: i.s, x: i.x, w: i.w }); } return cells; };
   /* Words on a PDF page -> rows. */
   function pdfRows(pages) {
@@ -364,7 +376,7 @@ const RiderRead = (() => {
       // Letters in a picture vary in height, table lines turn into bars, and a 1 can look like an l.
       const scan = !!all.scan, items = scan ? all.map((i) => ({ ...i, s: /^[lI]$/.test(i.s) ? '1' : i.s.replace(/^[|_[\]{}~]+|[|_[\]{}~]+$/g, '').replace(/^OH([LR])$/, 'OH $1') })).filter((i) => i.s) : all;
       if (scan) { const at = beside(items); if (at) { const half = (f) => { const l = all.filter((i) => f(i.x)); l.scan = true; l.noisy = all.noisy; l.faint = all.faint; return l; }; const two = pdfRows([half((x) => x < at), half((x) => x >= at)]); rows.push(...two.map((r) => ({ ...r, page: p, y: r.y + p * 1e5, sheet: false }))); return; } }
-      const lines = linesOf(items);
+      const lines = scan ? mendLines(linesOf(items)) : linesOf(items);
       const tall = lines.map((l) => l.h).sort((a, b) => a - b), usual = tall[tall.length >> 1] || 10;
       for (const l of lines) {
         const cells = cellsOf(l);
