@@ -152,6 +152,18 @@ const ok = (t) => console.log(`ok  ${t}`);
     assert.ok(Math.abs(moved[1].stage.x - back.fixtures[1].stage.x) < 0.002);
     ok('a light tapped into place on a photo moves in the StageQ file');
 
+    // The whole stage goes across, even from a plot with no lights.
+    await page.click('#newBtn'); await page.click('[data-tpl="church"]');
+    const whole = await sendToStageQ(), set = whole.stage.set, kinds = set.items.map((i) => i.kind);
+    assert.equal(whole.fixtures.length, 0);
+    for (const k of ['riser', 'kick', 'flown', 'sub', 'pulpit', 'ramp', 'tv']) assert.ok(kinds.includes(k), `no ${k} in the StageQ file`);
+    assert.deepEqual(set.deck.pts, [[-6.15, 0], [6.15, 0], [6.15, 4.3], [-6.15, 4.3]]);
+    assert.equal(set.deck.steps.length, 3);
+    assert.ok(set.room.walls && set.room.pts.length === 4);
+    assert.ok(set.items.every((i) => [i.x, i.y, i.z, i.w, i.d, i.h, i.rot].every(Number.isFinite)));
+    assert.equal(whole.plot.name, 'Church Sunday');
+    ok('the whole stage goes to StageQ in one file');
+
     await page.fill('#plotName', 'E2E plot');
     await page.locator('#plotName').blur();
     await page.evaluate(() => navigator.serviceWorker.ready);

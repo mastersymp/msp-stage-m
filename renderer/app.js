@@ -1185,7 +1185,7 @@ $('#exportBtn').onclick=()=>{const b=(a,l)=>`<button class="btn" type="button" d
   <h4>Everything</h4>${row('Full pack','All four views, then the input, monitor and lighting lists',b('pack','PDF'))}${row('Tech rider','Filled in from the plot',b('r-pdf','PDF')+b('r-docx','Word')+b('r-txt','Text')+b('r-print','Print'))}
   <h4>Views</h4>${[['plan','Top (2D)','Seen from above'],['front','Audience (2D)','Front elevation, to scale'],['seat','Audience (3D)','From the seat you picked'],['orbit','3D model','Overview']].map(([k,n,s])=>row(n,s,b(k+'-png','PNG')+b(k+'-jpg','JPG')+b(k+'-pdf','PDF')+(k==='plan'||k==='front'?b(k+'-svg','SVG'):k==='orbit'?b('glb','3D file (GLB)'):''))).join('')}
   ${plot.photo&&phSrc()?row('On your photo','Lights drawn on the photo of the real stage',b('photo-png','PNG')+b('photo-jpg','JPG')+b('photo-pdf','PDF')):''}
-  <h4>MSP StageQ</h4>${row('Lights for StageQ','Positions, trusses and DMX addresses',b('sq-out','StageQ file…')+b('sq-in','Bring in lights…'))}
+  <h4>MSP StageQ</h4>${row('Whole stage for StageQ','Gear, risers, video, room, lights, trusses and DMX addresses in one file',b('sq-out','StageQ file…')+b('sq-in','Bring in lights…'))}
   <h4>Lists</h4>${row('Inputs and monitors','',b('csv','CSV')+b('copy','Copy'))}${row('Lighting and DMX','',b('lxcsv','CSV'))}${row('Gear count','Everything on the plot, counted',b('count','CSV'))}
   <h4>Files</h4>${row('Plot file','To reopen or send to someone',b('json','JSON')+b('import','Open a plot file…'))}`);$('.modal').classList.add('wide');
   $('#xPaper').onchange=e=>{xo.paper=rider().paper=e.target.value;commit();if(mode==='rider')renderInspector();};$('#xPx').onchange=e=>xo.px=+e.target.value;$('#xList').onchange=e=>xo.lists=e.target.checked;
@@ -1210,6 +1210,7 @@ async function exportPack(){xo.paper=rider().paper;const d=pdfOf(),n=plot.name||
 function listCanvas(title,head,rows,w){const S=1.6,c=document.createElement('canvas');const W=w.reduce((a,b)=>a+b)+60;c.width=W*S;c.height=Math.max(700,(rows.length+3)*32)*S;const x=c.getContext('2d');x.scale(S,S);x.fillStyle='#fff';x.fillRect(0,0,W,c.height);x.fillStyle='#2e5000';x.font='700 26px "Barlow Condensed",Arial,sans-serif';x.fillText(title,30,34);let y=66;const line=(r,b)=>{let X=30;r.forEach((t,i)=>{x.font=b?'600 16px "Barlow Condensed",Arial':'500 15px Figtree,Arial';x.fillStyle=b?'#5d5d52':'#151510';let s=String(t),dx=0;if(!b&&/^#[0-9a-f]{6}$/i.test(s)){x.fillStyle=s;x.fillRect(X,y-13,15,15);x.strokeStyle='#666';x.strokeRect(X,y-13,15,15);x.fillStyle='#151510';dx=21;}s=colName(s);while(s.length>1&&x.measureText(s).width>w[i]-12-dx)s=s.slice(0,-1);x.fillText(s,X+dx,y);X+=w[i];});x.fillStyle='#dcdcd0';x.fillRect(30,y+9,W-60,1);y+=32;};line(head,true);rows.forEach(r=>line(r));return c;}
 
 /*@include photo-match.js*/
+/*@include stageq-set.js*/
 /*@include stageq.js*/
 /*@include photo.js*/
 /*@include layout.js*/

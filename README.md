@@ -15,7 +15,7 @@ Stage plots, lighting, 2D and 3D audience views, and tech riders in a web app th
 - **Your screen.** Drag panels to size, hide the ones you don't need, or press F for only the stage. Works on phones and tablets too.
 - **Libraries.** Add, edit, import and export gear and fixtures.
 - **Tech rider.** Filled in from the plot, with sections you can edit.
-- **MSP StageQ.** Bring in the lights from a StageQ show or lighting template, place them, and send the positions back as a lighting template (in StageQ, **File → Load Lighting Template…**).
+- **MSP StageQ.** Bring in the lights from a StageQ show or lighting template, place them, and send the whole stage back in one file: gear, room, lights, trusses and DMX addresses (in StageQ, **File → Open StageM Plot…**). StageQ versions without that menu item load the lights from the same file with **File → Load Lighting Template…**.
 - **Exports.** PDF, Word, PNG, JPG, SVG, CSV, 3D model (GLB) and plot files (JSON).
 
 ## Install
@@ -46,6 +46,7 @@ Every push to `main` runs the tests, then publishes the front page and the app t
 - `renderer/view3d.js`: the 3D views (three.js)
 - `renderer/photo.js`, `renderer/photo-match.js`: the Photo view, and the maths that works out where a photo was taken from
 - `renderer/stageq.js`: reads and writes StageQ lighting files (`.stageqlights`)
+- `renderer/stageq-set.js`: the gear, deck and room in that file, in metres
 - `renderer/body.html`, `renderer/style.css`: layout and look, with the splash screen
 - jsPDF comes from npm, so `npm audit` covers it
 - `renderer/web.js`: offline copy, update check and installing, only in the web version

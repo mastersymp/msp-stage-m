@@ -1,4 +1,4 @@
-/* MSP StageQ link. StageQ saves and loads its rig (patch, stage, trusses) as a "lighting template" (.stageqlights).
+/* MSP StageQ link (lights and trusses; stageq-set.js adds the rest of the stage). StageQ saves and loads its rig (patch, stage, trusses) as a "lighting template" (.stageqlights).
    This reads one (or a whole .stageq show) and writes one back with the lights where they are in the plot.
    Everything StageQ knows about a light that StageM does not is carried through untouched.
    StageQ measures: x from the middle of the stage, height from the stage floor, depth from the back of the stage. */
@@ -23,7 +23,7 @@ function makeStageQ(A){
   const lean=(s,up)=>{const a=(+s.angle||0)*R,p=(+s.pitch||0)*R;return [Math.sin(a)*Math.cos(p),up*Math.cos(a)*Math.cos(p),Math.sin(p)];};
 
   function read(data){if(!data||typeof data!=='object'||!Array.isArray(data.fixtures)||!(data.format==='stageq-lighting'||data.format==='msp-show'))throw new Error('That file is not from MSP StageQ. Use a lighting template (.stageqlights) or a show (.stageq).');
-    const fixtures=data.fixtures.filter(f=>f&&typeof f==='object'&&f.id!=null).map(copy);if(!fixtures.length)throw new Error('That StageQ file has no lights in its patch yet.');const st=copy(data.stage&&typeof data.stage==='object'?data.stage:{});st.trusses=Array.isArray(st.trusses)?st.trusses.filter(t=>t&&t.id!=null):[];return {fixtures,stage:st,name:String(data.name||'')};}
+    const fixtures=data.fixtures.filter(f=>f&&typeof f==='object'&&f.id!=null).map(copy);if(!fixtures.length)throw new Error('That StageQ file has no lights in its patch yet.');const st=copy(data.stage&&typeof data.stage==='object'?data.stage:{});delete st.set;st.trusses=Array.isArray(st.trusses)?st.trusses.filter(t=>t&&t.id!=null):[];return {fixtures,stage:st,name:String(data.name||'')};}
   const sqKey=it=>it.sq||((A.isLight(it)?'fx-sm-':'tr-sm-')+it.id); // the id a light made here gets when it goes to StageQ
 
   /* StageQ -> plot. The plot must already have its stage size. Lights already in the plot keep the position they have here. */
@@ -44,10 +44,10 @@ function makeStageQ(A){
 
   /* plot -> StageQ lighting template */
   function send(o){o=o||{};A.calcHeights();const P=A.plot(),b=A.SB(),H=A.stageH(),cx=(b.x0+b.x1)/2,old=P.sq||{fixtures:[],stage:{}},os=old.stage||{},oS=sizeOf(os),fl=floorOf(os);
-    const L=P.items.filter(A.isLight),rigs=P.items.filter(i=>A.isRig(i)||i.t==='tower');const info={moved:0,added:0,kept:[],guess:[],below:0,clash:[],wide:false};
+    const L=P.items.filter(A.isLight),rigs=P.items.filter(i=>A.isRig(i)||i.t==='tower');const info={moved:0,added:0,kept:[],keptIds:[],guess:[],below:0,clash:[],wide:false};
     const pos=new Map(L.map(i=>{const p=A.lightPos(i);return [i.id,{X:p.x-cx,Y:p.z-H,Z:p.y-b.y0}];}));
     const tY=t=>(+t.z||0)+A.tallOf(t)/2-H;let mx=b.w/2,my=0;for(const p of pos.values()){mx=Math.max(mx,Math.abs(p.X)+.3);my=Math.max(my,p.Y);}for(const t of rigs)my=Math.max(my,t.t==='tower'?A.tallOf(t):tY(t));
-    info.wide=mx>b.w/2+.01;const up5=v=>Math.ceil(v*2-1e-6)/2;const S={w:r2(clamp(mx*2,2,60)),d:r2(clamp(b.h,2,40)),h:r2(clamp(Math.max(old.fixtures.length?oS.h:0,up5(Math.max(A.ceilH()-H,2)),up5(my/.97)),2,25))};
+    info.wide=mx>b.w/2+.01;if(A.set)mx=Math.max(mx,A.set.reach());const up5=v=>Math.ceil(v*2-1e-6)/2;const auto=[];const S={w:r2(clamp(mx*2,2,60)),d:r2(clamp(b.h,2,40)),h:r2(clamp(Math.max(old.fixtures.length?oS.h:0,up5(Math.max(A.ceilH()-H,2)),up5(my/.97)),2,25))};
     const X=x=>r4((x-cx)/S.w+.5),yOf=Y=>r4(clamp(fl*(1-Y/S.h),.02,.99));
     const st=Object.assign({floor:fl},copy(os),{size:S}),had=new Map((os.trusses||[]).map(t=>[String(t.id),t]));
     // anything StageQ has that the plot does not show stays where it was, in metres
@@ -55,23 +55,25 @@ function makeStageQ(A){
     const trusses=[];const tid=new Map();for(const t of rigs){const id=t.sq||'tr-sm-'+t.id;if(tid.has(id))continue;tid.set(id,t);const was=had.get(id)||{};let rot=((t.rot%180)+180)%180;if(rot>90)rot-=180;
       trusses.push(t.t==='tower'?Object.assign({},was,{id,type:'tower',x:X(t.x),y:fl,z:r4((t.y-b.y0)/S.d),len:0,rot:0,size:was.size||.3,h:r2(Math.max(.5,A.tallOf(t)-(A.floorZ(t.x,t.y)<H-.05?H:0)))}):Object.assign({},was,{id,type:was.type||(t.t==='pipe'?'pipe':'box'),x:X(t.x),y:yOf(tY(t)),z:r4((t.y-b.y0)/S.d),len:r2(t.w),rot:r2(rot),size:t.sq&&was.size?was.size:t.t==='pipe'?.05:.3,h:was.h||4}));}
     for(const [id,t] of had)if(!tid.has(id)&&t.type==='circle')trusses.push(again(t));
-    const ids=new Set(trusses.map(t=>t.id));for(const t of trusses)if(t.under&&!ids.has(t.under))delete t.under;st.trusses=trusses;if(o.backdrop)st.backdrop=o.backdrop;
+    const ids=new Set(trusses.map(t=>t.id));for(const t of trusses)if(t.under&&!ids.has(t.under))delete t.under;st.trusses=trusses;if(o.backdrop)st.backdrop=o.backdrop;const K=P.look||{};if(K.deck)st.floorTone=K.deck;if(K.back||K.wall)st.wall=K.back||K.wall;delete st.set;if(A.set)st.set=A.set.make();
     const byId=new Map(old.fixtures.map(f=>[String(f.id),f])),used=new Set(),out=new Map(),taken=[],later=[];
     for(const it of L){let f=it.sq&&byId.get(it.sq),fresh=!f||used.has(it.sq);const base=f;f=f?copy(f):null;
       if(!f){const c=Math.max(1,Math.round(it.dmx)||1);f={profile:c===1?'dimmer':c===3?'rgb':'custom',beamDeg:+it.beam||25};if(f.profile==='custom')f.channels=Array.from({length:c},(_,i)=>'Ch '+(i+1));info.guess.push(it.label||A.typeName(it));}
       if(fresh){f.id='fx-sm-'+it.id;info.added++;}else{used.add(it.sq);info.moved++;}
       f.name=it.label||f.name||A.typeName(it);f.universe=clamp(Math.floor(it.uni)||1,1,16);const n=channels(f);if(it.addr>0)taken.push([f.universe,+it.addr,+it.addr+n-1,f.name]),f.address=+it.addr;else later.push([f,n]);
-      const p=pos.get(it.id),was=(base&&base.stage)||{},s=Object.assign({angle:0,beam:1,shape:TO[it.t]||'par'},copy(was));delete s.truss;s.x=X(cx+p.X);const Z=p.Z/S.d,floor=it.mount==='Floor';if(p.Y<-.15&&!floor)info.below++;
+      const p=pos.get(it.id),was=(base&&base.stage)||{},s=Object.assign({angle:0,beam:1,shape:TO[it.t]||'par'},copy(was));delete s.truss;delete s.stand;if(it.mount==='Stand')s.stand=true;s.x=X(cx+p.X);const Z=p.Z/S.d,floor=it.mount==='Floor';if(p.Y<-.15&&!floor)info.below++;
       if(floor&&p.Y<.35){s.y=r4(fl+Math.max(.02,clamp(Z,0,1))*(1-fl));s.z=r4(clamp(Z,0,1));delete s.mount;}
       else{s.y=yOf(Math.max(0,p.Y));s.z=r4(Math.max(0,Z));s.mount=floor?'floor':'hang';
         const tr=rigs.find(t=>t.t!=='tower'&&A.hungOn(t).includes(it));if(tr){const T=trusses.find(q=>q.id===(tr.sq||'tr-sm-'+tr.id)),z=T&&depthAt(T,p.X,st);if(T&&z!=null&&Math.abs(z-p.Z)<.12&&Math.abs(high(T.y,st)-DROP-p.Y)<.12)s.truss=T.id;}}
       if(!moves(Object.assign({},f,{stage:s}))){const e=A.beamEnd(it).d,u=floor?1:-1,d=[e[0],e[2],e[1]],pi=Math.asin(clamp(d[2],-1,1))/R,an=Math.atan2(d[0],d[1]*u)/R,ref=lean(s,u);const off=Math.acos(clamp(ref[0]*d[0]+ref[1]*d[1]+ref[2]*d[2],-1,1))/R;if(off>1.5||!base){s.angle=Math.round(an);s.pitch=Math.round(pi);}}
       f.stage=s;out.set(f.id,f);}
-    const list=[];for(const f of old.fixtures){const id=String(f.id);if(used.has(id))list.push(out.get(f.id));else{const g=copy(f);if(g.stage)g.stage=again(g.stage);if(g.stage&&g.stage.truss&&!ids.has(g.stage.truss))delete g.stage.truss;list.push(g);info.kept.push(String(f.name||'Light'));taken.push([clamp(Math.floor(+f.universe)||1,1,16),+f.address,+f.address+channels(f)-1,f.name]);}}
+    const list=[];for(const f of old.fixtures){const id=String(f.id);if(used.has(id))list.push(out.get(f.id));else{const g=copy(f);if(g.stage)g.stage=again(g.stage);if(g.stage&&g.stage.truss&&!ids.has(g.stage.truss))delete g.stage.truss;list.push(g);info.keptIds.push(id);info.kept.push(String(f.name||'Light'));taken.push([clamp(Math.floor(+f.universe)||1,1,16),+f.address,+f.address+channels(f)-1,f.name]);}}
     for(const f of out.values())if(!list.includes(f))list.push(f);
-    for(const [f,n] of later){let u=f.universe,a=1;for(;;){if(a+n-1>512){if(u>=16)break;u++;a=1;}const hit=taken.find(t=>t[0]===u&&a<=t[2]&&a+n-1>=t[1]);if(!hit)break;a=hit[2]+1;}f.universe=u;f.address=a;taken.push([u,a,a+n-1,f.name]);}
+    for(const [f,n] of later){let u=f.universe,a=1;for(;;){if(a+n-1>512){if(u>=16)break;u++;a=1;}const hit=taken.find(t=>t[0]===u&&a<=t[2]&&a+n-1>=t[1]);if(!hit)break;a=hit[2]+1;}f.universe=u;f.address=a;auto.push(f.id);taken.push([u,a,a+n-1,f.name]);}
     for(let i=0;i<taken.length;i++){if(taken[i][2]>512)info.clash.push(taken[i][3]);for(let j=0;j<i;j++)if(taken[i][0]===taken[j][0]&&taken[i][1]<=taken[j][2]&&taken[i][2]>=taken[j][1])info.clash.push(taken[i][3]);}
     info.free=later.length;info.total=list.length;info.trusses=trusses.length;
-    return {info,data:{format:'stageq-lighting',version:1,name:P.name||'StageM lighting',app:'MSP StageM',savedAt:new Date().toISOString(),fixtures:list,stage:st,scenes:[],chases:[],effects:[],live:{},settings:{}}};}
+    return {info,data:{format:'stageq-lighting',version:1,name:P.name||'StageM lighting',app:'MSP StageM',savedAt:new Date().toISOString(),fixtures:list,stage:st,scenes:[],chases:[],effects:[],live:{},settings:{},
+      // tells StageQ this is a plot, so it matches these lights to the show's own instead of replacing them
+      plot:{version:1,name:P.name||'',autoAddress:auto,notHere:info.keptIds}}};}
   return {read,bring,send,sqKey};
 }
