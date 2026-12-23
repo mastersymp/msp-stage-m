@@ -1,0 +1,111 @@
+// Checks Report a bug in a real browser, against a stand-in for MSP's bug inbox that answers through a redirect, as Google does.
+//   npm run test:e2e
+'use strict';
+const assert = require('node:assert/strict');
+const { execFileSync } = require('child_process');
+const fs = require('fs');
+const https = require('https');
+const os = require('os');
+const path = require('path');
+const { chromium } = require('playwright');
+const { serve } = require('../tools/serve');
+require('../tools/build-site');
+
+const ok = (t) => console.log(`ok  ${t}`);
+(async () => {
+  // Both of Google's addresses lead here, so the page's real security policy is tested, not switched off.
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'stagem-'));
+  execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=stand-in', '-keyout', path.join(tmp, 'k'), '-out', path.join(tmp, 'c')], { stdio: 'ignore' });
+  const got = []; let answer = { ok: true, message: 'ok' };
+  const inbox = https.createServer({ key: fs.readFileSync(path.join(tmp, 'k')), cert: fs.readFileSync(path.join(tmp, 'c')) }, (req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    if (req.headers.host.startsWith('script.googleusercontent.com')) { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(answer)); return; }
+    let b = ''; req.on('data', (d) => { b += d; });
+    req.on('end', () => { got.push({ url: req.url, method: req.method, headers: req.headers, body: JSON.parse(b) }); res.writeHead(302, { Location: 'https://script.googleusercontent.com/macros/echo?x=1' }).end(); });
+  });
+  await new Promise((r) => inbox.listen(0, '127.0.0.1', r));
+  fs.rmSync(tmp, { recursive: true });
+  const port = inbox.address().port;
+  const server = await serve(path.join(__dirname, '../dist-site'));
+  const url = `http://localhost:${server.address().port}/app/`;
+  // Straight to the stand-in: a proxy would take test reports to the real inbox.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/_proxy$/i.test(k)));
+  const browser = await chromium.launch({ env, executablePath: process.env.CHROMIUM || undefined, args: [`--host-resolver-rules=MAP script.google.com:443 127.0.0.1:${port}, MAP script.googleusercontent.com:443 127.0.0.1:${port}, MAP elsewhere.test:443 127.0.0.1:${port}, MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1`, '--ignore-certificate-errors', '--no-proxy-server'] });
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 1400, height: 850 }, ignoreHTTPSErrors: true });
+    ctx.setDefaultTimeout(12000);
+    const page = await ctx.newPage(), errors = [];
+    page.on('pageerror', (e) => { if (!/for the test/.test(e.message)) errors.push(e.message); });
+    await page.addInitScript(() => localStorage.setItem('msp.stagem.prefs.v1', JSON.stringify({ splash: false, checkUpdates: false, seenHelp: true })));
+    const start = async (hash = '') => { await page.goto(url + hash); await page.waitForFunction(() => document.querySelector('#svg').childElementCount > 3); };
+    const preview = () => page.locator('#bugPreview').textContent();
+    const waiting = () => page.evaluate(() => JSON.parse(localStorage.getItem('msp.stagem.reports.v1') || '[]'));
+    const open = async () => { await page.click('#tabAbout'); await page.click('#inspector [data-ab="bug"]'); };
+    const toast = (t) => page.locator('#toast', { hasText: t }).waitFor();
+    await start();
+
+    await page.fill('#plotName', 'Secret plot'); await page.locator('#plotName').blur();
+    await page.evaluate(() => { setTimeout(() => { throw new Error('for the test, "Secret plot" was here'); }); });
+    await open();
+    await page.click('#bugSend');
+    assert.match(await page.locator('#bugMsg').textContent(), /say what happened/);
+    await page.fill('#bugWhat', '=1+1 it <b>jumped</b>');
+    await page.fill('#bugContact', 'me@example.com');
+    assert.match(await preview(), /^What happened:\n=1\+1 it <b>jumped<\/b>\n[\s\S]*MSP StageM \d+\.\d+\.\d+[\s\S]*Browser and device: Chrome \d+, Linux[\s\S]*Reply to: me@example\.com\n[\s\S]*Recent errors:\n.*for the test, "…"/);
+    await page.uncheck('#bugDetails');
+    assert.doesNotMatch(await preview(), /Recent errors|Window:|View:/);
+    await page.check('#bugDetails');
+    assert.equal(got.length, 0);
+    assert.equal(await page.evaluate(() => localStorage.getItem('msp.stagem.report-id.v1')), null);
+    ok('shows what will be sent, with quoted text left out of errors, and sends nothing before Send');
+
+    const shown = await preview();
+    await page.click('#bugSend'); await toast('Bug report sent');
+    assert.equal(await page.locator('.modal').count(), 0);
+    assert.equal(got.length, 1);
+    const { body, headers, url: to, method } = got[0];
+    assert.equal(method, 'POST'); assert.match(to, /^\/macros\/s\/[\w-]+\/exec$/);
+    assert.deepEqual(Object.keys(body).sort(), ['contact', 'device', 'id', 'install', 'kind', 'report', 'token', 'version', 'what']);
+    assert.equal(body.kind, 'stagem'); assert.equal(body.report, shown); assert.equal(body.contact, 'me@example.com');
+    assert.match(body.id, /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+    assert.ok(!JSON.stringify(body).includes('Secret'));
+    assert.ok(!headers.cookie && !headers.referer);
+    ok('sends exactly what was shown, once, without cookies, and never the plot');
+
+    await open(); await page.fill('#bugWhat', 'again'); await page.click('#bugSend');
+    assert.match(await page.locator('#bugMsg').textContent(), /Just sent one/);
+    await start(); answer = { ok: false, message: 'too many reports, try again later' };
+    await open(); await page.fill('#bugWhat', 'refused'); await page.click('#bugSend');
+    await page.locator('#bugMsg', { hasText: 'Not sent: too many reports' }).waitFor();
+    assert.equal(await page.inputValue('#bugWhat'), 'refused'); assert.equal((await waiting()).length, 0);
+    answer = { ok: true };
+    ok('says why when the inbox refuses, and keeps what was typed');
+
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await ctx.setOffline(true);
+    await page.click('#bugSend'); await toast('No connection');
+    const kept = await waiting(); assert.equal(kept.length, 1);
+    await start(); // opens with no internet, and the report is still there
+    await open(); assert.match(await page.locator('#bugWait').textContent(), /A report is waiting/); await page.click('#mClose');
+    const before = got.length;
+    await ctx.setOffline(false); await toast('Your bug report has been sent');
+    assert.equal(got.length, before + 1); assert.equal(got.at(-1).body.id, kept[0].id); assert.equal((await waiting()).length, 0);
+    ok('keeps a report written with no internet and sends it when there is some');
+
+    await ctx.setOffline(true);
+    await open(); await page.fill('#bugWhat', 'delete me'); await page.click('#bugSend'); await toast('No connection');
+    await open(); await page.click('[data-w="drop"]'); assert.equal((await waiting()).length, 0); assert.ok(await page.locator('#bugWait').isHidden());
+    await page.click('#mClose'); await ctx.setOffline(false);
+    ok('a waiting report can be deleted instead');
+
+    await page.keyboard.press('F1'); await page.click('#guideToc [data-g="bugs"]'); await page.click('[data-act="report"]');
+    assert.ok(await page.locator('#bugWhat').isVisible());
+    await start('?x#report'); assert.ok(await page.locator('#bugWhat').isVisible());
+    ok('opens from the guide and from the front page link');
+
+    const blocked = await page.evaluate(() => fetch('https://elsewhere.test/').then(() => false, () => true));
+    assert.ok(blocked);
+    ok('the page can’t send anything anywhere else');
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); server.close(); inbox.close(); }
+})().catch((e) => { console.error(e); process.exit(1); });

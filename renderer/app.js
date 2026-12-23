@@ -1232,13 +1232,13 @@ function openHelp(id){if($('#guide'))return;if($('#notice .newhere'))$('#notice'
   openModal('How to Use StageM',`<nav id="guideToc" aria-label="Guide sections">${S.map(([k,t])=>`<button type="button" data-g="${k}">${t}</button>`).join('')}<a href="${MANUAL}" target="_blank" rel="noopener">User Manual (PDF)</a></nav><div id="guide" tabindex="-1">${S.map(([k,t,h])=>`<section id="g-${k}"><h3>${t}</h3>${h}</section>`).join('')}</div>`);
   $('.modal').classList.add('guide');const g=$('#guide'),mark=()=>{const y=g.scrollTop+60,all=[...g.children],end=g.scrollTop+g.clientHeight>=g.scrollHeight-4;const on=end?all[all.length-1]:all.filter(s=>s.offsetTop-g.offsetTop<=y).pop()||all[0];
     document.querySelectorAll('#guideToc [data-g]').forEach(b=>{const is='g-'+b.dataset.g===on.id;if(is&&b.getAttribute('aria-current')!=='true'){const n=$('#guideToc');n.scrollLeft=b.offsetLeft-n.offsetLeft-16;}b.setAttribute('aria-current',is);});};
-  const go=k=>{const s=$('#g-'+k);if(s)g.scrollTop=s.offsetTop-g.offsetTop;};g.addEventListener('scroll',mark);$('#guideToc').onclick=e=>{const b=e.target.closest('[data-g]');if(b){go(b.dataset.g);mark();}};if(id)go(id);mark();}
+  const go=k=>{const s=$('#g-'+k);if(s)g.scrollTop=s.offsetTop-g.offsetTop;};g.addEventListener('scroll',mark);$('#guideToc').onclick=e=>{const b=e.target.closest('[data-g]');if(b){go(b.dataset.g);mark();}};g.onclick=e=>{if(e.target.closest('[data-act=report]'))openReport();};if(id)go(id);mark();}
 $('#helpBtn').onclick=()=>openHelp();
 document.addEventListener('keydown',e=>{if(e.key!=='F1')return;e.preventDefault();if(!$('#ov'))openHelp();});
 
 /* ---------- Settings, splash and updates ----------
    The web version (renderer/web.js) keeps an offline copy and asks the site which version is newest. */
-const VERSION='__STAGEM_VERSION__',BETA='__STAGEM_BETA__'==='yes',WEB=window.mspWeb||null,SITE='https://mastersymp.github.io/msp-stage-m/',LS_PREFS='msp.stagem.prefs.v1',BUGS='https://github.com/mastersymp/msp-stage-m/issues';
+const VERSION='__STAGEM_VERSION__',BETA='__STAGEM_BETA__'==='yes',WEB=window.mspWeb||null,SITE='https://mastersymp.github.io/msp-stage-m/',LS_PREFS='msp.stagem.prefs.v1';
 const prefs=Object.assign({splash:true,checkUpdates:true,skip:'',installed:false},(()=>{try{return JSON.parse(lsGet(LS_PREFS)||'{}');}catch(e){return {};}})());
 const BETATAG='<span class="betatag">Beta</span>';
 const savePrefs=()=>lsSet(LS_PREFS,JSON.stringify(prefs));
@@ -1279,10 +1279,12 @@ if(WEB){$('#installBtn').onclick=()=>WEB.canInstall()?installNow():openInstall()
   WEB.onInstall(what=>{const done=what==='installed';if(prefs.installed!==done){prefs.installed=done;savePrefs();}if(done){if($('#insNow'))closeModal();toast('StageM is installed. Open it from your apps.');}showInstall();});showInstall();}
 /* Settings → About, where the other MSP apps keep updates, and the same thing in a window from the logo. */
 function aboutHTML(){const box=(k,l)=>`<label class="chk"><input type="checkbox" data-pref="${k}" ${prefs[k]?'checked':''}> ${l}</label>`;
-  return `<p class="note"><b>MSP StageM</b> ${VERSION}${BETA?' '+BETATAG:''} by MasterSym Productions.${BETA?' A beta has the newest features but has had less testing, so check your exports before a show.':''}</p><div class="about">${box('splash','Show the splash screen at the start')}${WEB?box('checkUpdates','Tell me when a new version is available'):''}</div>${WEB?`<div><button class="btn primary" type="button" data-ab="check">Check for updates now</button></div><p class="note updmsg" role="status">${esc(updText)}</p>`:`<p class="note">This is a one-file copy that doesn’t update itself. The app: <a href="${SITE}" target="_blank" rel="noopener">${SITE.slice(8)}</a></p>`}<div class="group"><button class="btn" type="button" data-ab="help">How to use StageM</button><a class="btn" href="${BUGS}" target="_blank" rel="noopener" title="Opens StageM’s page on GitHub">Report a bug…</a></div><p class="note">Bug reports are on GitHub for now. You need a free account there, and anyone can read them, so leave out names and phone numbers.</p>`;}
-function wireAbout(el){el.querySelector('[data-ab=help]').onclick=()=>openHelp();el.querySelectorAll('[data-pref]').forEach(c=>c.onchange=()=>{prefs[c.dataset.pref]=c.checked;savePrefs();});if(WEB)el.querySelector('[data-ab=check]').onclick=()=>checkForUpdates(true);}
+  return `<p class="note"><b>MSP StageM</b> ${VERSION}${BETA?' '+BETATAG:''} by MasterSym Productions.${BETA?' A beta has the newest features but has had less testing, so check your exports before a show.':''}</p><div class="about">${box('splash','Show the splash screen at the start')}${WEB?box('checkUpdates','Tell me when a new version is available'):''}</div>${WEB?`<div><button class="btn primary" type="button" data-ab="check">Check for updates now</button></div><p class="note updmsg" role="status">${esc(updText)}</p>`:`<p class="note">This is a one-file copy that doesn’t update itself. The app: <a href="${SITE}" target="_blank" rel="noopener">${SITE.slice(8)}</a></p>`}<div class="group"><button class="btn" type="button" data-ab="help">How to use StageM</button><button class="btn" type="button" data-ab="bug">Report a bug…</button></div>`;}
+function wireAbout(el){el.querySelector('[data-ab=help]').onclick=()=>openHelp();el.querySelector('[data-ab=bug]').onclick=openReport;el.querySelectorAll('[data-pref]').forEach(c=>c.onchange=()=>{prefs[c.dataset.pref]=c.checked;savePrefs();});if(WEB)el.querySelector('[data-ab=check]').onclick=()=>checkForUpdates(true);}
 function openAbout(){openModal('About MSP StageM',lockup()+aboutHTML());wireAbout($('#mBody'));$('#mBody').onchange=()=>{if(inspTab==='about')renderInspector();};}
 $('.brand').onclick=openAbout;$('#hdrVer').innerHTML='v'+VERSION+(BETA?BETATAG:'');
+
+/*@include report.js*/
 
 /* ---------- Boot ---------- */
 window.addEventListener('pagehide',()=>keepDraft());window.addEventListener('beforeunload',e=>{if(wouldLose()){e.preventDefault();e.returnValue='';}}); // the browser asks before work that could not be kept is lost
@@ -1298,5 +1300,6 @@ applyLayout();requestAnimationFrame(fit);
 setMode(mode);setTimeout(phTidy,8000);
 startSplash();
 if(WEB&&location.hash==='#install'){history.replaceState(null,'',location.pathname+location.search);if(!WEB.installed)openInstall();}
+if(location.hash==='#report'){history.replaceState(null,'',location.pathname+location.search);openReport();}
 if(prefs.checkUpdates&&WEB)setTimeout(()=>checkForUpdates(false),4000);
 })();
