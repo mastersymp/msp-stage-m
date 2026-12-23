@@ -1,4 +1,11 @@
 {
+  "v1.2.1": {
+    "date": "2026-12-23",
+    "notes": [
+      "The splash screen uses the short MSP logo, like the other MSP apps",
+      "Shared links show a picture, a title and a description"
+    ]
+  },
   "v1.2.0": {
     "date": "2026-12-23",
     "notes": [
