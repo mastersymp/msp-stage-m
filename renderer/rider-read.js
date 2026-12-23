@@ -214,7 +214,7 @@ const RiderRead = (() => {
 
   /* Any rider: follow the headings, use tables where there are some, and read lists and sentences for gear. */
   function fromRows(rows) {
-    const C = collector(), { out } = C, prose = [], fixtures = []; let sect = '', T = null, last = null, title = '';
+    const C = collector(), { out } = C, told = [], untold = [], prose = [], fixtures = []; let sect = '', T = null, last = null, title = '';
     let dot = false;
     const isHead = (r) => { if (r.cells.length > 1) return ''; const t = r.cells[0].t, words = t.split(/\s+/).length; if (words > 7 || r.bullet && !r.big || qtyOf(t).said && !/^\d+[.)]/.test(t) || /\?$/.test(t)) return ''; const loud = r.big || /:$/.test(t) || !/[a-z]/.test(t) && /[A-Z]{2}/.test(t); return loud || /^(input list|channel list|monitors?|monitor (?:mix(?:es)?|list|requirements)|backline|lighting|staging|power|hospitality|catering|video|schedule|contacts?|crew and access|pa and front of house|video and set|stage and venue|stage plot)$/i.test(t) ? headSect(t) || (r.big ? 'other' : '') : ''; };
     let low = 0; const unsure = (r) => { for (; low < out.items.length; low++) { const i = out.items[low]; if (r && r.low && i.state === 'sure') { i.state = 'check'; i.why = 'Hard to read in the picture'; i.src = r.cells.map((c) => c.t).join('  '); } } };
@@ -262,9 +262,10 @@ const RiderRead = (() => {
       for (const c of full) for (const part of split(c.t)) one(part, real, r);
     }
     unsure(before); out.cut = !!rows.cut;
+    if (told.length > 1) for (const [it, t] of untold) if (it.state === 'sure') { it.state = 'check'; it.why = 'The count was hard to read'; it.src = t; }
     function one(t, real, r) {
       const words = t.split(/\s+/).length, q = qtyOf(t), g = guess(q.rest, real), listed = (words <= 14 || q.said && words <= 40 && nameOf(q.rest).name.split(' ').length <= 5) && (q.said || r.bullet || r.tbl || real) && !/[.!?]\s+[A-Z]/.test(t) && !(/[.]$/.test(t) && words > 6 && !q.said) && !/\b(must|shall|should|will|please|provides?|requires?|needs?|is|are|has|have)\b/i.test(q.rest);
-      if (listed && (g || real && (q.said || r.bullet))) { const n = out.items.length; C.gear({ item: t }, real || g.sect, t); const it = out.items[n]; if (it && NEVER.test(t)) { it.state = 'off'; it.why = 'The rider may say no to this'; } else if (it && !q.said && !real) { it.state = 'check'; it.why = it.why || 'Found in a line of text'; } return; }
+      if (listed && (g || real && (q.said || r.bullet))) { const n = out.items.length; C.gear({ item: t }, real || g.sect, t); const it = out.items[n]; if (it && r.scan) (q.said ? told : untold).push([it, t]); if (it && NEVER.test(t)) { it.state = 'off'; it.why = 'The rider may say no to this'; } else if (it && !q.said && !real) { it.state = 'check'; it.why = it.why || 'Found in a line of text'; } return; }
       if (g || words > 14) prose.push([t, real]); else if (q.said || r.bullet) out.left.push(t);
     }
     // Sentences: only things with a number in front of them, and only if no list already has them.
@@ -315,6 +316,8 @@ const RiderRead = (() => {
       const tall = lines.map((l) => l.h).sort((a, b) => a - b), usual = tall[tall.length >> 1] || 10;
       for (const l of lines) {
         const cells = []; for (const i of l.items.sort((a, b) => a.x - b.x)) { const c = cells[cells.length - 1], gap = c ? i.x - (c.x + c.w) : 0; if (c && gap < l.h * .85) { c.t += (gap > l.h * .12 && !/\s$/.test(c.t) && !/^\s/.test(i.s) ? ' ' : '') + i.s; c.w = Math.max(c.w, i.x + i.w - c.x); } else cells.push({ t: i.s, x: i.x, w: i.w }); }
+        // "8 x LED par" can come out as "8 Xx LED par", or with the count in a cell of its own.
+        if (scan) { if (cells.length > 1 && /^\d{1,3}\s*[x×]{1,2}$/i.test(cells[0].t)) { cells[1] = { ...cells[1], t: `${cells[0].t} ${cells[1].t}`, x: cells[0].x }; cells.shift(); } for (const c of cells) c.t = c.t.replace(/^(\d{1,3})\s*[x×]{1,2}\s+(?=\S)/i, '$1 x '); }
         rows.push({ page: p, cells, big: l.h > (scan ? usual * 1.25 : mid * 1.18), scan, low: scan && l.items.some((i) => i.conf < 60), bullet: /^\s*[•●▪■◦·*➢–-]\s*\S/.test(cells[0].t), y: p * 1e5 + l.y, h: l.h });
       }
     });
