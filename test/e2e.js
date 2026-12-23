@@ -164,6 +164,21 @@ const ok = (t) => console.log(`ok  ${t}`);
     assert.equal(whole.plot.name, 'Church Sunday');
     ok('the whole stage goes to StageQ in one file');
 
+    // Gear from the library (copies, your own, a rider's) goes across as what it is made from.
+    const mine = ['wash', 'lbeam', 'blinder', 'strobe', 'tower', 'pipe', 'truss', 'kick', 'riser', 'flown', 'ledwall', 'kit'];
+    const libPlot = (t) => ({ v: 1, name: 'Library gear', venue: 'indoor', stage: { w: 10, d: 6 }, gear: t ? Object.fromEntries(mine.map((k) => [`my_${k}`, { base: k, name: `My ${k}`, cat: 'My gear' }])) : {}, items: mine.map((k, i) => ({ id: `i${i}`, t: t ? `my_${k}` : k, x: 1 + i * 0.7, y: 2, label: k })) });
+    const sent = [];
+    for (const lib of [false, true]) {
+      await page.setInputFiles('#importFile', { name: 'p.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(libPlot(lib))) });
+      await page.waitForTimeout(300);
+      const f = await sendToStageQ();
+      sent.push({ lights: f.fixtures.map((x) => [x.name, x.stage.shape]), trusses: f.stage.trusses.map((x) => x.type), gear: f.stage.set.items.map((x) => [x.name, x.kind, x.group]) });
+    }
+    assert.deepEqual(sent[1], sent[0]);
+    assert.equal(sent[1].lights[0][1], 'moverwash');
+    assert.deepEqual([...sent[1].trusses].sort(), ['box', 'pipe', 'tower']);
+    ok('library and rider gear reaches StageQ as the right kind');
+
     await page.fill('#plotName', 'E2E plot');
     await page.locator('#plotName').blur();
     await page.evaluate(() => navigator.serviceWorker.ready);

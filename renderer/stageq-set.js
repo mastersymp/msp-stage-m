@@ -12,11 +12,11 @@ function makeStageSet(A){
   const mic=it=>{const s=it.stand||'';return /Clip|Inside|port/.test(s)?'clip':/Headset/.test(s)?'head':s==='Handheld'?'hand':/boom/i.test(s)?'boom':'straight';};
   const halfW=it=>{const a=it.rot*R;return Math.abs(Math.cos(a))*it.w/2+Math.abs(Math.sin(a))*it.h/2;};
   /* How far from the middle the gear on and beside the stage reaches, so StageQ's front view is wide enough to show it. Side screens stand further out than anything else. */
-  function reach(){const b=A.SB(),cx=(b.x0+b.x1)/2,front=A.audTop()+1,half=b.w/2;let m=half;for(const it of A.plot().items){if(!goes(it)||!NEAR.includes(A.TYPES[it.t].cat)||it.y>front||it.y<b.y0-1)continue;m=Math.max(m,Math.min(Math.abs(it.x-cx)+halfW(it)+.1,half+(['ledwall','screen'].includes(A.TYPES[it.t].shape)?half+4:4)));}return m;}
+  function reach(){const b=A.SB(),cx=(b.x0+b.x1)/2,front=A.audTop()+1,half=b.w/2;let m=half;for(const it of A.plot().items){if(!goes(it)||!NEAR.includes(A.catOf(it))||it.y>front||it.y<b.y0-1)continue;m=Math.max(m,Math.min(Math.abs(it.x-cx)+halfW(it)+.1,half+(['ledwall','screen'].includes(A.TYPES[it.t].shape)?half+4:4)));}return m;}
   function make(){A.calcHeights();const P=A.plot(),b=A.SB(),H=A.stageH(),cx=(b.x0+b.x1)/2,K=P.look||{},e=P.env,s=P.stage,out=P.venue==='outdoor';
     const pt=p=>[r2(p.x-cx),r2(p.y-b.y0)],poly=L=>L.map(pt);
-    const items=[];for(const it of P.items){if(!goes(it))continue;const d=A.TYPES[it.t],q=A.zOf(it),kind=it.t==='kick'?'kick':d.shape;
-      const o={id:String(it.id),kind,name:String(it.label||d.name),type:String(d.name),group:String(d.cat),x:r2(it.x-cx),y:r2(q.z0-H),z:r2(it.y-b.y0),w:r2(it.w),d:r2(it.h),h:r2(Math.max(.01,q.z1-q.z0)),rot:r2(it.rot||0),color:it.color||d.color};
+    const items=[];for(const it of P.items){if(!goes(it))continue;const d=A.TYPES[it.t],q=A.zOf(it),kind=A.kindOf(it)==='kick'?'kick':d.shape;
+      const o={id:String(it.id),kind,name:String(it.label||d.name),type:String(d.name),group:String(A.catOf(it)),x:r2(it.x-cx),y:r2(q.z0-H),z:r2(it.y-b.y0),w:r2(it.w),d:r2(it.h),h:r2(Math.max(.01,q.z1-q.z0)),rot:r2(it.rot||0),color:it.color||d.color};
       if(A.isHung(it))o.hung=true;
       if(['mic','pmic','wmic'].includes(kind))o.stand=kind==='pmic'?'straight':mic(it);
       if(kind==='stairs'||kind==='ramp'){const h=A.HZ().get(it.id)||{};o.up=!(h.top<h.bot);} // up: the high end is the back of it

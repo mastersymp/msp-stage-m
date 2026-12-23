@@ -44,16 +44,16 @@ function makeStageQ(A){
 
   /* plot -> StageQ lighting template */
   function send(o){o=o||{};A.calcHeights();const P=A.plot(),b=A.SB(),H=A.stageH(),cx=(b.x0+b.x1)/2,old=P.sq||{fixtures:[],stage:{}},os=old.stage||{},oS=sizeOf(os),fl=floorOf(os);
-    const L=P.items.filter(A.isLight),rigs=P.items.filter(i=>A.isRig(i)||i.t==='tower');const info={moved:0,added:0,kept:[],keptIds:[],guess:[],below:0,clash:[],wide:false};
+    const L=P.items.filter(A.isLight),rigs=P.items.filter(i=>A.isRig(i)||A.kindOf(i)==='tower');const info={moved:0,added:0,kept:[],keptIds:[],guess:[],below:0,clash:[],wide:false};
     const pos=new Map(L.map(i=>{const p=A.lightPos(i);return [i.id,{X:p.x-cx,Y:p.z-H,Z:p.y-b.y0}];}));
-    const tY=t=>(+t.z||0)+A.tallOf(t)/2-H;let mx=b.w/2,my=0;for(const p of pos.values()){mx=Math.max(mx,Math.abs(p.X)+.3);my=Math.max(my,p.Y);}for(const t of rigs)my=Math.max(my,t.t==='tower'?A.tallOf(t):tY(t));
+    const tY=t=>(+t.z||0)+A.tallOf(t)/2-H;let mx=b.w/2,my=0;for(const p of pos.values()){mx=Math.max(mx,Math.abs(p.X)+.3);my=Math.max(my,p.Y);}for(const t of rigs)my=Math.max(my,A.kindOf(t)==='tower'?A.tallOf(t):tY(t));
     info.wide=mx>b.w/2+.01;if(A.set)mx=Math.max(mx,A.set.reach());const up5=v=>Math.ceil(v*2-1e-6)/2;const auto=[];const S={w:r2(clamp(mx*2,2,60)),d:r2(clamp(b.h,2,40)),h:r2(clamp(Math.max(old.fixtures.length?oS.h:0,up5(Math.max(A.ceilH()-H,2)),up5(my/.97)),2,25))};
     const X=x=>r4((x-cx)/S.w+.5),yOf=Y=>r4(clamp(fl*(1-Y/S.h),.02,.99));
     const st=Object.assign({floor:fl},copy(os),{size:S}),had=new Map((os.trusses||[]).map(t=>[String(t.id),t]));
     // anything StageQ has that the plot does not show stays where it was, in metres
     const again=q=>{const z=copy(q);z.x=r4((q.x-.5)*oS.w/S.w+.5);if(z.z!=null)z.z=r4(q.z*oS.d/S.d);if(q.y<=fl+.002)z.y=yOf(high(q.y,os));return z;};
     const trusses=[];const tid=new Map();for(const t of rigs){const id=t.sq||'tr-sm-'+t.id;if(tid.has(id))continue;tid.set(id,t);const was=had.get(id)||{};let rot=((t.rot%180)+180)%180;if(rot>90)rot-=180;
-      trusses.push(t.t==='tower'?Object.assign({},was,{id,type:'tower',x:X(t.x),y:fl,z:r4((t.y-b.y0)/S.d),len:0,rot:0,size:was.size||.3,h:r2(Math.max(.5,A.tallOf(t)-(A.floorZ(t.x,t.y)<H-.05?H:0)))}):Object.assign({},was,{id,type:was.type||(t.t==='pipe'?'pipe':'box'),x:X(t.x),y:yOf(tY(t)),z:r4((t.y-b.y0)/S.d),len:r2(t.w),rot:r2(rot),size:t.sq&&was.size?was.size:t.t==='pipe'?.05:.3,h:was.h||4}));}
+      trusses.push(A.kindOf(t)==='tower'?Object.assign({},was,{id,type:'tower',x:X(t.x),y:fl,z:r4((t.y-b.y0)/S.d),len:0,rot:0,size:was.size||.3,h:r2(Math.max(.5,A.tallOf(t)-(A.floorZ(t.x,t.y)<H-.05?H:0)))}):Object.assign({},was,{id,type:was.type||(A.kindOf(t)==='pipe'?'pipe':'box'),x:X(t.x),y:yOf(tY(t)),z:r4((t.y-b.y0)/S.d),len:r2(t.w),rot:r2(rot),size:t.sq&&was.size?was.size:A.kindOf(t)==='pipe'?.05:.3,h:was.h||4}));}
     for(const [id,t] of had)if(!tid.has(id)&&t.type==='circle')trusses.push(again(t));
     const ids=new Set(trusses.map(t=>t.id));for(const t of trusses)if(t.under&&!ids.has(t.under))delete t.under;st.trusses=trusses;if(o.backdrop)st.backdrop=o.backdrop;const K=P.look||{};if(K.deck)st.floorTone=K.deck;if(K.back||K.wall)st.wall=K.back||K.wall;delete st.set;if(A.set)st.set=A.set.make();
     const byId=new Map(old.fixtures.map(f=>[String(f.id),f])),used=new Set(),out=new Map(),taken=[],later=[];
@@ -61,10 +61,10 @@ function makeStageQ(A){
       if(!f){const c=Math.max(1,Math.round(it.dmx)||1);f={profile:c===1?'dimmer':c===3?'rgb':'custom',beamDeg:+it.beam||25};if(f.profile==='custom')f.channels=Array.from({length:c},(_,i)=>'Ch '+(i+1));info.guess.push(it.label||A.typeName(it));}
       if(fresh){f.id='fx-sm-'+it.id;info.added++;}else{used.add(it.sq);info.moved++;}
       f.name=it.label||f.name||A.typeName(it);f.universe=clamp(Math.floor(it.uni)||1,1,16);const n=channels(f);if(it.addr>0)taken.push([f.universe,+it.addr,+it.addr+n-1,f.name]),f.address=+it.addr;else later.push([f,n]);
-      const p=pos.get(it.id),was=(base&&base.stage)||{},s=Object.assign({angle:0,beam:1,shape:TO[it.t]||'par'},copy(was));delete s.truss;delete s.stand;if(it.mount==='Stand')s.stand=true;s.x=X(cx+p.X);const Z=p.Z/S.d,floor=it.mount==='Floor';if(p.Y<-.15&&!floor)info.below++;
+      const p=pos.get(it.id),was=(base&&base.stage)||{},s=Object.assign({angle:0,beam:1,shape:TO[A.kindOf(it)]||'par'},copy(was));delete s.truss;delete s.stand;if(it.mount==='Stand')s.stand=true;s.x=X(cx+p.X);const Z=p.Z/S.d,floor=it.mount==='Floor';if(p.Y<-.15&&!floor)info.below++;
       if(floor&&p.Y<.35){s.y=r4(fl+Math.max(.02,clamp(Z,0,1))*(1-fl));s.z=r4(clamp(Z,0,1));delete s.mount;}
       else{s.y=yOf(Math.max(0,p.Y));s.z=r4(Math.max(0,Z));s.mount=floor?'floor':'hang';
-        const tr=rigs.find(t=>t.t!=='tower'&&A.hungOn(t).includes(it));if(tr){const T=trusses.find(q=>q.id===(tr.sq||'tr-sm-'+tr.id)),z=T&&depthAt(T,p.X,st);if(T&&z!=null&&Math.abs(z-p.Z)<.12&&Math.abs(high(T.y,st)-DROP-p.Y)<.12)s.truss=T.id;}}
+        const tr=rigs.find(t=>A.kindOf(t)!=='tower'&&A.hungOn(t).includes(it));if(tr){const T=trusses.find(q=>q.id===(tr.sq||'tr-sm-'+tr.id)),z=T&&depthAt(T,p.X,st);if(T&&z!=null&&Math.abs(z-p.Z)<.12&&Math.abs(high(T.y,st)-DROP-p.Y)<.12)s.truss=T.id;}}
       if(!moves(Object.assign({},f,{stage:s}))){const e=A.beamEnd(it).d,u=floor?1:-1,d=[e[0],e[2],e[1]],pi=Math.asin(clamp(d[2],-1,1))/R,an=Math.atan2(d[0],d[1]*u)/R,ref=lean(s,u);const off=Math.acos(clamp(ref[0]*d[0]+ref[1]*d[1]+ref[2]*d[2],-1,1))/R;if(off>1.5||!base){s.angle=Math.round(an);s.pitch=Math.round(pi);}}
       f.stage=s;out.set(f.id,f);}
     const list=[];for(const f of old.fixtures){const id=String(f.id);if(used.has(id))list.push(out.get(f.id));else{const g=copy(f);if(g.stage)g.stage=again(g.stage);if(g.stage&&g.stage.truss&&!ids.has(g.stage.truss))delete g.stage.truss;list.push(g);info.keptIds.push(id);info.kept.push(String(f.name||'Light'));taken.push([clamp(Math.floor(+f.universe)||1,1,16),+f.address,+f.address+channels(f)-1,f.name]);}}
