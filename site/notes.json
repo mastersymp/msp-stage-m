@@ -1,4 +1,13 @@
 {
+  "v1.6.5": {
+    "date": "2026-12-23",
+    "notes": [
+      "In photos of riders, Rider Palette keeps the rows beside a logo and under a heading that touches one",
+      "It says so when a channel seems to be missing from an input list, for example when the list starts at 2",
+      "L and R stay with the name, such as Choir R, instead of moving to the mic",
+      "When it finds no gear in a photo, it tells you what kind of photo works better"
+    ]
+  },
   "v1.6.4": {
     "date": "2026-12-23",
     "notes": [
