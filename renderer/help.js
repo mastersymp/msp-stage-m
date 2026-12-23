@@ -119,7 +119,7 @@ const HELP_SECTIONS=[
 <li><b>In StageQ,</b> open your show and choose <b>File → Open StageM Plot…</b></li>
 </ol>
 <p>Your lights move to where they are on the plot, and the gear and room show in StageQ's 2D and 3D views. Cues, songs, looks and the Live page stay as they are, and Undo in StageQ puts the old layout back.</p>
-<p><b>Bring the lights in from StageQ before you send them back.</b> That is how StageQ knows they are the same lights. Lights made only in StageM are matched by DMX address, then by name. Any that don't match arrive as new ones with plain channel names.</p>
+<p><b>Bring the lights in from StageQ before you send them back.</b> That is how StageQ knows they are the same lights. Lights made only in StageM are matched by DMX address, then by name. Any that don't match arrive as new ones with plain channel names, so add the real models in StageQ's Patch first.</p>
 <p>Text, areas and arrows drawn on the plan stay in StageM. A StageQ without <b>Open StageM Plot…</b> can load only the lights and trusses from the file, with <b>File → Load Lighting Template…</b>, and that replaces the lights in the show.</p>`],
 
 ['library','Gear library',`
