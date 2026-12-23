@@ -29,7 +29,8 @@ window.addEventListener('resize',showReport);
 const noAnswer=a=>a.offline?'There is no internet connection':'The bug inbox didn’t answer';
 /* Kept reports go when they can. The inbox knows a report by its ID, so sending one twice saves it once. One it turns down doesn't hold up the rest. */
 async function sendWaiting(){const out={sent:0,why:''};if(!WEB||bugBusy)return out;bugBusy=true;
-  try{for(const {said,...r} of reportsLeft()){const a=await WEB.sendReport(r);
+  try{for(const {said,...r} of reportsLeft()){if(!waitingReports().some(x=>x.id===r.id))continue; // deleted, or sent from another tab, in the meantime
+    const a=await WEB.sendReport(r);
     if(a.ok){dropReport(r.id);out.sent++;}else if(a.said){out.why='The bug inbox said: '+a.said;keepReports(waitingReports().map(x=>x.id===r.id?{...x,said:a.said}:x));}else{out.why=noAnswer(a);break;}}}finally{bugBusy=false;}
   if(out.sent)toast(out.sent===1?'Your bug report has been sent. Thank you!':`Your ${out.sent} bug reports have been sent. Thank you!`);showWaiting();return out;}
 function showWaiting(){const w=$('#bugWait');if(!w)return;const L=reportsLeft(),n=L.length,said=(L.find(r=>r.said)||{}).said;w.hidden=!n;

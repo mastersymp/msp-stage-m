@@ -126,6 +126,14 @@ const ok = (t) => console.log(`ok  ${t}`);
     await open(); await page.click('[data-w="send"]'); await toast('Your bug report has been sent'); await page.click('#mClose');
     ok('a refused report doesn’t hold up the next, and an error page isn’t called no connection');
 
+    // Deleting while the first of several is on its way stops the rest.
+    await page.evaluate((r) => localStorage.setItem('msp.stagem.reports.v1', JSON.stringify([1, 2, 3].map((i) => ({ ...r, id: crypto.randomUUID(), what: `deleted ${i}` })))), kept[0]);
+    await open(); wait = 400; n = got.length; await page.click('[data-w="send"]');
+    while (got.length === n) await page.waitForTimeout(50);
+    await page.click('[data-w="drop"]'); await page.waitForTimeout(1600); // long enough for all three
+    assert.equal(got.length, n + 1); assert.equal((await waiting()).length, 0); wait = 0; await page.click('#mClose');
+    ok('deleting waiting reports while one is being sent stops the others');
+
     await start(); await open(); await page.fill('#bugWhat', 'preview');
     await page.evaluate(() => { setTimeout(() => { throw new Error('late, for the test'); }); });
     await page.locator('#bugPreview', { hasText: 'late, for the test' }).waitFor();
