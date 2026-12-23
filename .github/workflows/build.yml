@@ -62,7 +62,8 @@ jobs:
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "StageM v$v"
           git push origin HEAD:refs/heads/gh-pages
 
-  # A new "version" in package.json also becomes a GitHub Release, with the one-file copy.
+  # Each version is a GitHub Release with the one-file copy. A push with the same version
+  # refreshes that release. It is a pre-release (beta) until channels.json names it as stable.
   release:
     needs: pages
     permissions:
@@ -77,23 +78,20 @@ jobs:
           node-version: 22
           cache: npm
       - id: ver
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          v=$(node -p "require('./package.json').version")
-          echo "version=$v" >> "$GITHUB_OUTPUT"
-          if gh release view "v$v" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "Release v$v is already out"; else echo "new=true" >> "$GITHUB_OUTPUT"; fi
-      - if: steps.ver.outputs.new == 'true'
         run: |
           npm ci
           npm run build
           mkdir out && cp renderer/index.html out/MSP-StageM.html
           node tools/release-notes.js > notes.md
-      - if: steps.ver.outputs.new == 'true'
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+          echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+          echo "beta=$(node -p "require('./tools/build-renderer').beta")" >> "$GITHUB_OUTPUT"
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: v${{ steps.ver.outputs.version }}
-          name: MSP StageM ${{ steps.ver.outputs.version }}
+          name: MSP StageM ${{ steps.ver.outputs.version }}${{ steps.ver.outputs.beta == 'true' && ' beta' || '' }}
           target_commitish: ${{ github.sha }}
           files: out/*
+          overwrite_files: true
           body_path: notes.md
+          prerelease: ${{ steps.ver.outputs.beta == 'true' }}
+          make_latest: ${{ steps.ver.outputs.beta != 'true' }}

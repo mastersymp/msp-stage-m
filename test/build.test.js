@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { build } = require('../tools/build-renderer');
+const { build, isBeta } = require('../tools/build-renderer');
 require('../tools/build-site');
 
 const pkg = require('../package.json');
@@ -13,7 +13,7 @@ const site = path.join(root, 'dist-site');
 const html = build();
 
 test('the page has everything inside it', () => {
-  assert.doesNotMatch(html, /\{\{[A-Z]+\}\}|__STAGEM_VERSION__/);
+  assert.doesNotMatch(html, /\{\{[A-Z]+\}\}|__STAGEM_(VERSION|BETA)__/);
   // The page's own tags (inside the scripts there is text that only looks like tags).
   const tags = html.replace(/<script>[\s\S]*?<\/script>/g, '');
   assert.doesNotMatch(tags, /<(script|img|link)[^>]*\s(src|href)=["'](?!data:)/i);
@@ -40,6 +40,13 @@ test('it never clears the offline copy of other apps on the same address', () =>
 test('this version has notes, newest first', () => {
   assert.equal(Object.keys(notes)[0], `v${pkg.version}`);
   assert.ok(notes[`v${pkg.version}`].notes.length);
+});
+
+test('a version is a beta until channels.json names it stable', () => {
+  assert.equal(isBeta('1.0.0', ''), true);
+  assert.equal(isBeta('1.0.0', '1.0.0'), false);
+  assert.equal(isBeta('1.10.0', '1.9.0'), true);
+  assert.equal(isBeta('1.0.0', '1.1.0'), false);
 });
 
 test('files the front page links are there', () => {

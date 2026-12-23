@@ -206,5 +206,6 @@ td.clash input{color:var(--danger)!important;border-color:var(--danger)!importan
 .notice{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;width:max-content;max-width:min(860px,calc(100vw - 24px));display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:10px;padding:10px 14px;box-shadow:0 10px 34px #0005}
 .notice .ntext{flex:1 1 260px}
 .about{display:grid;gap:8px;margin:12px 0}.about .chk{display:flex;gap:8px;align-items:center}
+.mver{font:600 9px/1 var(--f-mono);margin-top:4px;color:var(--muted);white-space:nowrap}.betatag{font:700 9px/1 var(--f-ui);letter-spacing:1px;text-transform:uppercase;background:#d4a800;color:#151510;border-radius:3px;padding:1px 4px;margin:0 4px}
 button.brand{border:0;background:none}.mword em,.lockA em{font-style:normal;color:light-dark(#d4a800,#7fae1e)}
 @media print{#splash,.notice{display:none!important}}

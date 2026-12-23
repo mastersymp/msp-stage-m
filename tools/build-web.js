@@ -5,7 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { build, CSP } = require('./build-renderer');
+const { build, CSP, beta } = require('./build-renderer');
 
 const root = path.join(__dirname, '..');
 const out = path.join(root, 'dist-web');
@@ -49,7 +49,7 @@ put('manifest.webmanifest', JSON.stringify({
   icons: [{ src: 'icon-256.png', sizes: '256x256', type: 'image/png' }, { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' }],
 }, null, 1));
 // Asked with no cache by the update check, so it's not in the offline copy.
-put('version.json', JSON.stringify({ version }));
+put('version.json', JSON.stringify({ version, beta }));
 
 const files = ['icon-256.png', 'icon-512.png', 'index.html', 'manifest.webmanifest', 'web.js'];
 const hash = crypto.createHash('sha256');

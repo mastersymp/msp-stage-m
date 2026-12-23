@@ -3,13 +3,13 @@
   'use strict';
   let reg = null;
   window.mspWeb = {
-    // The newest version on the site, or null when offline.
+    // The newest version on the site, { version, beta }, or null when offline.
     async check() {
       try {
         const r = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
-        const latest = (await r.json()).version || '';
+        const latest = await r.json();
         if (reg) reg.update().catch(() => {});
-        return latest || null;
+        return latest.version ? latest : null;
       } catch { return null; }
     },
     // Reload once the new version has finished downloading (or after 15 s at most).

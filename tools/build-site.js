@@ -13,6 +13,7 @@ fs.rmSync(out, { recursive: true, force: true });
 fs.cpSync(path.join(root, 'site'), out, { recursive: true });
 fs.cpSync(path.join(root, 'dist-web'), path.join(out, 'app'), { recursive: true });
 fs.copyFileSync(path.join(root, 'renderer/brand/icon-256.png'), path.join(out, 'assets/icon-256.png'));
+fs.copyFileSync(path.join(root, 'channels.json'), path.join(out, 'channels.json'));
 fs.writeFileSync(path.join(out, 'MSP-StageM.html'), build());
 fs.writeFileSync(path.join(out, '.nojekyll'), '');
 console.log('Built the site into dist-site/');

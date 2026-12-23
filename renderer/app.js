@@ -1169,26 +1169,27 @@ function listCanvas(title,head,rows,w){const S=1.6,c=document.createElement('can
 
 /* ---------- Settings, splash and updates ----------
    The web version (renderer/web.js) keeps an offline copy and asks the site which version is newest. */
-const VERSION='__STAGEM_VERSION__',WEB=window.mspWeb||null,SITE='https://mastersymp.github.io/msp-stage-m/',LS_PREFS='msp.stagem.prefs.v1';
+const VERSION='__STAGEM_VERSION__',BETA='__STAGEM_BETA__'==='yes',WEB=window.mspWeb||null,SITE='https://mastersymp.github.io/msp-stage-m/',LS_PREFS='msp.stagem.prefs.v1';
 const prefs=Object.assign({splash:true,checkUpdates:true,skip:''},(()=>{try{return JSON.parse(lsGet(LS_PREFS)||'{}');}catch(e){return {};}})());
+const BETATAG='<span class="betatag">Beta</span>';
 const savePrefs=()=>lsSet(LS_PREFS,JSON.stringify(prefs));
 const verParts=v=>String(v||'').replace(/^v/,'').split(/[.-]/).slice(0,3).map(n=>parseInt(n,10)||0);
 function isNewer(a,b){const x=verParts(a),y=verParts(b);for(let i=0;i<3;i++)if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);return false;}
-function startSplash(){const el=$('#splash');$('#spVer').textContent='Version '+VERSION;if(!prefs.splash){el.remove();return;}
+function startSplash(){const el=$('#splash');$('#spVer').textContent='Version '+VERSION+(BETA?' beta':'');if(!prefs.splash){el.remove();return;}
   const ms=2400,hide=()=>{if(el.classList.contains('hide'))return;el.classList.add('hide');setTimeout(()=>el.remove(),600);};
   el.querySelector('.sp-load i').style.animationDuration=(ms-400)+'ms';el.addEventListener('pointerdown',hide);document.addEventListener('keydown',hide,{once:true});setTimeout(hide,ms);}
 function banner(html,actions){const b=$('#notice');b.innerHTML=`<div class="ntext">${html}</div><div class="group">${actions.map((a,i)=>`<button type="button" class="btn${a.primary?' primary':''}" data-i="${i}">${esc(a.label)}</button>`).join('')}</div>`;b.hidden=false;
   b.onclick=e=>{const t=e.target.closest('[data-i]');if(!t)return;b.hidden=true;const a=actions[+t.dataset.i];if(a.run)a.run();};}
-async function checkForUpdates(manual){const msg=t=>{if($('#updMsg'))$('#updMsg').textContent=t;};msg('Checking…');const latest=await WEB.check();
+async function checkForUpdates(manual){const msg=t=>{if($('#updMsg'))$('#updMsg').textContent=t;};msg('Checking…');const site=await WEB.check(),latest=site&&site.version;
   if(!latest)return msg('Could not check. Connect to the internet and try again.');
-  if(!isNewer(latest,VERSION))return msg(`You have the newest version (${VERSION}).`);
+  if(!isNewer(latest,VERSION))return msg(`You have the newest version (${VERSION}${BETA?' beta':''}).`);
   msg(`Version ${latest} is available.`);if(!manual&&prefs.skip===latest)return;
   if(manual)closeModal();
-  banner(`<b>Update</b> StageM ${esc(latest)} is available (you have ${VERSION}). Your plots are kept.`,[{label:'Update now',primary:true,run:()=>{lsSet(LS_KEY,snapshot());toast('Updating…');WEB.reload();}},{label:"What's new",run:()=>window.open(SITE+'#versions','_blank','noopener')},{label:'Not now'},{label:'Skip this version',run:()=>{prefs.skip=latest;savePrefs();}}]);}
+  banner(`<b>Update</b> StageM ${esc(latest)}${site.beta?' beta':''} is available (you have ${VERSION}${BETA?' beta':''}). Your plots are kept.`,[{label:'Update now',primary:true,run:()=>{lsSet(LS_KEY,snapshot());toast('Updating…');WEB.reload();}},{label:"What's new",run:()=>window.open(SITE+'#versions','_blank','noopener')},{label:'Not now'},{label:'Skip this version',run:()=>{prefs.skip=latest;savePrefs();}}]);}
 function openAbout(){const box=(k,l)=>`<label class="chk"><input type="checkbox" data-pref="${k}" ${prefs[k]?'checked':''}> ${l}</label>`;
-  openModal('About MSP StageM',`${lockup()}<p class="note">Version ${VERSION}. MasterSym Productions.</p><div class="about">${box('splash','Show the splash screen at the start')}${WEB?box('checkUpdates','Tell me when a new version is available'):''}</div>${WEB?'<button class="btn primary" type="button" id="updCheck">Check for updates</button><p class="note" id="updMsg" role="status"></p>':`<p class="note">This is the one-file offline copy. Newer versions: <a href="${SITE}" target="_blank" rel="noopener">${SITE.slice(8)}</a></p>`}`);
+  openModal('About MSP StageM',`${lockup()}<p class="note">Version ${VERSION}${BETA?' '+BETATAG:''} MasterSym Productions.${BETA?' A beta has the newest features but has had less testing, so check your exports before a show.':''}</p><div class="about">${box('splash','Show the splash screen at the start')}${WEB?box('checkUpdates','Tell me when a new version is available'):''}</div>${WEB?'<button class="btn primary" type="button" id="updCheck">Check for updates</button><p class="note" id="updMsg" role="status"></p>':`<p class="note">This is the one-file offline copy. Newer versions: <a href="${SITE}" target="_blank" rel="noopener">${SITE.slice(8)}</a></p>`}`);
   $('#mBody').querySelectorAll('[data-pref]').forEach(c=>c.onchange=()=>{prefs[c.dataset.pref]=c.checked;savePrefs();});if(WEB)$('#updCheck').onclick=()=>checkForUpdates(true);}
-$('.brand').onclick=openAbout;
+$('.brand').onclick=openAbout;$('#hdrVer').innerHTML='v'+VERSION+(BETA?BETATAG:'');
 
 /* ---------- Boot ---------- */
 window.addEventListener('beforeunload',()=>lsSet(LS_KEY,snapshot()));

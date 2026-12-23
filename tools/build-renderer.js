@@ -11,6 +11,15 @@ const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8').replace(/\r\n/g, '\n');
 const b64 = (p) => fs.readFileSync(path.join(root, p)).toString('base64');
 const { version } = require('../package.json');
+const { stable } = require('../channels.json');
+
+// Every new version is a beta until channels.json names it (or a later one) as the stable one.
+function isBeta(v, stableVersion) {
+  const a = v.split('.').map(Number), b = (stableVersion || '0.0.0').split('.').map(Number);
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i];
+  return false;
+}
+const beta = isBeta(version, stable);
 
 const FONTS = [
   ['Figtree', '300 900', '@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2'],
@@ -26,7 +35,7 @@ function build() {
   const view3d = esbuild.buildSync({
     entryPoints: [path.join(root, 'renderer/view3d.js')], bundle: true, minify: true, format: 'iife', legalComments: 'inline', write: false,
   }).outputFiles[0].text.replace(/<\/script/g, '<\\/script');
-  const app = read('renderer/app.js').split('__STAGEM_VERSION__').join(version);
+  const app = read('renderer/app.js').split('__STAGEM_VERSION__').join(version).split('__STAGEM_BETA__').join(beta ? 'yes' : 'no');
   const body = read('renderer/body.html').split('{{SHORT}}').join(b64('renderer/brand/msp-short.png')).split('{{FULL}}').join(b64('renderer/brand/msp-logo.png'));
   return `<!doctype html>
 <html lang="en">
@@ -54,7 +63,7 @@ ${app}</script>
 `;
 }
 
-module.exports = { build, CSP };
+module.exports = { build, CSP, isBeta, beta };
 if (require.main === module) {
   const html = build();
   fs.writeFileSync(path.join(root, 'renderer/index.html'), html);

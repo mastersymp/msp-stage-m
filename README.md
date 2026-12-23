@@ -36,6 +36,8 @@ Every push to `main` runs the tests, then publishes the front page and the app t
 
 **To put out a new version:** raise `version` in `package.json`, add its notes at the top of `site/notes.json`, and merge to `main`. People who have StageM open are offered the update, and a GitHub Release is made with the one-file copy. Without a new version number the site still updates, but nobody is told.
 
+**Stable and beta.** Every version is a beta until `channels.json` names it as `stable`. The app, the front page and the GitHub Release all show the Beta label from that. To make a beta stable, change `stable` to its version and merge to `main`.
+
 ## Layout
 
 - `renderer/app.js`: the app (gear, drawing, lists, rider, exports, updates)
