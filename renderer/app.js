@@ -313,18 +313,41 @@ const TEMPLATES={
 /* ---------- State ---------- */
 let plot=null,selId=null,hist=[],fut=[],lastSaved='',dirty=false;
 let vb={x:0,y:0,w:1000,h:700},mode='plan',shapeEdit=null,ptSel=-1;const vbs={};
-const LS_KEY='stageplotter.draft.v1',LS_LIB='stageplotter.lib.v1';
+const LS_KEY='stageplotter.draft.v1',LS_LIB='stageplotter.lib.v1',LS_BAD='stageplotter.lib.v1.damaged';
 function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
-function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
+function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return false;}} // false: the browser would not store it
+function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
+/* Unsaved work: every tab keeps its own draft, so tabs can't overwrite each other. LS_KEY is the newest of them, for the next visit. */
+const LS_DRAFT='msp.stagem.draft.v1.',SS_TAB='msp.stagem.tab';
+let slot='',kept='',draftFull=false,tabs=null;const openTabs=new Set();
+const newSlot=()=>{slot=uid();try{sessionStorage.setItem(SS_TAB,slot);}catch(e){}};
+function keepDraft(s){s=s||snapshot();if(s===kept)return;const own=lsSet(LS_DRAFT+slot,s),last=lsSet(LS_KEY,s),was=draftFull;draftFull=!own&&!last;kept=draftFull?'':s;
+  if(draftFull&&!was)toast('This browser’s storage is full, so your changes are not being kept. Export a plot file.');}
+const draftKeys=()=>{try{return Object.keys(localStorage).filter(k=>k.startsWith(LS_DRAFT));}catch(e){return [];}};
+/* every stored plot as text: used to see which photos are still needed */
+const storedText=()=>[LS_KEY,LS_LIB,LS_BAD,...draftKeys()].map(k=>lsGet(k)||'').join('');
+const isSaved=s=>{try{const id=JSON.parse(s).id;const d=localLib().find(x=>x.id===id);return !!d&&JSON.stringify(d.plot)===s;}catch(e){return false;}};
+/* drafts left by tabs that are closed, and never saved */
+function leftovers(){const out=[],now=snapshot();for(const k of draftKeys()){const id=k.slice(LS_DRAFT.length);if(id===slot||openTabs.has(id))continue;const s=lsGet(k);if(!s)continue;let p=null;try{p=JSON.parse(s);}catch(e){}
+    if(!p||!Array.isArray(p.items)||s===now||isSaved(s)){lsDel(k);continue;}out.push({key:k,plot:p});}return out;}
+function openLeftover(k){const o=leftovers().find(x=>x.key===k);if(!o)return;const before=slot;if(!tryPlot(o.plot,()=>newSlot()))return;lsDel(k);const s=lsGet(LS_DRAFT+before);if(s&&draftKeys().some(q=>q!==LS_DRAFT+before&&lsGet(q)===s))lsDel(LS_DRAFT+before);lastSaved='';dirty=true;updateStatus();toast('Opened '+(o.plot.name||'plot')+'. Save it to keep it.');}
+/* tabs tell each other which draft is theirs */
+function meetTabs(){try{tabs=new BroadcastChannel('msp.stagem.tabs');}catch(e){return;}const me=uid();
+  tabs.onmessage=e=>{const m=e.data||{};if(m.from===me)return;if(m.ask)tabs.postMessage({from:me,slot});if(!m.slot)return;
+    if(m.slot===slot&&!m.ask){const s=snapshot();newSlot();kept='';keepDraft(s);tabs.postMessage({from:me,slot});}else if(m.slot!==slot)openTabs.add(m.slot);}; // a duplicated tab starts with the same draft
+  tabs.postMessage({from:me,slot,ask:true});}
 function snapshot(){stampGear();return JSON.stringify(plot);}
-function commit(){const s=snapshot();if(hist.length&&hist[hist.length-1]===s)return;hist.push(s);if(hist.length>120)hist.shift();fut=[];dirty=s!==lastSaved;lsSet(LS_KEY,s);updateStatus();updateUndo();}
+function commit(){const s=snapshot();if(hist.length&&hist[hist.length-1]===s)return;hist.push(s);if(hist.length>120)hist.shift();fut=[];dirty=s!==lastSaved;keepDraft(s);updateStatus();updateUndo();}
 function undo(){if(hist.length<2)return;fut.push(hist.pop());plot=JSON.parse(hist[hist.length-1]);afterHist();}
 function redo(){if(!fut.length)return;const s=fut.pop();hist.push(s);plot=JSON.parse(s);afterHist();}
-function afterHist(){if(selId&&!plot.items.find(i=>i.id===selId))selId=null;lsSet(LS_KEY,snapshot());dirty=snapshot()!==lastSaved;renderAll();updateStatus();updateUndo();}
+function afterHist(){if(selId&&!plot.items.find(i=>i.id===selId))selId=null;keepDraft();dirty=snapshot()!==lastSaved;renderAll();updateStatus();updateUndo();}
 function updateUndo(){$('#undoBtn').disabled=hist.length<2;$('#redoBtn').disabled=!fut.length;}
-function setPlot(p,keepView){plot=normalize(p);renderPalette();selId=null;hist=[snapshot()];fut=[];renderAll();if(!keepView)fit();lsSet(LS_KEY,snapshot());updateUndo();}
-function normalize(p){const b=blankPlot(p.venue||'indoor');const out=Object.assign(b,p);out.stage=Object.assign(b.stage,p.stage||{});out.env=Object.assign(blankPlot(out.venue).env,p.env||{});out.grid=Object.assign({show:true,size:1,snap:.1},p.grid||{});out.view=Object.assign(blankPlot(out.venue).view,{labelSize:.18},p.view||{});out.look=Object.assign(blankPlot(out.venue).look,p.look||{});out.cam=Object.assign({x:null,y:null,eye:null},p.cam||{});adoptGear(p.gear);
-  out.items=(p.items||[]).filter(i=>TYPES[i.t]).map(i=>safeItem(Object.assign(mk(i.t,0,0),i)));if(!/^[\w-]{1,40}$/.test(out.id||''))out.id=uid();return cleanPhoto(safePlot(out));}
+function setPlot(p,keepView,boot){const was=plot;try{plot=normalize(p);worldSVG(false);frontSVG(false);}catch(e){plot=was;throw e;} // draw it once first: a plot that can't be drawn must not replace a good one
+  renderPalette();selId=null;hist=[snapshot()];fut=[];renderAll();if(!keepView)fit();if(boot)kept=snapshot();else keepDraft();updateUndo();}
+function tryPlot(p,first){const was=slot,k=kept;try{if(first)first();setPlot(p);return true;}catch(e){console.error(e);if(slot!==was){slot=was;kept=k;try{sessionStorage.setItem(SS_TAB,was);}catch(e2){}}toast('That plot is damaged and could not be opened.');return false;}}
+const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k),obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{},str=(v,d)=>typeof v==='string'?v:typeof v==='number'?String(v):d||'';
+function normalize(p){p=Object.assign({},obj(p));p.venue=p.venue==='outdoor'?'outdoor':'indoor';for(const k of ['stage','env','grid','view','look','cam','gear'])p[k]=obj(p[k]);const b=blankPlot(p.venue);const out=Object.assign(b,p);out.stage=Object.assign(b.stage,p.stage||{});out.env=Object.assign(blankPlot(out.venue).env,p.env||{});out.grid=Object.assign({show:true,size:1,snap:.1},p.grid||{});out.view=Object.assign(blankPlot(out.venue).view,{labelSize:.18},p.view||{});out.look=Object.assign(blankPlot(out.venue).look,p.look||{});out.cam=Object.assign({x:null,y:null,eye:null},p.cam||{});adoptGear(p.gear);
+  const ids=new Set();out.items=(Array.isArray(p.items)?p.items:[]).filter(i=>i&&typeof i==='object'&&own(TYPES,i.t)).map(i=>safeItem(Object.assign(mk(i.t,0,0),i))).map(i=>{if(ids.has(i.id))i.id=uid();ids.add(i.id);return i;});if(!/^[\w-]{1,40}$/.test(out.id||''))out.id=uid();return cleanPhoto(safePlot(out));}
 function sel(){return plot.items.find(i=>i.id===selId)||null;}
 const U=()=>plot.units==='ft'?3.28084:1;
 const fmtLen=m=>{const v=m*U();return (Math.round(v*10)/10)+' '+plot.units;};
@@ -513,7 +536,7 @@ function setVenue(v){if(plot.venue===v)return;const b=blankPlot(v);plot.venue=v;
   commit();renderAll();fit();}
 $('#venueIn').onclick=()=>setVenue('indoor');$('#venueOut').onclick=()=>setVenue('outdoor');
 $('#undoBtn').onclick=undo;$('#redoBtn').onclick=redo;
-function updateStatus(){$('#status').textContent=dirty?'Unsaved changes':(lastSaved?'Saved':'');}
+function updateStatus(){$('#status').textContent=draftFull&&dirty?'Not kept: storage is full':dirty?'Unsaved changes':(lastSaved?'Saved':'');}
 
 /* ---------- Palette ---------- */
 function palIcon(t){const d=TYPES[t];const it=mk(t,0,0);const W=it.w*100,H=it.h*100;const ext=Math.max(W,H)*.62+8;
@@ -624,25 +647,34 @@ let db=null,libDocs=[],libUnsub=null;
 async function initDb(){try{if(!window.claude||!window.claude.use)return;db=await window.claude.use('db');}catch(e){db=null;}
   if(db){try{libUnsub=db.collection('plots').orderBy('updatedAt','desc').limit(500).onSnapshot(s=>{libDocs=s.docs.map(d=>Object.assign({id:d.id},d.data()));if($('#libList'))renderLib();},()=>{});}catch(e){}}
   updateStatus();}
-function localLib(){try{return JSON.parse(lsGet(LS_LIB)||'[]');}catch(e){return [];}}
+/* If the stored library can't be read it is set aside, never written over. null: it could not even be set aside. */
+function readLib(){const s=lsGet(LS_LIB);if(!s)return [];let l=null;try{l=JSON.parse(s);}catch(e){}const good=Array.isArray(l)?l.filter(d=>d&&typeof d==='object'&&d.id&&d.plot):[];if(Array.isArray(l)&&good.length===l.length)return l;
+  if(lsGet(LS_BAD)!==s){const old=lsGet(LS_BAD);if(!lsSet(LS_BAD,old?old+'\n'+s:s)){lsDel(LS_LIB);if(!lsSet(LS_BAD,old?old+'\n'+s:s)){lsSet(LS_LIB,s);return null;}}}
+  lsSet(LS_LIB,JSON.stringify(good));return good;}
+const localLib=()=>readLib()||[];
+function notSaved(why){openModal('Not saved',`<p class="note"><b>${why}</b></p><p class="note">Save this plot as a file to be safe. You can open it again from Export. To make room, delete plots you no longer need from the library.</p><div class="group"><button class="btn primary" type="button" id="nsFile">Save as a file</button><button class="btn" type="button" id="nsLib">Open the library</button></div>`);$('#nsFile').onclick=()=>exportJSON();$('#nsLib').onclick=()=>$('#libBtn').click();}
 async function savePlot(){const s=snapshot();const p=JSON.parse(s);const doc={name:p.name||'Untitled plot',venue:p.venue,event:p.event||'',date:p.date||'',items:p.items.length,updatedAt:Date.now(),plot:p};
   $('#saveBtn').disabled=true;
   try{if(db){await db.doc('plots/'+p.id).set(doc);toast('Saved to the shared library.');}
-    else{const l=localLib().filter(d=>d.id!==p.id);l.unshift(Object.assign({id:p.id},doc));lsSet(LS_LIB,JSON.stringify(l.slice(0,100)));toast('Saved in this browser. Export a plot file to share it.');}
+    else{const all=readLib();if(!all){notSaved('The plot library in this browser is damaged, and there is no room to set it aside.');return;}const l=all.filter(d=>d.id!==p.id);l.unshift(Object.assign({id:p.id},doc));if(!lsSet(LS_LIB,JSON.stringify(l))){notSaved('This browser’s storage is full, so the plot is not in your library.');return;}toast('Saved in this browser. Export a plot file to share it.');}
     lastSaved=s;dirty=false;}
   catch(e){toast(e&&e.code==='quota_exceeded'?'The library is full. Delete an old plot, then save again.':'Could not save. Check your connection and try again.');}
   finally{$('#saveBtn').disabled=false;updateStatus();}}
 $('#saveBtn').onclick=savePlot;
 function libEntries(){return db?libDocs:localLib();}
-function renderLib(){const el=$('#libList');if(!el)return;const L=libEntries();
+function renderLeft(){const el=$('#libLeft');if(!el)return;const L=leftovers(),bad=!!lsGet(LS_BAD);
+  el.innerHTML=(L.length?`<p class="note"><b>Unsaved work from tabs that were closed</b></p>${L.map(o=>`<div class="libitem"><div style="min-width:0"><div class="name">${esc(o.plot.name||'Untitled plot')}</div><div class="meta">${o.plot.items.length} item${o.plot.items.length===1?'':'s'}</div></div><div class="group"><button class="btn" type="button" data-left="${esc(o.key)}">Open</button><button class="btn danger" type="button" data-toss="${esc(o.key)}">Discard</button></div></div>`).join('')}`:'')+(bad?'<p class="note">Some saved plots could not be read. They were set aside, not deleted. <button class="lnk" type="button" data-bad="1">Save them as a file</button></p>':'')+(L.length?'<p class="note"><b>Saved plots</b></p>':'');}
+function renderLib(){renderLeft();const el=$('#libList');if(!el)return;const L=libEntries();
   if(!L.length){el.innerHTML='<p class="note">No saved plots yet. Press Save on any plot and it will be listed here.</p>';return;}
   el.innerHTML=L.map(d=>`<div class="libitem"><div style="min-width:0"><div class="name">${esc(d.name)}</div><div class="meta"><span class="pill ${d.venue==='outdoor'?'out':'in'}">${d.venue==='outdoor'?'Outdoor':'Indoor'}</span>${esc([d.event,d.date].filter(Boolean).join(' · '))}${d.updatedAt?' · saved '+new Date(d.updatedAt).toLocaleDateString():''}</div></div><div class="group"><button class="btn" type="button" data-open="${esc(d.id)}">Open</button><button class="btn" type="button" data-copy="${esc(d.id)}">Copy</button><button class="btn danger" type="button" data-del="${esc(d.id)}">Delete</button></div></div>`).join('');}
-$('#libBtn').onclick=()=>{openModal('Plot library',`<p class="note">Saved plots are kept in this browser on this computer. To share one, use Export → Plot file (JSON) and send the file; the other person opens it with Export → Open a plot file.</p><div class="lib" id="libList"></div>`);renderLib();
+$('#libBtn').onclick=()=>{openModal('Plot library',`<p class="note">Saved plots are kept in this browser on this computer. To share one, use Export → Plot file (JSON) and send the file; the other person opens it with Export → Open a plot file.</p><div class="lib" id="libLeft"></div><div class="lib" id="libList"></div>`);renderLib();
+  $('#libLeft').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.left){closeModal();openLeftover(b.dataset.left);}else if(b.dataset.bad)offer('stagem-damaged-library.txt',lsGet(LS_BAD)||'');
+    else if(b.dataset.toss){if(!b.dataset.sure){b.dataset.sure='1';b.textContent='Confirm discard';return;}lsDel(b.dataset.toss);renderLib();}});
   $('#libList').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const L=libEntries();
-    if(b.dataset.open){const d=L.find(x=>x.id===b.dataset.open);if(!d)return;setPlot(d.plot);lastSaved=snapshot();dirty=false;updateStatus();closeModal();showInspTab('plot');toast('Opened '+d.name+'.');}
-    else if(b.dataset.copy){const d=L.find(x=>x.id===b.dataset.copy);if(!d)return;const p=JSON.parse(JSON.stringify(d.plot));p.id=uid();p.name=d.name+' (copy)';setPlot(p);lastSaved='';dirty=true;updateStatus();closeModal();toast('Copy opened. Save it to keep it.');}
+    if(b.dataset.open){const d=L.find(x=>x.id===b.dataset.open);if(!d)return;if(!tryPlot(d.plot))return;lastSaved=snapshot();dirty=false;updateStatus();closeModal();showInspTab('plot');toast('Opened '+d.name+'.');}
+    else if(b.dataset.copy){const d=L.find(x=>x.id===b.dataset.copy);if(!d)return;const p=JSON.parse(JSON.stringify(d.plot));p.id=uid();p.name=d.name+' (copy)';if(!tryPlot(p))return;lastSaved='';dirty=true;updateStatus();closeModal();toast('Copy opened. Save it to keep it.');}
     else if(b.dataset.del){if(b.dataset.confirm!=='1'){b.dataset.confirm='1';b.textContent='Confirm delete';setTimeout(()=>{if(b.isConnected){b.dataset.confirm='';b.textContent='Delete';}},4000);return;}
-      const id=b.dataset.del;try{if(db)await db.doc('plots/'+id).delete();else{lsSet(LS_LIB,JSON.stringify(localLib().filter(d=>d.id!==id)));renderLib();}toast('Plot deleted.');}catch(err){toast('Could not delete. Try again.');}}});};
+      const id=b.dataset.del;try{if(db)await db.doc('plots/'+id).delete();else{if(!lsSet(LS_LIB,JSON.stringify(localLib().filter(d=>d.id!==id))))throw 0;renderLib();}toast('Plot deleted.');}catch(err){toast('Could not delete. Try again.');}}});};
 
 /* ---------- Export ---------- */
 const fileBase=()=>(plot.name||'stage-plot').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'-')||'stage-plot';
@@ -666,10 +698,10 @@ async function composeCanvas(view,withList,plotW){view=view||'plan';plotW=plotW|
     if(lx.length){head('LIGHTING');cols([['UNIT',0],['FIXTURE',110],['TYPE',340],['HEIGHT',560],['COLOUR',680],['DMX',810]],true);
       lx.forEach(i=>cols([[i.unit||'—',0,'700 24px "IBM Plex Mono", Menlo, monospace'],[i.label,110],[TYPES[i.t].name,340],[i.mount==='Floor'?'Floor':fmtLen(+i.z||0),560],[colName(gel(i)),680],[i.addr?(i.uni||1)+'.'+i.addr:'—',810]]));}}
   return cv;}
-function exportCSV(){const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';let t='Ch,Source,Type,Stand / mount,48V,Notes\n'+inputRows().map(i=>[i.ch,i.label,TYPES[i.t].name,i.stand,i.p48?'48V':'',i.notes].map(q).join(',')).join('\n');
+function exportCSV(){const q=csvq;let t='Ch,Source,Type,Stand / mount,48V,Notes\n'+inputRows().map(i=>[i.ch,i.label,TYPES[i.t].name,i.stand,i.p48?'48V':'',i.notes].map(q).join(',')).join('\n');
   const m=monRows();if(m.length)t+='\n\nMix,Monitor,Type,Notes\n'+m.map(i=>[i.mix,i.label,TYPES[i.t].name,i.notes].map(q).join(',')).join('\n');offer(fileBase()+'-inputs.csv','\ufeff'+t);}
 async function exportJSON(){const src=plot.photo&&phSrc(),back=await sqBackdrop(),out=Object.assign({},plot,src?{photoData:src}:{});if(back)out.sq=Object.assign({},plot.sq,{stage:Object.assign({},plot.sq.stage,{backdrop:back})});return offer(fileBase()+'.json',JSON.stringify(out,null,1));}
-$('#importFile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const p=JSON.parse(r.result);if(!p||!Array.isArray(p.items))throw 0;p.id=p.id||uid();const pd=p.photoData;delete p.photoData;if(p.photo&&typeof p.photo==='object'&&phReal(pd)){p.photo.id=uid()+uid();phSave(p.photo.id,pd);}setPlot(p);lastSaved='';dirty=true;updateStatus();toast('Opened '+(p.name||'plot')+'. Save it to add it to the library.');}catch(err){toast('That file is not an MSP StageM plot.');}};r.readAsText(f);e.target.value='';});
+$('#importFile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const p=JSON.parse(String(r.result).replace(/^\ufeff/,''));if(!p||!Array.isArray(p.items))throw 0;p.id=p.id||uid();const pd=p.photoData;delete p.photoData;if(p.photo&&typeof p.photo==='object'&&phReal(pd)){p.photo.id=uid()+uid();phSave(p.photo.id,pd);}setPlot(p);lastSaved='';dirty=true;updateStatus();toast('Opened '+(plot.name||'plot')+'. Save it to add it to the library.');}catch(err){toast('That file is not an MSP StageM plot.');}};r.readAsText(f);e.target.value='';});
 
 /* ---------- Heights, shapes and lighting geometry (metres; z = height above the audience floor) ---------- */
 function parseLen(v,dflt){
@@ -1049,12 +1081,12 @@ function gearEditor(key,from,copyOf){const f=U();const src=from?Object.assign({}
     $('#gSave').onclick=()=>{if(!g.name.trim()){toast('Give the item a name first.');$('#gName').focus();return;}const k=key||'g_'+uid();const c=cleanGear(k,g);gearDb.items[k]=packGear(c);saveGear();closeModal();openGear();toast(c.name+' saved to the library.');};};
   draw();}
 const GCSV=['Name','Section','Looks like','Width m','Depth m','Height m','Beam deg','DMX channels','Watts','Colour','Light colour','Make/model'];
-const csvq=v=>{let s=String(v==null?'':v);if(/^[=+@\t]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
+const csvq=v=>{let s=String(v==null?'':v);if(/^[=+@\t\r]|^-.*[(|!]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
 function gearCSV(){return [GCSV,...Object.values(TYPES).map(d=>[d.name,d.cat,BUILTIN[d.base||d.key]?BUILTIN[d.base||d.key].name:'',r2(d.w),r2(d.h),r2(d.tall||0),d.light?d.beam:'',d.light?d.dmx:'',d.light?d.watts:'',d.color,d.light?d.gel:'',d.make||''])].map(r=>r.map(csvq).join(',')).join('\n');}
 function parseCSV(t){t=t.replace(/^\ufeff/,'');const sep=(t.split('\n')[0].match(/;/g)||[]).length>(t.split('\n')[0].match(/,/g)||[]).length?';':',';const R=[];let r=[],c='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){c+='"';i++;}else q=false;}else c+=ch;}else if(ch==='"')q=true;else if(ch===sep){r.push(c);c='';}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;r.push(c);c='';if(r.some(x=>x.trim()))R.push(r);r=[];}else c+=ch;}r.push(c);if(r.some(x=>x.trim()))R.push(r);return R;}
 function importGear(text,csv){const n={add:0,upd:0,skip:0};let list=[];
   if(csv||!/^\s*[\[{]/.test(text.replace(/^\ufeff/,''))){const R=parseCSV(text),H=(R.shift()||[]).map(h=>h.trim().toLowerCase());const at=(...k)=>H.findIndex(h=>k.some(x=>h.startsWith(x)));const I={name:at('name'),cat:at('section','category'),base:at('looks','type'),w:at('width'),h:at('depth'),tall:at('height'),beam:at('beam'),dmx:at('dmx'),watts:at('watt','power'),color:at('colour','color'),gel:at('light col'),make:at('make','model','notes')};if(I.name<0)throw Error('bad');
-    for(const r of R){const g={};for(const k in I)if(I[k]>=0&&(r[I[k]]||'').trim())g[k]=r[I[k]].trim().replace(/^'(?=[=+@])/,'');if(!g.name){n.skip++;continue;}const bn=(g.base||'').toLowerCase();const b=Object.values(BUILTIN).find(d=>d.key===bn||d.name.toLowerCase()===bn)||(!g.base&&Object.values(BUILTIN).find(d=>d.name.toLowerCase()===g.name.toLowerCase()));if(!b){n.skip++;continue;}g.base=b.key;for(const k of ['w','h','tall'])if(g[k])g[k]=/[a-z'"]/i.test(g[k])?parseLen(g[k],b[k]):parseFloat(g[k].replace(',','.'));list.push([null,g]);}}
+    for(const r of R){const g={};for(const k in I)if(I[k]>=0&&(r[I[k]]||'').trim())g[k]=r[I[k]].trim().replace(/^'(?=[=+@-])/,'');if(!g.name){n.skip++;continue;}const bn=(g.base||'').toLowerCase();const b=Object.values(BUILTIN).find(d=>d.key===bn||d.name.toLowerCase()===bn)||(!g.base&&Object.values(BUILTIN).find(d=>d.name.toLowerCase()===g.name.toLowerCase()));if(!b){n.skip++;continue;}g.base=b.key;for(const k of ['w','h','tall'])if(g[k])g[k]=/[a-z'"]/i.test(g[k])?parseLen(g[k],b[k]):parseFloat(g[k].replace(',','.'));list.push([null,g]);}}
   else{const j=JSON.parse(text.replace(/^\ufeff/,''));const it=j.items&&!Array.isArray(j.items)&&j.kind==='gear'?j.items:j.gear||null;if(!it)throw Error('bad');list=Object.entries(it);}
   if(!list.length&&!n.skip)throw Error('empty');
   for(const [k0,g] of list){const nm=String(g.name||'').toLowerCase();const same=k0&&(gearDb.items[k0]||BUILTIN[k0])?k0:(Object.values(TYPES).find(d=>d.name.toLowerCase()===nm&&!d.fromPlot)||{}).key;const k=same||(k0&&/^[\w-]{1,60}$/.test(k0)?k0:'g_'+uid());if(BUILTIN[k])g.base=k;const c=cleanGear(k,g);if(!c){n.skip++;continue;}
@@ -1064,7 +1096,10 @@ function importGear(text,csv){const n={add:0,upd:0,skip:0};let list=[];
 $('#gearBtn').onclick=openGear;
 /* plots from elsewhere: keep only values the drawing code can trust */
 function safeItem(i){for(const k of ['x','y','rot'])i[k]=fin(i[k],0);i.w=fin(i.w,1,.01,500);i.h=fin(i.h,1,.01,500);for(const k of ['z','lift','tall','az','int','beam','uni','dmx','watts','gap'])if(i[k]!=null&&i[k]!=='')i[k]=fin(i[k],0,0,1e5);for(const k of ['ax','ay'])if(i[k]!=null)i[k]=fin(i[k],null);if(i.addr)i.addr=Math.round(fin(i.addr,0,0,512))||'';if(i.count!=null)i.count=Math.round(fin(i.count,3,1,40));if(!/^[\w-]{1,40}$/.test(i.id||''))i.id=uid();i.color=hex(i.color);if(i.gel!=null)i.gel=hex(i.gel,'#fff1d6');for(const k of ['label','ch','mix','notes','unit','stand','elev'])if(i[k]!=null)i[k]=String(i[k]);return i;}
-function safePlot(p){for(const k of ['deck','step','wall','aud','ground','back'])p.look[k]=hex(p.look[k]);for(const [o,ks] of [[p.stage,['w','d','thrustW','thrustD','steps','stepD','stepW']],[p.env,['surround','behind','audience','ceil','rake']],[p.grid,['size','snap']],[p.view,['labelSize','haze','house']]])for(const k of ks)o[k]=fin(o[k],0,0,2000);p.stage.steps=Math.min(12,Math.round(p.stage.steps));if(!(p.stage.w>=.5))p.stage.w=8;if(!(p.stage.d>=.5))p.stage.d=5;if(!(p.view.labelSize>=.04))p.view.labelSize=.18;for(const o of [p.stage,p.env])o.pts=Array.isArray(o.pts)&&o.pts.length>2?o.pts.slice(0,200).map(q=>({x:fin(q.x,0),y:fin(q.y,0)})):null;if(p.units!=='ft')p.units='m';if(p.cam.x!=null){p.cam.x=fin(p.cam.x,0);p.cam.y=fin(p.cam.y,0);}p.cam.eye=p.cam.eye==null?null:fin(p.cam.eye,null,.2,30);return p;}
+function safeRider(r){if(!r||typeof r!=='object'||Array.isArray(r))return null;const list=(a,ks)=>Array.isArray(a)?a.filter(x=>x&&typeof x==='object').slice(0,200).map(x=>Object.fromEntries(ks.map(k=>[k,str(x[k])]))):undefined;
+  const o=Object.assign({},r,{contacts:list(r.contacts,['role','name','phone','email']),sched:list(r.sched,['time','what']),off:obj(r.off),text:Object.fromEntries(Object.entries(obj(r.text)).map(([k,v])=>[k,str(v)]))});if(o.views!=null)o.views=obj(o.views);if(!own(PAPERS,o.paper))o.paper='letter';return o;}
+function safePlot(p){const B=blankPlot(p.venue);for(const k of ['name','event','date','notes'])p[k]=str(p[k]);for(const [o,d,ks] of [[p.stage,B.stage,['height','shape']],[p.env,B.env,['audienceLabel','light','wind','sun']],[p.look,B.look,['deckTex','audTex']]])for(const k of ks)o[k]=str(o[k],d[k]);if(p.stage.stepX!=='')p.stage.stepX=fin(p.stage.stepX,'');p.rider=safeRider(p.rider);
+  for(const k of ['deck','step','wall','aud','ground','back'])p.look[k]=hex(p.look[k]);for(const [o,ks] of [[p.stage,['w','d','thrustW','thrustD','steps','stepD','stepW']],[p.env,['surround','behind','audience','ceil','rake']],[p.grid,['size','snap']],[p.view,['labelSize','haze','house']]])for(const k of ks)o[k]=fin(o[k],0,0,2000);p.stage.steps=Math.min(12,Math.round(p.stage.steps));if(!(p.stage.w>=.5))p.stage.w=8;if(!(p.stage.d>=.5))p.stage.d=5;if(!(p.view.labelSize>=.04))p.view.labelSize=.18;for(const o of [p.stage,p.env])o.pts=Array.isArray(o.pts)&&o.pts.length>2?o.pts.slice(0,200).map(q=>({x:fin(q.x,0),y:fin(q.y,0)})):null;if(p.units!=='ft')p.units='m';if(p.cam.x!=null){p.cam.x=fin(p.cam.x,0);p.cam.y=fin(p.cam.y,0);}p.cam.eye=p.cam.eye==null?null:fin(p.cam.eye,null,.2,30);return p;}
 
 /* ---------- Tech rider: filled in from the plot, with the user's own details on top ---------- */
 const SECT=[['contacts','Contacts'],['sched','Schedule'],['stage','Stage and venue','Access, load-in, floor loading, anything the venue must provide.'],['plot','Stage plot'],['inputs','Input list','Mic substitutions, who supplies mics and stands.'],['monitors','Monitors','In-ear system, who mixes monitors.'],['pa','PA and front of house','Console, coverage, playback, recording feeds.'],['backline','Backline','Who supplies what, preferred makes, keyboard stands, drum rug.'],['lighting','Lighting','Desk, followspots, haze allowed or not, looks or cues.'],['video','Video and set','Screen inputs, aspect ratio, who runs slides.'],['power','Power','Supply needed on stage, at front of house and for lighting.'],['crew','Crew and access','Hands for load-in, technicians, parking, passes.'],['hosp','Hospitality','Meals, water, dressing rooms.'],['other','Other requirements','Security, merchandise, insurance, permits.']];
@@ -1197,16 +1232,21 @@ async function checkForUpdates(manual){const msg=t=>{if($('#updMsg'))$('#updMsg'
   if(!isNewer(latest,VERSION))return msg(`You have the newest version (${VERSION}${BETA?' beta':''}).`);
   msg(`Version ${latest} is available.`);if(!manual&&prefs.skip===latest)return;
   if(manual)closeModal();
-  banner(`<b>Update</b> StageM ${esc(latest)}${site.beta?' beta':''} is available (you have ${VERSION}${BETA?' beta':''}). Your plots are kept.`,[{label:'Update now',primary:true,run:()=>{lsSet(LS_KEY,snapshot());toast('Updating…');WEB.reload();}},{label:"What's new",run:()=>window.open(SITE+'#versions','_blank','noopener')},{label:'Not now'},{label:'Skip this version',run:()=>{prefs.skip=latest;savePrefs();}}]);}
+  banner(`<b>Update</b> StageM ${esc(latest)}${site.beta?' beta':''} is available (you have ${VERSION}${BETA?' beta':''}). Your plots are kept.`,[{label:'Update now',primary:true,run:()=>{keepDraft();toast('Updating…');WEB.reload();}},{label:"What's new",run:()=>window.open(SITE+'#versions','_blank','noopener')},{label:'Not now'},{label:'Skip this version',run:()=>{prefs.skip=latest;savePrefs();}}]);}
 function openAbout(){const box=(k,l)=>`<label class="chk"><input type="checkbox" data-pref="${k}" ${prefs[k]?'checked':''}> ${l}</label>`;
   openModal('About MSP StageM',`${lockup()}<p class="note">Version ${VERSION}${BETA?' '+BETATAG:''} MasterSym Productions.${BETA?' A beta has the newest features but has had less testing, so check your exports before a show.':''}</p><div class="about">${box('splash','Show the splash screen at the start')}${WEB?box('checkUpdates','Tell me when a new version is available'):''}</div>${WEB?'<button class="btn primary" type="button" id="updCheck">Check for updates</button><p class="note" id="updMsg" role="status"></p>':`<p class="note">This is the one-file offline copy. Newer versions: <a href="${SITE}" target="_blank" rel="noopener">${SITE.slice(8)}</a></p>`}`);
   $('#mBody').querySelectorAll('[data-pref]').forEach(c=>c.onchange=()=>{prefs[c.dataset.pref]=c.checked;savePrefs();});if(WEB)$('#updCheck').onclick=()=>checkForUpdates(true);}
 $('.brand').onclick=openAbout;$('#hdrVer').innerHTML='v'+VERSION+(BETA?BETATAG:'');
 
 /* ---------- Boot ---------- */
-window.addEventListener('beforeunload',()=>lsSet(LS_KEY,snapshot()));
-let start=null;const d=lsGet(LS_KEY);if(d){try{start=JSON.parse(d);}catch(e){}}
-loadGear();renderPalette();setPlot(start||TEMPLATES.church.make());if(start){dirty=true;}updateStatus();
+for(const ev of ['beforeunload','pagehide'])window.addEventListener(ev,()=>keepDraft());document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')keepDraft();});
+try{slot=sessionStorage.getItem(SS_TAB)||'';}catch(e){}if(!/^\w{1,20}$/.test(slot))newSlot();
+let start=null,broken='';loadGear();renderPalette();
+for(const k of [LS_DRAFT+slot,LS_KEY]){const d=lsGet(k);if(!d||d===broken)continue;try{const p=JSON.parse(d);if(!p||!Array.isArray(p.items))throw Error('not a plot');setPlot(p,false,true);start=p;break;}catch(e){console.warn('StageM: a stored draft could not be opened',e);broken=broken||d;}}
+if(!start)setPlot(TEMPLATES.church.make(),false,true);
+if(start){dirty=!isSaved(snapshot());if(!dirty)lastSaved=snapshot();else if(!lsGet(LS_DRAFT+slot))lsSet(LS_DRAFT+slot,snapshot());}updateStatus();
+meetTabs();setTimeout(()=>{if(broken)banner('The plot you had open is damaged and could not be opened.',[{label:'Save it as a file',primary:true,run:()=>offer('stagem-damaged-plot.txt',broken)},{label:'Close'}]);
+  else{const L=leftovers();if(L.length)banner(`<b>Unsaved work</b> ${L.length===1?`“${esc(L[0].plot.name||'Untitled plot')}” was`:L.length+' plots were'} left in a tab that was closed.`,[L.length===1?{label:'Open it',primary:true,run:()=>openLeftover(L[0].key)}:{label:'See them',primary:true,run:()=>$('#libBtn').click()},{label:'Not now'}]);}},700);
 applyLayout();requestAnimationFrame(fit);
 setMode(mode);setTimeout(phTidy,8000);
 startSplash();

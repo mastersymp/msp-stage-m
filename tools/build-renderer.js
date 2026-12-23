@@ -55,7 +55,7 @@ ${read('renderer/style.css')}
 </head>
 <body>
 ${body}
-<script>${read('renderer/vendor/jspdf.js')}</script>
+<script>${read('node_modules/jspdf/dist/jspdf.umd.min.js').replace(/^\/\/# sourceMappingURL=.*$/m, '')}</script>
 <script>${view3d}</script>
 <script>
 ${app}</script>
