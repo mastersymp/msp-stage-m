@@ -1,4 +1,12 @@
 {
+  "v1.6.1": {
+    "date": "2026-12-23",
+    "notes": [
+      "Rider Palette reads every sheet and every part of the paper in a photo on a patterned table, including shadows and coloured parts. 1.5.7 could miss some of it",
+      "When it skips the pattern around the paper, it says so",
+      "A channel that is out of order in a photo, such as 1 where 11 should be, is marked for you to check"
+    ]
+  },
   "v1.6.0": {
     "date": "2026-12-23",
     "notes": [
