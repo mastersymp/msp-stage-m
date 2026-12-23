@@ -336,7 +336,7 @@ const isSaved=s=>{try{const id=JSON.parse(s).id;const d=localLib().find(x=>x.id=
 /* drafts left by tabs that are closed, and never saved */
 function leftovers(){const out=[],now=snapshot();for(const k of draftKeys()){const id=k.slice(LS_DRAFT.length);if(id===slot||openTabs.has(id))continue;const s=lsGet(k);if(!s)continue;let p=null;try{p=JSON.parse(s);}catch(e){}
     if(!p||!Array.isArray(p.items)||s===now||isSaved(s)){lsDel(k);continue;}out.push({key:k,plot:p});}return out;}
-function openLeftover(k){const o=leftovers().find(x=>x.key===k);if(!o)return;const before=slot;if(!tryPlot(o.plot,()=>newSlot()))return;lsDel(k);const s=lsGet(LS_DRAFT+before);if(s&&draftKeys().some(q=>q!==LS_DRAFT+before&&lsGet(q)===s))lsDel(LS_DRAFT+before);lastSaved='';dirty=true;updateStatus();toast('Opened '+(o.plot.name||'plot')+'. Save it to keep it.');}
+function openLeftover(k){const o=leftovers().find(x=>x.key===k);if(!o)return;const before=slot,raw=lsGet(k);if(!tryPlot(o.plot,()=>newSlot()))return;lsDel(k);keepDraft();const s=lsGet(LS_DRAFT+before);if(s&&draftKeys().some(q=>q!==LS_DRAFT+before&&lsGet(q)===s))lsDel(LS_DRAFT+before);if(draftFull)keepDraft();if(draftFull)lsSet(k,raw);lastSaved='';dirty=true;updateStatus();toast('Opened '+(o.plot.name||'plot')+'. Save it to keep it.');}
 /* tabs tell each other which draft is theirs */
 function meetTabs(){try{tabs=new BroadcastChannel('msp.stagem.tabs');}catch(e){return;}const me=uid();
   tabs.onmessage=e=>{const m=e.data||{};if(m.from===me)return;if(m.ask)tabs.postMessage({from:me,slot});if(!m.slot)return;

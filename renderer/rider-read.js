@@ -218,7 +218,7 @@ const RiderRead = (() => {
     const C = collector(), { out } = C, told = [], untold = [], prose = [], fixtures = []; let sect = '', T = null, last = null, title = '';
     let dot = false;
     const isHead = (r) => { if (r.cells.length > 1) return ''; const t = r.cells[0].t, words = t.split(/\s+/).length; if (words > 7 || r.bullet && !r.big || qtyOf(t).said && !/^\d+[.)]/.test(t) || /\?$/.test(t)) return ''; const loud = r.big || /:$/.test(t) || !/[a-z]/.test(t) && /[A-Z]{2}/.test(t); return loud || /^(input list|channel list|monitors?|monitor (?:mix(?:es)?|list|requirements)|backline|lighting|staging|power|hospitality|catering|video|schedule|contacts?|crew and access|pa and front of house|video and set|stage and venue|stage plot)$/i.test(t) ? headSect(t) || (r.big ? 'new' : '') : ''; };
-    let low = 0; const unsure = (r) => { for (; low < out.items.length; low++) { const i = out.items[low]; if (r && r.low && i.state === 'sure') { i.state = 'check'; i.why = 'Hard to read in the picture'; i.src = r.cells.map((c) => c.t).join('  '); } } };
+    let low = 0; const unsure = (r) => { if (r && r.odd) for (const i of out.items.slice(low)) if (i.state === 'sure') { i.state = 'check'; i.why = 'The count was hard to read'; i.src = r.cells.map((c) => c.t).join('  '); } for (; low < out.items.length; low++) { const i = out.items[low]; if (r && r.low && i.state === 'sure') { i.state = 'check'; i.why = 'Hard to read in the picture'; i.src = r.cells.map((c) => c.t).join('  '); } } };
     let before = null;
     for (const r0 of shorten(rows)) {
       unsure(before); before = r0;
@@ -232,7 +232,7 @@ const RiderRead = (() => {
       const h = header(r.cells, r.scan); if (h) { T = h; T.tbl = r.tbl; T.sect = sect; last = null; continue; }
       if (!r.tbl && /^\W*[•●▪■◦·*–-]\W*$/.test(full[0].t) && full.length > 1) { r = { ...r, bullet: true, big: false, cells: r.cells.slice(1) }; full.shift(); }
       if (full.length === 1) {
-        const own = full[0].t; if (!title && (r.big || !out.items.length && !/[a-z]/.test(own) && /[A-Z]{3}/.test(own)) && !headSect(own) && !/^(technical|tech)?\s*rider\b/i.test(own)) title = own;
+        const own = full[0].t; if (!title && !r.sheet && (r.big || !out.items.length && !/[a-z]/.test(own) && /[A-Z]{3}/.test(own)) && !headSect(own) && !/^(technical|tech)?\s*rider\b/i.test(own)) title = own;
         const inside = T && !r.tbl && full[0].x > T.cols[0].x + 6; // a cell of the table, however large its type
         const hs = inside ? '' : isHead({ ...r, cells: full }); if (hs) { sect = hs; T = null; // 'new' is a heading StageM doesn't know: what follows can be anything
           const g = guess(full[0].t, sect); if (g && ['kit', 'piano', 'keys'].includes(g.base) && /kit|set|piano/i.test(full[0].t)) C.gear({ item: full[0].t.replace(/:$/, '') }, sect, line); continue; }
@@ -335,9 +335,12 @@ const RiderRead = (() => {
       const tall = lines.map((l) => l.h).sort((a, b) => a - b), usual = tall[tall.length >> 1] || 10;
       for (const l of lines) {
         const cells = []; for (const i of l.items.sort((a, b) => a.x - b.x)) { const c = cells[cells.length - 1], gap = c ? i.x - (c.x + c.w) : 0; if (c && gap < l.h * .85) { c.t += (gap > l.h * .12 && !/\s$/.test(c.t) && !/^\s/.test(i.s) ? ' ' : '') + i.s; c.w = Math.max(c.w, i.x + i.w - c.x); } else cells.push({ t: i.s, x: i.x, w: i.w }); }
+        let odd = false;
         // "8 x LED par" can come out as "8 Xx LED par", or with the count in a cell of its own.
-        if (scan) { if (cells.length > 1 && /^\d{1,3}\s*[x×]{1,2}$/i.test(cells[0].t)) { cells[1] = { ...cells[1], t: `${cells[0].t} ${cells[1].t}`, x: cells[0].x }; cells.shift(); } for (const c of cells) c.t = c.t.replace(/^(\d{1,3})\s*[x×]{1,2}\s+(?=\S)/i, '$1 x '); }
-        rows.push({ page: p, cells, big: l.h > (scan ? usual * 1.25 : mid * 1.18), scan, low: scan && l.items.some((i) => i.conf < 60), bullet: /^\s*[•●▪■◦·*➢–-]\s*\S/.test(cells[0].t), y: p * 1e5 + l.y, h: l.h });
+        if (scan) { if (cells.length > 1 && /^\d{1,3}\s*[x×]{1,2}$/i.test(cells[0].t)) { cells[1] = { ...cells[1], t: `${cells[0].t} ${cells[1].t}`, x: cells[0].x }; cells.shift(); } for (const c of cells) c.t = c.t.replace(/^(\d{1,3})\s*[x×]{1,2}\s+(?=\S)/i, '$1 x ');
+          // "4 x Wedge" read as "Ax Wedge": a number that looks like a letter. It's a guess, so it's always marked.
+          const m = cells[0].t.match(/^([AaIilBSsZzOoTq&g])(\s?[xX×]\s+)(?=[A-Za-z]{3})/); if (m && !/^lx$/i.test(m[0].trim())) { odd = true; cells[0].t = ({ A: 4, a: 4, I: 1, i: 1, l: 1, T: 1, B: 8, S: 5, s: 5, Z: 2, z: 2, '&': 8, g: 9, q: 9 }[m[1]] || 1) + ' x ' + cells[0].t.slice(m[0].length); } }
+        rows.push({ page: p, cells, odd, big: l.h > (scan ? usual * 1.25 : mid * 1.18), scan, low: scan && l.items.some((i) => i.conf < 60), bullet: /^\s*[•●▪■◦·*➢–-]\s*\S/.test(cells[0].t), y: p * 1e5 + l.y, h: l.h });
       }
     });
     // Page headers and footers: the same words at the same height on several pages.

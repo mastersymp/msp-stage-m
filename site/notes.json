@@ -6,6 +6,15 @@
       "With no internet, StageM keeps the report and sends it when there is a connection"
     ]
   },
+  "v1.5.7": {
+    "date": "2026-12-23",
+    "notes": [
+      "Rider Palette reads a rider photographed on a patterned table or cloth: it finds the paper and ignores the rest",
+      "A count that was hard to read in a picture, such as \"4 x\" that looks like \"Ax\", is marked for you to check",
+      "An Excel rider is named after its file, not its first tab",
+      "Opening unsaved work from a closed tab keeps a stored copy the whole time, even with storage full"
+    ]
+  },
   "v1.5.6": {
     "date": "2026-12-23",
     "notes": [
