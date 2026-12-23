@@ -1,4 +1,14 @@
 {
+  "v1.1.1": {
+    "date": "2026-12-23",
+    "notes": [
+      "Save tells you when the browser's storage is full, and offers a file instead",
+      "The library keeps every plot: no more 100-plot limit",
+      "Each open tab keeps its own unsaved work, and offers it back if the tab was closed",
+      "Damaged plot files no longer leave the drawing blank",
+      "Newer PDF library, and safer input list spreadsheets"
+    ]
+  },
   "v1.1.0": {
     "date": "2026-12-23",
     "notes": [

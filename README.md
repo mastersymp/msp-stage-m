@@ -47,8 +47,8 @@ Every push to `main` runs the tests, then publishes the front page and the app t
 - `renderer/photo.js`, `renderer/photo-match.js`: the Photo view, and the maths that works out where a photo was taken from
 - `renderer/stageq.js`: reads and writes StageQ lighting files (`.stageqlights`)
 - `renderer/body.html`, `renderer/style.css`: layout and look, with the splash screen
+- jsPDF comes from npm, so `npm audit` covers it
 - `renderer/web.js`: offline copy and update check, only in the web version
-- `renderer/vendor/jspdf.js`: jsPDF 2.5.1
 - `tools/build-renderer.js`: puts the app into one page, `renderer/index.html`
 - `tools/build-web.js`, `tools/build-site.js`: the web version, and the whole GitHub Pages site
 - `site/`: the front page and the version notes

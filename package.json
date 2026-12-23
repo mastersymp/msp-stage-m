@@ -1,7 +1,7 @@
 {
   "name": "msp-stagem",
   "productName": "MSP StageM",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "description": "Stage plots, lighting, 3D audience views and tech riders in a web app that works offline",
   "type": "commonjs",
@@ -10,7 +10,7 @@
     "build:web": "node tools/build-web.js",
     "start": "node tools/serve.js",
     "test": "node --test test/*.test.js",
-    "test:e2e": "node test/e2e.js"
+    "test:e2e": "node test/e2e.js && node test/e2e-safety.js"
   },
   "license": "UNLICENSED",
   "author": "MSP",
@@ -19,6 +19,7 @@
     "@fontsource/barlow-condensed": "5.3.1",
     "@fontsource/ibm-plex-mono": "5.3.2",
     "esbuild": "0.28.2",
+    "jspdf": "4.2.1",
     "playwright": "1.63.0",
     "three": "0.188.0"
   },
