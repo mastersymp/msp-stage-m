@@ -278,6 +278,11 @@ const RiderRead = (() => {
       lost();
     }
     unsure(before); out.cut = !!rows.cut;
+    // Channels in a picture that don't follow on, such as 9, 10, 1, 12: one of them was misread.
+    if (rows.some((r) => r.scan)) {
+      const L = out.items.filter((i) => i.sect === 'inputs' && /^\d/.test(i.ch)).map((it) => { const n = it.ch.match(/\d+/g).map(Number); return { it, a: n[0], b: n[n.length - 1] }; }); let top = 0;
+      L.forEach((c, k) => { const next = L[k + 1], odd = c.a <= top || next && c.b >= next.a && next.a > top; if (!odd) top = c.b; else if (c.it.state === 'sure') { c.it.state = 'check'; c.it.why = `Channel ${c.it.ch} is out of order, so it may be misread`; } });
+    }
     if (told.length > 1) for (const [it, t] of untold) if (it.state === 'sure') { it.state = 'check'; it.why = 'The count was hard to read'; it.src = t; }
     function one(t, real, r) {
       const words = t.split(/\s+/).length, q = qtyOf(t), g = guess(q.rest, real), listed = (words <= 14 || q.said && words <= 40 && nameOf(q.rest).name.split(' ').length <= 5) && (q.said || r.bullet || r.tbl || real) && !/[.!?]\s+[A-Z]/.test(t) && !(/[.]$/.test(t) && words > 6 && !q.said) && !/\b(must|shall|should|will|please|provides?|requires?|needs?|is|are|has|have)\b/i.test(q.rest);
