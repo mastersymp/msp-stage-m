@@ -1,4 +1,12 @@
 {
+  "v1.5.1": {
+    "date": "2026-12-23",
+    "notes": [
+      "Rider Palette gives up in seconds on a picture with no readable words",
+      "Counts such as \"8 x\" come out right more often from scans and photos, and a lost count is marked for you to check",
+      "A rider that can't be opened always says so, and the page stays smooth while large files and photos are read"
+    ]
+  },
   "v1.5.0": {
     "date": "2026-12-23",
     "notes": [
