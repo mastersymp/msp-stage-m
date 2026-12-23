@@ -2,23 +2,52 @@
  "name": "MSP StageM",
  "short_name": "StageM",
  "description": "Stage plots, lighting, 2D and 3D audience views, and tech riders. Works offline.",
+ "id": "/msp-stage-m/app/",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
  "orientation": "any",
  "background_color": "#0e0e0b",
  "theme_color": "#0e0e0b",
+ "categories": [
+  "productivity",
+  "music",
+  "utilities"
+ ],
  "icons": [
   {
-   "src": "icon-256.png",
-   "sizes": "256x256",
-   "type": "image/png"
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
   },
   {
    "src": "icon-512.png",
    "sizes": "512x512",
    "type": "image/png",
    "purpose": "any"
+  },
+  {
+   "src": "icon-maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ],
+ "screenshots": [
+  {
+   "src": "../assets/screenshot.jpg",
+   "sizes": "1500x900",
+   "type": "image/jpeg",
+   "form_factor": "wide",
+   "label": "Stage plot from above"
+  },
+  {
+   "src": "../assets/screenshot-phone.jpg",
+   "sizes": "780x1688",
+   "type": "image/jpeg",
+   "form_factor": "narrow",
+   "label": "StageM on a phone"
   }
  ]
 }

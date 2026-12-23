@@ -4,14 +4,15 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; connect-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141410" media="(prefers-color-scheme: dark)">
 <title>MSP StageM</title>
 <meta name="description" content="Stage plots, lighting, 2D and 3D audience views, and tech riders. Works offline.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="StageM">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-256.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="MSP StageM">
 <meta property="og:url" content="https://mastersymp.github.io/msp-stage-m/app/">
@@ -182,7 +183,8 @@ tr.sel td{background:var(--accent-soft)}
 .app:not([data-lay=wide]) .group{flex-wrap:nowrap}.app:not([data-lay=wide]) .viewctl{flex-wrap:nowrap}
 .app:not([data-lay=wide]) .bar>.plotname{flex:1 1 90px;width:90px;min-width:90px;background:var(--panel-2)}
 @media (max-width:640px){.app[data-lay=bottom] .bar{flex-wrap:wrap;gap:6px 8px;padding:6px 10px}.app[data-lay=bottom] .bar .plotname{flex:1 1 90px;width:0}
-  .app[data-lay=bottom] .bar .btn{padding:5px 6px;font-size:12px}.app[data-lay=bottom] .bar .group{gap:4px}.app[data-lay=bottom] .bar .status{display:none}.app[data-lay=bottom] .bar [aria-label="Venue type"] button{padding:5px 7px;font-size:12.5px}.app[data-lay=bottom] .bar .brand{padding:0}}
+  .app[data-lay=bottom] .bar .btn{padding:5px 6px;font-size:12px}.app[data-lay=bottom] .bar .group{gap:4px}.app[data-lay=bottom] .bar .status{display:none}.app[data-lay=bottom] .bar [aria-label="Venue type"] button{padding:5px 7px;font-size:12.5px}.app[data-lay=bottom] .bar .brand{padding:0}
+  .app[data-lay=bottom] .bar>:is(.brand,.plotname,.seg){order:-2}.app[data-lay=bottom] #installBtn{order:-1}}
 .app[data-lay=side] #panelSeg{grid-area:view;justify-self:end;align-self:center;margin-right:12px;z-index:4}.app[data-lay=side] .viewbar{padding-right:196px}
 .app[data-lay=side] .bar{padding-top:4px;padding-bottom:4px}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
@@ -251,6 +253,7 @@ td.clash input{color:var(--danger)!important;border-color:var(--danger)!importan
 .notice .ntext{flex:1 1 260px}
 .about{display:grid;gap:8px;margin:12px 0}.about .chk{display:flex;gap:8px;align-items:center}
 .mver{font:600 9px/1 var(--f-mono);margin-top:4px;color:var(--muted);white-space:nowrap}.betatag{font:700 9px/1 var(--f-ui);letter-spacing:1px;text-transform:uppercase;background:#d4a800;color:#151510;border-radius:3px;padding:1px 4px;margin:0 4px}
+#insNow{margin:14px 0}#insNow .btn{font-size:15px;padding:10px 20px}.steps{margin:14px 0;padding-left:22px;display:grid;gap:8px;font-size:15px}
 button.brand{border:0;background:none}.mword em,.lockA em{font-style:normal;color:light-dark(#d4a800,#7fae1e)}
 @media print{#splash,.notice{display:none!important}}
 
@@ -291,6 +294,7 @@ button.brand{border:0;background:none}.mword em,.lockA em{font-style:normal;colo
       <button class="btn primary" id="saveBtn" type="button">Save</button>
       <button class="btn" id="exportBtn" type="button">Export</button>
     </div>
+    <button class="btn" id="installBtn" type="button" title="Install StageM as an app on this device" hidden>Install</button>
     <span class="status" id="status"></span>
     <input type="file" id="importFile" accept=".json,application/json" hidden>
   </header>
@@ -6651,8 +6655,8 @@ window.addEventListener('resize',applyLayout);
 
 /* ---------- Settings, splash and updates ----------
    The web version (renderer/web.js) keeps an offline copy and asks the site which version is newest. */
-const VERSION='1.2.1',BETA='yes'==='yes',WEB=window.mspWeb||null,SITE='https://mastersymp.github.io/msp-stage-m/',LS_PREFS='msp.stagem.prefs.v1';
-const prefs=Object.assign({splash:true,checkUpdates:true,skip:''},(()=>{try{return JSON.parse(lsGet(LS_PREFS)||'{}');}catch(e){return {};}})());
+const VERSION='1.3.0',BETA='yes'==='yes',WEB=window.mspWeb||null,SITE='https://mastersymp.github.io/msp-stage-m/',LS_PREFS='msp.stagem.prefs.v1';
+const prefs=Object.assign({splash:true,checkUpdates:true,skip:'',installed:false},(()=>{try{return JSON.parse(lsGet(LS_PREFS)||'{}');}catch(e){return {};}})());
 const BETATAG='<span class="betatag">Beta</span>';
 const savePrefs=()=>lsSet(LS_PREFS,JSON.stringify(prefs));
 const verParts=v=>String(v||'').replace(/^v/,'').split(/[.-]/).slice(0,3).map(n=>parseInt(n,10)||0);
@@ -6668,8 +6672,25 @@ async function checkForUpdates(manual){const msg=t=>{if($('#updMsg'))$('#updMsg'
   msg(`Version ${latest} is available.`);if(!manual&&prefs.skip===latest)return;
   if(manual)closeModal();
   banner(`<b>Update</b> StageM ${esc(latest)}${site.beta?' beta':''} is available (you have ${VERSION}${BETA?' beta':''}). Your plots are kept.`,[{label:'Update now',primary:true,run:()=>{keepDraft();toast('Updating…');WEB.reload();}},{label:"What's new",run:()=>window.open(SITE+'#versions','_blank','noopener')},{label:'Not now'},{label:'Skip this version',run:()=>{prefs.skip=latest;savePrefs();}}]);}
+/* Installing: the browser's own question where there is one, otherwise the steps for this device. */
+function installSteps(){const ua=navigator.userAgent,pad=/iPad/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),ios=pad||/iPhone|iPod/.test(ua);
+  if(ios&&/CriOS|EdgiOS|FxiOS/.test(ua))return {own:true,steps:['Tap <b>Share</b> (the square with an arrow). It is in the address bar or the browser menu.','Tap <b>Add to Home Screen</b>. You may need <b>View More</b> or to scroll down first.','Tap <b>Add</b>.'],note:'If you don’t see it, open this page in Safari.'};
+  if(ios)return {own:true,steps:[`Tap <b>Share</b> (the square with an arrow).${pad?'':' If you don’t see it, tap the menu button beside the address first.'}`,'Tap <b>Add to Home Screen</b>. You may need <b>View More</b> or to scroll down first.','Leave <b>Open as Web App</b> on if it is shown, then tap <b>Add</b>.'],note:'If you opened this link inside another app, such as Instagram, open it in Safari first.'};
+  if(/Android/.test(ua))return {steps:['Open the browser menu.','Tap <b>Install app</b> or <b>Add to Home screen</b>.','Tap <b>Install</b>.'],note:'If you don’t see it, open this page in Chrome.'};
+  if(/Edg\//.test(ua))return {steps:['Click the install icon at the right of the address bar.','Click <b>Install</b>.'],note:'If there is no icon, look for <b>Apps</b> in the browser menu.'};
+  if(/Chrome\//.test(ua))return {steps:['Click the install icon at the right of the address bar.','Click <b>Install</b>.'],note:'If there is no icon, open the ⋮ menu, then <b>Cast, save and share</b>, then <b>Install page as app</b>.'};
+  if(/Macintosh/.test(ua)&&/Safari\//.test(ua))return {own:true,steps:['In the menu bar, open <b>File</b>.','Choose <b>Add to Dock</b>, then <b>Add</b>.'],note:'This needs macOS Sonoma or later. Chrome and Edge can install StageM too.'};
+  return {steps:['Open this page in Chrome or Edge.','Click the install icon at the right of the address bar.'],note:''};}
+async function installNow(){if(await WEB.install())closeModal();}
+function openInstall(){const s=installSteps();
+  openModal('Install StageM',`${lockup()}<p>StageM gets its own icon and window, and opens with no internet.</p><div id="insNow"><button class="btn primary" type="button">Install now</button></div><div id="insSteps"><ol class="steps">${s.steps.map(t=>`<li>${t}</li>`).join('')}</ol>${s.note?`<p class="note">${s.note}</p>`:''}</div>${s.own?'<p class="note"><b>Your plots:</b> the installed app starts empty, because Apple keeps it separate from the browser. To bring a plot over, use Export → Plot file here, then Export → Open a plot file in the app.</p>':''}`);
+  $('#insNow button').onclick=installNow;showInstall();}
+function showInstall(){$('#installBtn').hidden=!WEB||WEB.installed||prefs.installed;if($('#insNow')){$('#insNow').hidden=!WEB.canInstall();$('#insSteps').hidden=WEB.canInstall();}}
+if(WEB){$('#installBtn').onclick=()=>WEB.canInstall()?installNow():openInstall();
+  // A browser only offers to install what isn't installed, so an offer after removing the app brings the button back.
+  WEB.onInstall(what=>{const done=what==='installed';if(prefs.installed!==done){prefs.installed=done;savePrefs();}if(done){if($('#insNow'))closeModal();toast('StageM is installed. Open it from your apps.');}showInstall();});showInstall();}
 function openAbout(){const box=(k,l)=>`<label class="chk"><input type="checkbox" data-pref="${k}" ${prefs[k]?'checked':''}> ${l}</label>`;
-  openModal('About MSP StageM',`${lockup()}<p class="note">Version ${VERSION}${BETA?' '+BETATAG:''} MasterSym Productions.${BETA?' A beta has the newest features but has had less testing, so check your exports before a show.':''}</p><div class="about">${box('splash','Show the splash screen at the start')}${WEB?box('checkUpdates','Tell me when a new version is available'):''}</div>${WEB?'<button class="btn primary" type="button" id="updCheck">Check for updates</button><p class="note" id="updMsg" role="status"></p>':`<p class="note">This is the one-file offline copy. Newer versions: <a href="${SITE}" target="_blank" rel="noopener">${SITE.slice(8)}</a></p>`}`);
+  openModal('About MSP StageM',`${lockup()}<p class="note">Version ${VERSION}${BETA?' '+BETATAG:''} MasterSym Productions.${BETA?' A beta has the newest features but has had less testing, so check your exports before a show.':''}</p><div class="about">${box('splash','Show the splash screen at the start')}${WEB?box('checkUpdates','Tell me when a new version is available'):''}</div>${WEB?'<button class="btn primary" type="button" id="updCheck">Check for updates</button><p class="note" id="updMsg" role="status"></p>':`<p class="note">This is a one-file copy that doesn’t update itself. The app: <a href="${SITE}" target="_blank" rel="noopener">${SITE.slice(8)}</a></p>`}`);
   $('#mBody').querySelectorAll('[data-pref]').forEach(c=>c.onchange=()=>{prefs[c.dataset.pref]=c.checked;savePrefs();});if(WEB)$('#updCheck').onclick=()=>checkForUpdates(true);}
 $('.brand').onclick=openAbout;$('#hdrVer').innerHTML='v'+VERSION+(BETA?BETATAG:'');
 
@@ -6685,6 +6706,7 @@ meetTabs();setTimeout(()=>{if(broken)banner('The plot you had open is damaged an
 applyLayout();requestAnimationFrame(fit);
 setMode(mode);setTimeout(phTidy,8000);
 startSplash();
+if(WEB&&location.hash==='#install'){history.replaceState(null,'',location.pathname+location.search);if(!WEB.installed)openInstall();}
 if(prefs.checkUpdates&&WEB)setTimeout(()=>checkForUpdates(false),4000);
 })();
 </script>

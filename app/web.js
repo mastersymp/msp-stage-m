@@ -1,8 +1,25 @@
-// Only in the web version (added by tools/build-web.js): offline copy and update check.
+// Only in the web version (added by tools/build-web.js): offline copy, update check and installing.
 (function () {
   'use strict';
   let reg = null;
+  let ask = null; // the browser's own install question, once it offers one (Chrome, Edge and others)
+  let changed = () => {};
+  const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); ask = e; changed('offered'); });
+  window.addEventListener('appinstalled', () => { ask = null; changed('installed'); });
+  // An installed app asks the browser not to clear its plots when the disk gets full.
+  if (installed && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   window.mspWeb = {
+    installed, // running as an installed app, not in a browser tab
+    onInstall(fn) { changed = fn; if (ask) fn('offered'); },
+    canInstall: () => !!ask,
+    // Shows the browser's install question. It can only be used once, then the browser offers a new one.
+    async install() {
+      const e = ask; ask = null;
+      if (!e) return false;
+      e.prompt();
+      return (await e.userChoice).outcome === 'accepted';
+    },
     // The newest version on the site, { version, beta }, or null when offline.
     async check() {
       try {
