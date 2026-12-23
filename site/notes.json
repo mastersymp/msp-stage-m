@@ -1,4 +1,11 @@
 {
+  "v1.5.4": {
+    "date": "2026-12-23",
+    "notes": [
+      "When the browser's storage is full, StageM warns you before an update or closing the page would lose your latest changes, and offers to save the plot as a file",
+      "On a slow connection, an update waits for the new version instead of opening the old one again"
+    ]
+  },
   "v1.5.3": {
     "date": "2026-12-23",
     "notes": [

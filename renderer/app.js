@@ -321,8 +321,14 @@ function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 const LS_DRAFT='msp.stagem.draft.v1.',SS_TAB='msp.stagem.tab';
 let slot='',kept='',draftFull=false,tabs=null;const openTabs=new Set();
 const newSlot=()=>{slot=uid();try{sessionStorage.setItem(SS_TAB,slot);}catch(e){}};
-function keepDraft(s){s=s||snapshot();if(s===kept)return;const own=lsSet(LS_DRAFT+slot,s),last=lsSet(LS_KEY,s),was=draftFull;draftFull=!own&&!last;kept=draftFull?'':s;
+// This tab's own draft is the one a reload opens, so it goes first: with no room for both, the shared copy makes way.
+function keepDraft(s){s=s||snapshot();if(s===kept)return;const was=draftFull;let own=lsSet(LS_DRAFT+slot,s);
+  if(!own){const old=lsGet(LS_KEY);lsDel(LS_KEY);own=lsSet(LS_DRAFT+slot,s);if(!own&&old)lsSet(LS_KEY,old);}
+  if(own)lsSet(LS_KEY,s);draftFull=!own;kept=own?s:'';
   if(draftFull&&!was)toast('This browser’s storage is full, so your changes are not being kept. Export a plot file.');}
+/* Would closing or reloading now lose work? letGo is the plot someone chose to leave behind. */
+let letGo='';
+function wouldLose(){keepDraft();const s=snapshot();return draftFull&&s!==letGo&&s!==lastSaved&&(dirty||s!==hist[hist.length-1]);}
 const draftKeys=()=>{try{return Object.keys(localStorage).filter(k=>k.startsWith(LS_DRAFT));}catch(e){return [];}};
 /* every stored plot as text: used to see which photos are still needed */
 const storedText=()=>[LS_KEY,LS_LIB,LS_BAD,...draftKeys()].map(k=>lsGet(k)||'').join('');
@@ -1244,12 +1250,16 @@ function startSplash(){const el=$('#splash');$('#spVer').textContent='Version '+
 function banner(html,actions){const b=$('#notice');b.innerHTML=`<div class="ntext">${html}</div><div class="group">${actions.map((a,i)=>`<button type="button" class="btn${a.primary?' primary':''}" data-i="${i}">${esc(a.label)}</button>`).join('')}</div>`;b.hidden=false;
   b.onclick=e=>{const t=e.target.closest('[data-i]');if(!t)return;b.hidden=true;const a=actions[+t.dataset.i];if(a.run)a.run();};}
 let updText='';
+async function updateNow(){if(wouldLose()){openModal('Save this plot before updating',`<p class="note"><b>This browser’s storage is full, so your latest changes are not being kept.</b></p><p class="note">Updating now would lose them. Save the plot as a file first. You can open it again from Export.</p><div class="group"><button class="btn primary" type="button" id="upFile">Save as a file</button><button class="btn" type="button" id="upGo">Update anyway</button></div>`);
+    $('#upFile').onclick=()=>exportJSON();$('#upGo').onclick=()=>{letGo=snapshot();closeModal();updateNow();};return;}
+  banner('<b>Update</b> Downloading the new version…',[]);const done=await WEB.reload();$('#notice').hidden=true;
+  if(!done)banner('<b>Update</b> The new version is still downloading. Carry on working, and try again in a few minutes.',[{label:'Try again',primary:true,run:updateNow},{label:'Not now'}]);}
 async function checkForUpdates(manual){const msg=t=>{updText=t;document.querySelectorAll('.updmsg').forEach(e=>e.textContent=t);};msg('Checking…');const site=await WEB.check(),latest=site&&site.version;
   if(!latest)return msg('Could not check. Connect to the internet and try again.');
   if(!isNewer(latest,VERSION))return msg(`You have the newest version (${VERSION}${BETA?' beta':''}).`);
   msg(`Version ${latest} is available.`);if(!manual&&prefs.skip===latest)return;
   if(manual)closeModal();
-  banner(`<b>Update</b> StageM ${esc(latest)}${site.beta?' beta':''} is available (you have ${VERSION}${BETA?' beta':''}). Your plots are kept.`,[{label:'Update now',primary:true,run:()=>{keepDraft();toast('Updating…');WEB.reload();}},{label:"What's new",run:()=>window.open(SITE+'#versions','_blank','noopener')},{label:'Not now'},{label:'Skip this version',run:()=>{prefs.skip=latest;savePrefs();}}]);}
+  banner(`<b>Update</b> StageM ${esc(latest)}${site.beta?' beta':''} is available (you have ${VERSION}${BETA?' beta':''}). ${wouldLose()?'<b>Storage is full,</b> so save this plot as a file before you update.':'Your plots are kept.'}`,[{label:'Update now',primary:true,run:updateNow},{label:"What's new",run:()=>window.open(SITE+'#versions','_blank','noopener')},{label:'Not now'},{label:'Skip this version',run:()=>{prefs.skip=latest;savePrefs();}}]);}
 /* Installing: the browser's own question where there is one, otherwise the steps for this device. */
 function installSteps(){const ua=navigator.userAgent,pad=/iPad/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),ios=pad||/iPhone|iPod/.test(ua);
   if(ios&&/CriOS|EdgiOS|FxiOS/.test(ua))return {own:true,steps:['Tap <b>Share</b> (the square with an arrow). It is in the address bar or the browser menu.','Tap <b>Add to Home Screen</b>. You may need <b>View More</b> or to scroll down first.','Tap <b>Add</b>.'],note:'If you don’t see it, open this page in Safari.'};
@@ -1275,7 +1285,8 @@ function openAbout(){openModal('About MSP StageM',lockup()+aboutHTML());wireAbou
 $('.brand').onclick=openAbout;$('#hdrVer').innerHTML='v'+VERSION+(BETA?BETATAG:'');
 
 /* ---------- Boot ---------- */
-for(const ev of ['beforeunload','pagehide'])window.addEventListener(ev,()=>keepDraft());document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')keepDraft();});
+window.addEventListener('pagehide',()=>keepDraft());window.addEventListener('beforeunload',e=>{if(wouldLose()){e.preventDefault();e.returnValue='';}}); // the browser asks before work that could not be kept is lost
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')keepDraft();});
 try{slot=sessionStorage.getItem(SS_TAB)||'';}catch(e){}if(!/^\w{1,20}$/.test(slot))newSlot();
 let start=null,broken='';loadGear();renderPalette();
 for(const k of [LS_DRAFT+slot,LS_KEY]){const d=lsGet(k);if(!d||d===broken)continue;try{const p=JSON.parse(d);if(!p||!Array.isArray(p.items))throw Error('not a plot');setPlot(p,false,true);start=p;break;}catch(e){console.warn('StageM: a stored draft could not be opened',e);broken=broken||d;}}

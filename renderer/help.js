@@ -181,7 +181,7 @@ const HELP_SECTIONS=[
 <li><b>Work you haven't saved is kept too.</b> Close StageM and open it again, and the plot you were on comes back. If a tab was closed with unsaved work in it, StageM offers it to you the next time.</li>
 <li><b>To move a plot to another device, or send it to someone,</b> use <b>Export → Plot file (JSON)</b>. They open it with <b>Export → Open a plot file…</b> and then click Save.</li>
 <li><b>Keep plot files of anything that matters.</b> Clearing the browser's data deletes the plots saved in it. A plot file is safe wherever you put it.</li>
-<li><b>If the browser's storage is full,</b> StageM says so and offers to save the plot as a file. Delete old plots to make room.</li>
+<li><b>If the browser's storage is full,</b> StageM says so and offers to save the plot as a file. It also warns you before an update, or before you close it, if your latest changes could not be kept. Delete old plots to make room.</li>
 </ul>
 <p>Your plots, photos and gear are not sent anywhere. They leave your device only when you export them.</p>`],
 

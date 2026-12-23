@@ -29,12 +29,14 @@
         return latest.version ? latest : null;
       } catch { return null; }
     },
-    // Reload once the new version has finished downloading (or after 15 s at most).
+    // Reload once the new version has finished downloading. False, and no reload, if that takes over a minute.
     async reload() {
-      const until = Date.now() + 15000;
+      const until = Date.now() + 60000;
       if (reg) await reg.update().catch(() => {});
       while (reg && reg.installing && Date.now() < until) await new Promise((r) => setTimeout(r, 300));
+      if (reg && reg.installing) return false;
       location.reload();
+      return true;
     },
   };
   if ('serviceWorker' in navigator) {
