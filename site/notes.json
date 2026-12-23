@@ -1,4 +1,15 @@
 {
+  "v1.5.0": {
+    "date": "2026-12-23",
+    "notes": [
+      "Rider Palette: turn a tech rider into a palette of just that gear, with its channels, mics, mixes and counts",
+      "Fill a rider in step by step. StageM asks about your show first, then only what that show needs",
+      "Or download a blank rider with just the pages you need, as a fillable PDF or a Word file",
+      "Or upload any rider: PDF, Word, Excel, CSV, text, a scan or a photo. Scans and photos are read on your device and never sent anywhere",
+      "Each icon counts how many are on the plot and how many the rider asks for",
+      "Gear from a rider or your own gear library arrives in StageQ as the right kind of light"
+    ]
+  },
   "v1.4.0": {
     "date": "2026-12-23",
     "notes": [
