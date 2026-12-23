@@ -421,11 +421,14 @@ let raf=0;function renderSheet(){if(raf)return;raf=requestAnimationFrame(()=>{ra
 function draw(){if(mode==='rider')return;if(mode==='photo'){renderPhoto();return;}if(mode==='3d'){calcHeights();view3d();return;}svg.setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h}`);svg.innerHTML=mode==='front'?frontSVG(true):worldSVG(true);}
 function renderAll(){renderSheet();renderHeader();renderLists();renderInspector();syncViewbar();if(mode==='rider')renderRider();}
 function fit(){if(mode==='3d'){V3&&V3.reset();return;}if(mode==='photo'){phFitView();return;}if(mode==='rider')return;const B=mode==='front'?frontBounds():worldBounds();const pad=.6;let w=(B.x1-B.x0+2*pad)*100,h=(B.y1-B.y0+2*pad)*100;const cw=svg.clientWidth||800,chh=svg.clientHeight||500;const ar=cw/chh;
-  let x=(B.x0-pad)*100,y=(B.y0-pad)*100;if(w/h>ar){const nh=w/ar;y-=(nh-h)/2;h=nh;}else{const nw=h*ar;x-=(nw-w)/2;w=nw;}vb={x,y,w,h};renderSheet();}
+  let x=(B.x0-pad)*100,y=(B.y0-pad)*100;if(w/h>ar){const nh=w/ar;y-=(nh-h)/2;h=nh;}else{const nw=h*ar;x-=(nw-w)/2;w=nw;}vb={x,y,w,h};fitVb=Object.assign({},vb);renderSheet();}
 function zoomAt(f,px,py){if(mode==='photo'){phZoom(f,px,py);return;}if(mode==='3d'){V3&&V3.dolly(1/f);return;}const cw=svg.clientWidth,chh=svg.clientHeight;if(px==null){px=cw/2;py=chh/2;}const wx=vb.x+px/cw*vb.w,wy=vb.y+py/chh*vb.h;
   const nw=clamp(vb.w/f,150,40000);const r=nw/vb.w;vb={x:wx-(wx-vb.x)*r,y:wy-(wy-vb.y)*r,w:nw,h:vb.h*r};renderSheet();}
 function toWorld(ev){const r=svg.getBoundingClientRect();return {x:(vb.x+(ev.clientX-r.left)/r.width*vb.w)/100,y:(vb.y+(ev.clientY-r.top)/r.height*vb.h)/100};}
-new ResizeObserver(()=>{const cw=svg.clientWidth,chh=svg.clientHeight;if(!cw||!chh)return;const ar=cw/chh;const cx=vb.x+vb.w/2,cy=vb.y+vb.h/2;const h=vb.w/ar;vb={x:vb.x,y:cy-h/2,w:vb.w,h};renderSheet();}).observe(svg);
+/* When the space for the stage changes, a view nobody has zoomed or moved is fitted again; otherwise the zoom and the middle stay put. */
+let fitVb=null,stageBox=[0,0];const wasFitted=()=>!!fitVb&&['x','y','w','h'].every(k=>fitVb[k]===vb[k]);
+new ResizeObserver(()=>{const el=$('#sheetwrap'),cw=el.clientWidth,chh=el.clientHeight,[ow,oh]=stageBox;if(!cw||!chh)return;stageBox=[cw,chh];if(mode==='3d'||mode==='rider')return;
+  if(mode==='photo'){phResize(ow,oh,cw,chh);return;}if(wasFitted()){fit();return;}const s=ow?vb.w/ow:vb.w/cw,w=s*cw,h=s*chh;vb={x:vb.x+(vb.w-w)/2,y:vb.y+(vb.h-h)/2,w,h};renderSheet();}).observe($('#sheetwrap'));
 
 /* ---------- Pointer interaction ---------- */
 const pointers=new Map();let drag=null;
@@ -594,7 +597,6 @@ $('#listBody').addEventListener('input',e=>{const f=e.target.dataset.f;if(!f)ret
 $('#listBody').addEventListener('change',e=>{if(e.target.dataset.f){const it=plot.items.find(i=>i.id===e.target.closest('[data-row]').dataset.row);if(it&&e.target.dataset.f==='stand')it.stand=e.target.value;commit();if(['ch','mix','unit','addr','uni','dmx'].includes(e.target.dataset.f))renderLists();if(inspTab==='item')renderInspector();}});
 $('#listBody').addEventListener('focusin',e=>{const r=e.target.closest('[data-row]');if(r&&selId!==r.dataset.row){selId=r.dataset.row;renderSheet();document.querySelectorAll('#listBody tr').forEach(t=>t.classList.toggle('sel',t.dataset.row===selId));if(inspTab==='item')renderInspector();}});
 $('#tabInputs').onclick=()=>{listTab='inputs';renderLists();};$('#tabMons').onclick=()=>{listTab='mons';renderLists();};
-$('#collapseLists').onclick=()=>{const l=$('#lists');l.classList.toggle('collapsed');const c=l.classList.contains('collapsed');$('#collapseLists').textContent=c?'▴':'▾';$('#collapseLists').setAttribute('aria-label',c?'Show lists':'Hide lists');setTimeout(fit,0);};
 $('#autoNum').onclick=()=>{const used=new Set();plot.items.forEach(i=>{if(TYPES[i.t].input&&i.ch)String(i.ch).split(/[\/,\-– ]+/).forEach(n=>{const v=parseInt(n,10);if(v)used.add(v);});});
   let n=1;const next=()=>{while(used.has(n))n++;used.add(n);return n;};let count=0;
   const todo=plot.items.filter(i=>TYPES[i.t].input&&!i.ch).sort((a,b)=>a.y-b.y||a.x-b.x);
@@ -1175,6 +1177,7 @@ function listCanvas(title,head,rows,w){const S=1.6,c=document.createElement('can
 /*@include photo-match.js*/
 /*@include stageq.js*/
 /*@include photo.js*/
+/*@include layout.js*/
 
 /* ---------- Settings, splash and updates ----------
    The web version (renderer/web.js) keeps an offline copy and asks the site which version is newest. */
@@ -1204,7 +1207,7 @@ $('.brand').onclick=openAbout;$('#hdrVer').innerHTML='v'+VERSION+(BETA?BETATAG:'
 window.addEventListener('beforeunload',()=>lsSet(LS_KEY,snapshot()));
 let start=null;const d=lsGet(LS_KEY);if(d){try{start=JSON.parse(d);}catch(e){}}
 loadGear();renderPalette();setPlot(start||TEMPLATES.church.make());if(start){dirty=true;}updateStatus();
-requestAnimationFrame(fit);
+applyLayout();requestAnimationFrame(fit);
 setMode(mode);setTimeout(phTidy,8000);
 startSplash();
 if(prefs.checkUpdates&&WEB)setTimeout(()=>checkForUpdates(false),4000);

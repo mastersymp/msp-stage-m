@@ -33,6 +33,43 @@ const ok = (t) => console.log(`ok  ${t}`);
     await page.locator('#splash').waitFor({ state: 'detached' });
     ok('splash shows the version, and a click skips it');
 
+    const width = (sel) => page.locator(sel).evaluate((e) => e.getBoundingClientRect().width);
+    const height = (sel) => page.locator(sel).evaluate((e) => e.getBoundingClientRect().height);
+    const drag = async (sel, dx, dy) => { const b = await page.locator(sel).boundingBox(); const x = b.x + b.width / 2, y = b.y + b.height / 2; await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y + dy, { steps: 4 }); await page.mouse.up(); };
+    const near = (a, b) => assert.ok(Math.abs(a - b) <= 2, `${a} is not ${b}`);
+    // The whole plot is on screen: its room fits inside the stage view, touching it one way.
+    const filled = () => page.waitForFunction(() => { const s = document.querySelector('#svg'), v = s.viewBox.baseVal; return s.clientWidth === document.querySelector('#sheetwrap').clientWidth && Math.abs(v.width / v.height - s.clientWidth / s.clientHeight) < 0.01; });
+    const [pal, insp, lists, stage] = [await width('#palette'), await width('#inspector'), await height('#lists'), await width('#sheetwrap')];
+    await drag('#splitPal', 60, 0); near(await width('#palette'), pal + 60);
+    await drag('#splitInsp', -50, 0); near(await width('#inspector'), insp + 50);
+    await drag('#splitLists', 0, -40); near(await height('#lists'), lists + 40);
+    near(await width('#sheetwrap'), stage - 110);
+    await filled();
+    await drag('#splitPal', 3000, 0);
+    assert.ok(await width('#sheetwrap') >= 300);
+    await page.locator('#splitPal').dblclick(); near(await width('#palette'), pal);
+    await page.click('[data-pane="insp"]');
+    assert.ok(await page.locator('#inspector').isHidden());
+    await page.reload(); await page.locator('#splash').click(); await page.locator('#splash').waitFor({ state: 'detached' });
+    assert.ok(await page.locator('#inspector').isHidden());
+    near(await height('#lists'), lists + 40);
+    await page.keyboard.press('f');
+    near(await width('#sheetwrap'), 1400);
+    await filled();
+    await page.keyboard.press('f');
+    assert.ok(await page.locator('#palette').isVisible() && await page.locator('#inspector').isHidden());
+    await page.click('[data-pane="insp"]');
+    for (const [w, h] of [[390, 844], [844, 390], [820, 1180]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await filled();
+      for (const k of ['lists', 'insp', 'pal']) { await page.click(`[data-pane="${k}"]`); assert.equal(await page.locator('.palette:visible, .lists:visible, .inspector:visible').count(), 1); }
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight));
+      assert.ok(await height('#sheetwrap') >= 130);
+    }
+    await page.setViewportSize({ width: 1400, height: 850 });
+    await page.locator('#splitLists').dblclick();
+    ok('panels resize, hide and come back, and the stage fills the rest at every size');
+
     for (const v of ['front', 'a3', 'm3', 'photo', 'rider', 'plan']) { await page.click(`#viewSeg [data-v="${v}"]`); await page.waitForTimeout(250); }
     assert.ok(await page.locator('#v3msg').isHidden());
     ok('every view opens');
