@@ -244,12 +244,25 @@ const ok = (t) => console.log(`ok  ${t}`);
     await page.waitForFunction(async () => { for (const k of await caches.keys()) if ((await (await caches.open(k)).keys()).length >= 5) return true; return false; });
     ok('puts the offline copy back if another app cleared it');
 
+    await page.click('#tabAbout');
+    await page.click('#inspector [data-ab="check"]');
+    await page.locator('#inspector .updmsg', { hasText: `You have the newest version (${version}` }).waitFor();
+    await page.locator('.brand').click();
+    await page.click('.modal [data-ab="check"]');
+    await page.locator('.modal .updmsg', { hasText: `You have the newest version (${version}` }).waitFor();
+    await page.click('#mClose');
+    ok('checks for updates from Settings > About and from the logo');
+
     // Pretend a newer version was published: same page, higher number.
     for (const f of ['index.html', 'sw.js', 'version.json']) {
       const p = path.join(site, 'app', f);
       fs.writeFileSync(p, fs.readFileSync(p, 'utf8').split(f === 'index.html' ? `const VERSION='${version}'` : version).join(f === 'index.html' ? "const VERSION='99.0.0'" : '99.0.0'));
     }
     await page.reload();
+    await page.locator('#notice', { hasText: '99.0.0' }).waitFor({ timeout: 15000 });
+    await page.locator('#notice button', { hasText: 'Not now' }).click();
+    await page.click('#tabAbout');
+    await page.click('#inspector [data-ab="check"]');
     await page.locator('#notice', { hasText: '99.0.0' }).waitFor({ timeout: 15000 });
     await Promise.all([page.waitForEvent('load'), page.locator('#notice .primary').click()]);
     await page.waitForFunction(() => document.querySelector('#spVer')?.textContent.includes('99.0.0'));
