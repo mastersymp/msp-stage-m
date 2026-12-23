@@ -162,3 +162,15 @@ test('in a picture, the edge of the paper is not a count, and a lost count is fl
   const L = pic(['Backline', '1 x Drum kit', '2 x Guitar amp', 'x Bass amp'].map((t) => ({ t, x: 60 })), .6); L.push({ s: '1', x: 10, y: 88, w: 5, h: 10, conf: 65 });
   assert.deepEqual(R.fromRows(R.pdfRows([L])).items.map((i) => `${i.qty} ${i.name} ${i.state}`), ['1 Drum kit sure', '2 Guitar amp check', '1 Bass amp check']);
 });
+
+test('in a picture, L and R stay with the name, and a missing channel is flagged', () => {
+  const o = R.fromRows(R.pdfRows([pic(['Input list', '2 Bass DI', '3 Choir L KM184', '4 Snare SM57', '5 Keys DI', '7 Vocal SM58'], .6)]));
+  assert.deepEqual(o.items.filter((i) => i.state === 'check').map((i) => `${i.ch} ${i.why}`), ['2 Channel 1 is missing before this one. Compare the list with the photo', '7 Channel 6 is missing before this one. Compare the list with the photo']);
+  const L = pic(['Input list', '1 Bass DI', '2 Choir', '3 Snare SM57'], .6); L.push(...pic(['R KM184'], .6).map((w) => ({ ...w, x: w.x + 70, y: 88 })));
+  assert.deepEqual(inputs(R.fromRows(R.pdfRows([L]))), ['1 Bass / DI', '2 Choir R / KM184', '3 Snare / SM57']);
+});
+
+test('in a picture, slips that keep coming back are put right, and a mic that was not recognised is flagged', () => {
+  const o = R.fromRows(R.pdfRows([pic(['Input list', '1 Share SM57', '2 Tom ec04', '3 Tom e6o4', '4 Vocal SM58', '5 Guitar eQ06', 'Monitors', '2 x Drum £511', '1 x Side fi11'], .6)]));
+  assert.deepEqual(o.items.map((i) => `${i.qty} ${i.name} / ${i.make || ''} ${i.state}`), ['1 Snare / SM57 sure', '1 Tom / e604 sure', '1 Tom / e604 sure', '1 Vocal / SM58 sure', '1 Guitar eQ06 /  check', '2 Drum fill /  sure', '1 Side fill /  sure']);
+});

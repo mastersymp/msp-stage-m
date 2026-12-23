@@ -206,7 +206,7 @@ const ok = (t) => console.log(`ok  ${t}`);
     await page.evaluate(() => { Object.hasOwn = window.hasOwn; });
     const noise = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 1200; c.height = 1600; const x = c.getContext('2d'), d = x.createImageData(1200, 1600); let n = 1; for (let i = 0; i < d.data.length; i += 4) { n = n * 16807 % 2147483647; d.data[i] = d.data[i + 1] = d.data[i + 2] = n & 255; d.data[i + 3] = 255; } x.putImageData(d, 0, 0); return c.toDataURL('image/png').split(',')[1]; });
     fs.writeFileSync(path.join(dir, 'noise.png'), Buffer.from(noise, 'base64'));
-    { const t = Date.now(); await upload(path.join(dir, 'noise.png')); assert.match(await page.textContent('#rpMsg'), /couldn’t read the words/); assert.ok(Date.now() - t < 15000, `noise took ${Date.now() - t} ms`); await page.click('#mClose'); }
+    { const t = Date.now(); await upload(path.join(dir, 'noise.png')); assert.match(await page.textContent('#rpMsg'), /couldn’t read the gear/); assert.ok(Date.now() - t < 15000, `noise took ${Date.now() - t} ms`); await page.click('#mClose'); }
     ok('harmful files are turned away quickly, and it always says what happened');
 
     // A StageQ rig comes in, one light is placed on a stage photo, and the positions go back.
