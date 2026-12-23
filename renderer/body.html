@@ -1,0 +1,85 @@
+<div id="splash" title="Click to skip">
+  <div class="sp-beams" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="lockA"><img class="mlogo" src="data:image/png;base64,{{FULL}}" alt="MSP"><i class="vbar"></i><div class="aw"><b>STAGE<em>M</em></b><span>Plot ’em. Light ’em. Stage ’em.</span></div></div>
+  <div class="sp-load" aria-hidden="true"><i></i></div>
+  <div class="sp-foot"><span id="spVer"></span>MasterSym Productions</div>
+</div>
+<div class="app" id="app">
+  <header class="bar">
+    <button class="brand" type="button" title="About MSP StageM"><img class="mlogo" src="data:image/png;base64,{{SHORT}}" alt="MSP"><i class="lrule"></i><span class="mword">STAGE<em>M</em></span></button>
+    <input class="plotname" id="plotName" type="text" aria-label="Plot name">
+    <div class="seg" role="group" aria-label="Venue type">
+      <button type="button" id="venueIn" aria-pressed="true">Indoor</button>
+      <button type="button" id="venueOut" aria-pressed="false">Outdoor</button>
+    </div>
+    <div class="group">
+      <button class="btn icon" id="undoBtn" type="button" title="Undo (Ctrl+Z)" aria-label="Undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+      <button class="btn icon" id="redoBtn" type="button" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+    </div>
+    <div class="group">
+      <button class="btn" id="newBtn" type="button">New</button>
+      <button class="btn" id="libBtn" type="button">Plots</button>
+      <button class="btn" id="gearBtn" type="button">Gear library</button>
+      <button class="btn primary" id="saveBtn" type="button">Save</button>
+      <button class="btn" id="exportBtn" type="button">Export</button>
+    </div>
+    <span class="status" id="status"></span>
+    <input type="file" id="importFile" accept=".json,application/json" hidden>
+  </header>
+
+  <aside class="palette" id="palette" aria-label="Gear and items">
+    <div class="search"><input type="search" id="palSearch" placeholder="Find gear…" aria-label="Find gear"></div>
+    <div id="palCats" style="display:contents"></div>
+  </aside>
+
+  <main class="center">
+    <div class="viewbar">
+      <div class="seg" id="viewSeg" role="group" aria-label="View">
+        <button type="button" data-v="plan" aria-pressed="true">Top 2D</button>
+        <button type="button" data-v="front" aria-pressed="false">Audience 2D</button>
+        <button type="button" data-v="a3" aria-pressed="false">Audience 3D</button>
+        <button type="button" data-v="m3" aria-pressed="false">3D model</button>
+        <button type="button" data-v="rider" aria-pressed="false">Tech rider</button>
+      </div>
+      <div class="viewctl" id="viewCtl"></div>
+    </div>
+    <div class="sheetwrap" id="sheetwrap">
+      <svg id="svg" xmlns="http://www.w3.org/2000/svg" role="application" aria-label="Stage plot drawing"></svg>
+      <div id="v3host" class="v3host" hidden><p id="v3msg" class="v3msg" hidden>This browser could not start 3D graphics (WebGL). Try Chrome, Edge, Firefox or Safari with hardware acceleration switched on. The 2D views still work.</p></div>
+      <div id="rider" class="rider" hidden></div>
+      <div class="hint" id="hint">Click gear to add it. Drag to move. Drag empty space to pan, scroll to zoom. <span class="kbd">R</span> rotates, <span class="kbd">Del</span> removes.</div>
+      <div class="zoom">
+        <button type="button" id="zoomOut" aria-label="Zoom out">−</button>
+        <button type="button" id="zoomFit" aria-label="Fit plot to view">Fit</button>
+        <button type="button" id="zoomIn" aria-label="Zoom in">+</button>
+      </div>
+    </div>
+    <section class="lists" id="lists">
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" id="tabInputs" aria-selected="true" type="button">Input list</button>
+        <button class="tab" role="tab" id="tabMons" aria-selected="false" type="button">Monitor mixes</button>
+        <button class="tab" role="tab" id="tabLx" aria-selected="false" type="button">Lighting</button>
+        <span class="spacer"></span>
+        <button class="btn" id="autoNum" type="button">Number channels</button>
+        <button class="btn" id="autoLx" type="button" hidden>Number and patch</button>
+        <button class="btn" id="copyList" type="button">Copy list</button>
+        <button class="btn icon" id="collapseLists" type="button" aria-label="Hide lists" title="Hide lists">▾</button>
+      </div>
+      <div class="listbody" id="listBody"></div>
+    </section>
+  </main>
+
+  <aside class="inspector" id="inspector">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="tabItem" aria-selected="false" type="button">Selected</button>
+      <button class="tab" role="tab" id="tabPlot" aria-selected="true" type="button">Plot settings</button>
+    </div>
+    <div id="inspBody"></div>
+  </aside>
+</div>
+<div class="notice" id="notice" role="status" hidden></div>
+<div id="modalRoot"></div>
+<div id="printRoot"></div>
+<img id="logoFull" src="data:image/png;base64,{{FULL}}" alt="" hidden>
+<div class="toast" id="toast" hidden></div>
+

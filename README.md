@@ -1,0 +1,52 @@
+# MSP StageM
+
+*Plot ’em. Light ’em. Stage ’em.*
+
+Stage plots, lighting, 2D and 3D audience views, and tech riders in a web app that works offline.
+
+**[Open StageM](https://mastersymp.github.io/msp-stage-m/app/)** · [Front page](https://mastersymp.github.io/msp-stage-m/) · [Releases](https://github.com/mastersymp/msp-stage-m/releases)
+
+## What it does
+
+- **Views.** Top 2D, Audience 2D, Audience 3D from any seat, and a 3D model you can move gear in.
+- **Lights.** Fixtures, trusses, LED walls and drapes, with aim, colour, height and a DMX list.
+- **Your space.** Stage and room shapes, heights, steps, colours and surroundings, indoors or out.
+- **Libraries.** Add, edit, import and export gear and fixtures.
+- **Tech rider.** Filled in from the plot, with sections you can edit.
+- **Exports.** PDF, Word, PNG, JPG, SVG, CSV, 3D model (GLB) and plot files (JSON).
+
+## Install
+
+StageM runs in the browser. To keep it on a device, open it and use **Add to Home Screen** (iPad, iPhone), **Install app** (Android, Chrome, Edge) or **Add to Dock** (Safari on a Mac). After the first visit it opens with no internet, and it says when there is a new version.
+
+For a computer that is never online, download `MSP-StageM.html` from **Releases** and open it in a browser.
+
+Plots and the gear library are kept in the browser they were made in. Use **Export → Plot file** to move a plot to another device.
+
+## Develop
+
+```bash
+npm install
+npm start          # build and open http://localhost:8080/app/
+npm test           # quick checks of the built pages
+npm run test:e2e   # runs the real app in Chromium (npx playwright install chromium, once)
+```
+
+Every push to `main` runs the tests, then publishes the front page and the app to GitHub Pages.
+
+**To put out a new version:** raise `version` in `package.json`, add its notes at the top of `site/notes.json`, and merge to `main`. People who have StageM open are offered the update, and a GitHub Release is made with the one-file copy. Without a new version number the site still updates, but nobody is told.
+
+## Layout
+
+- `renderer/app.js`: the app (gear, drawing, lists, rider, exports, updates)
+- `renderer/view3d.js`: the 3D views (three.js)
+- `renderer/body.html`, `renderer/style.css`: layout and look, with the splash screen
+- `renderer/web.js`: offline copy and update check, only in the web version
+- `renderer/vendor/jspdf.js`: jsPDF 2.5.1
+- `tools/build-renderer.js`: puts the app into one page, `renderer/index.html`
+- `tools/build-web.js`, `tools/build-site.js`: the web version, and the whole GitHub Pages site
+- `site/`: the front page and the version notes
+
+Keep the browser storage names `stageplotter.draft.v1`, `stageplotter.lib.v1` and `msp.stagep.gear.v1`. Changing them would hide plots and gear people have already saved.
+
+Fixture watts and DMX channel counts are typical figures. Check them against the fixture's manual.

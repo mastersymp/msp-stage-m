@@ -1,0 +1,99 @@
+name: Test and publish
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Jobs can only read the repo; the ones that publish ask for write below. The actions are
+# pinned to exact commits, so a changed tag can't change what gets published.
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+
+  # Every push to main puts the front page and the app on GitHub Pages (the gh-pages branch).
+  pages:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node tools/build-site.js
+      - name: Publish to gh-pages
+        run: |
+          v=$(node -p "require('./package.json').version")
+          if git fetch --depth 1 origin gh-pages; then
+            git worktree add --detach ../site FETCH_HEAD
+          else
+            git worktree add --detach ../site
+            git -C ../site checkout --orphan gh-pages
+          fi
+          git -C ../site rm -rfq --ignore-unmatch .
+          cp -r dist-site/. ../site/
+          cd ../site
+          git add -A
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "StageM v$v"
+          git push origin HEAD:refs/heads/gh-pages
+
+  # A new "version" in package.json also becomes a GitHub Release, with the one-file copy.
+  release:
+    needs: pages
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - id: ver
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(node -p "require('./package.json').version")
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if gh release view "v$v" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "Release v$v is already out"; else echo "new=true" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.ver.outputs.new == 'true'
+        run: |
+          npm ci
+          npm run build
+          mkdir out && cp renderer/index.html out/MSP-StageM.html
+          node tools/release-notes.js > notes.md
+      - if: steps.ver.outputs.new == 'true'
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: MSP StageM ${{ steps.ver.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          files: out/*
+          body_path: notes.md

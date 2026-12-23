@@ -1,0 +1,62 @@
+// Builds renderer/index.html: the whole app in one page that works offline, with the fonts,
+// logos, three.js and jsPDF inside it. The desktop app, the web version and the page people
+// can keep on a USB stick are all this one file.
+//   node tools/build-renderer.js
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const esbuild = require('esbuild');
+
+const root = path.join(__dirname, '..');
+const read = (p) => fs.readFileSync(path.join(root, p), 'utf8').replace(/\r\n/g, '\n');
+const b64 = (p) => fs.readFileSync(path.join(root, p)).toString('base64');
+const { version } = require('../package.json');
+
+const FONTS = [
+  ['Figtree', '300 900', '@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2'],
+  ['Barlow Condensed', '600', '@fontsource/barlow-condensed/files/barlow-condensed-latin-600-normal.woff2'],
+  ['Barlow Condensed', '700', '@fontsource/barlow-condensed/files/barlow-condensed-latin-700-normal.woff2'],
+  ['IBM Plex Mono', '600', '@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-600-normal.woff2'],
+];
+// The page never loads or sends anything: the policy only allows what is inside it.
+const CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src data: blob:";
+
+function build() {
+  const fonts = FONTS.map(([family, weight, file]) => `@font-face{font-family:'${family}';font-weight:${weight};font-display:swap;src:url(data:font/woff2;base64,${b64(`node_modules/${file}`)}) format('woff2')}\n`).join('');
+  const view3d = esbuild.buildSync({
+    entryPoints: [path.join(root, 'renderer/view3d.js')], bundle: true, minify: true, format: 'iife', legalComments: 'inline', write: false,
+  }).outputFiles[0].text.replace(/<\/script/g, '<\\/script');
+  const app = read('renderer/app.js').split('__STAGEM_VERSION__').join(version);
+  const body = read('renderer/body.html').split('{{SHORT}}').join(b64('renderer/brand/msp-short.png')).split('{{FULL}}').join(b64('renderer/brand/msp-logo.png'));
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="${CSP}">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>MSP StageM</title>
+<link rel="icon" href="data:image/png;base64,${b64('renderer/brand/icon-small.png')}">
+<style id="fonts">
+${fonts}</style>
+<style>
+${read('renderer/style.css')}
+</style>
+</head>
+<body>
+${body}
+<script>${read('renderer/vendor/jspdf.js')}</script>
+<script>${view3d}</script>
+<script>
+${app}</script>
+</body>
+</html>
+`;
+}
+
+module.exports = { build, CSP };
+if (require.main === module) {
+  const html = build();
+  fs.writeFileSync(path.join(root, 'renderer/index.html'), html);
+  console.log(`Built renderer/index.html ${version} (${Math.round(Buffer.byteLength(html) / 1024)} KB)`);
+}

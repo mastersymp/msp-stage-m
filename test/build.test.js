@@ -1,0 +1,48 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const { build } = require('../tools/build-renderer');
+require('../tools/build-site');
+
+const pkg = require('../package.json');
+const notes = require('../site/notes.json');
+const root = path.join(__dirname, '..');
+const site = path.join(root, 'dist-site');
+const html = build();
+
+test('the page has everything inside it', () => {
+  assert.doesNotMatch(html, /\{\{[A-Z]+\}\}|__STAGEM_VERSION__/);
+  // The page's own tags (inside the scripts there is text that only looks like tags).
+  const tags = html.replace(/<script>[\s\S]*?<\/script>/g, '');
+  assert.doesNotMatch(tags, /<(script|img|link)[^>]*\s(src|href)=["'](?!data:)/i);
+  assert.ok(html.includes(`const VERSION='${pkg.version}'`));
+});
+
+test('storage names people already have plots under stay the same', () => {
+  const app = fs.readFileSync(path.join(root, 'renderer/app.js'), 'utf8');
+  for (const k of ['stageplotter.draft.v1', 'stageplotter.lib.v1', 'msp.stagep.gear.v1']) assert.ok(app.includes(`'${k}'`), k);
+});
+
+test('the offline copy lists only files that exist', () => {
+  const sw = fs.readFileSync(path.join(site, 'app/sw.js'), 'utf8');
+  const files = JSON.parse(sw.match(/const FILES = (\[.*\]);/)[1]);
+  for (const f of files) assert.ok(fs.existsSync(path.join(site, 'app', f)), f);
+  assert.ok(!files.includes('version.json'));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(site, 'app/version.json'), 'utf8')).version, pkg.version);
+});
+
+test('it never clears the offline copy of other apps on the same address', () => {
+  assert.match(fs.readFileSync(path.join(site, 'app/sw.js'), 'utf8'), /k\.startsWith\('stagem-'\) && k !== CACHE/);
+});
+
+test('this version has notes, newest first', () => {
+  assert.equal(Object.keys(notes)[0], `v${pkg.version}`);
+  assert.ok(notes[`v${pkg.version}`].notes.length);
+});
+
+test('files the front page links are there', () => {
+  const page = fs.readFileSync(path.join(site, 'index.html'), 'utf8');
+  for (const [, u] of page.matchAll(/(?:src|href)="(?!https?:|#)([^"]+)"/g)) assert.ok(fs.existsSync(path.join(site, u)), u);
+});
