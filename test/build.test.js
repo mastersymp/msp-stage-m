@@ -85,3 +85,13 @@ test('the front page offers installing, not a file to download', () => {
   assert.doesNotMatch(page, /MSP-StageM\.html/);
   assert.ok(!fs.existsSync(path.join(site, 'MSP-StageM.html')));
 });
+
+test('the guide has every section once, and the front page links a real manual', () => {
+  const help = fs.readFileSync(path.join(root, 'renderer/help.js'), 'utf8');
+  const { S, K } = new Function(`${help};return{S:HELP_SECTIONS,K:helpKeysHTML()};`)();
+  assert.equal(new Set(S.map((s) => s[0])).size, S.length);
+  for (const [, title, h] of [...S, ['keys', 'Keyboard shortcuts', K]]) for (const t of ['p', 'ul', 'ol', 'li', 'b', 'i', 'kbd', 'code', 'table']) assert.equal(h.split(`<${t}>`).length, h.split(`</${t}>`).length, `${title}: <${t}>`);
+  const pdf = fs.readFileSync(path.join(site, 'manual/MSP-StageM-User-Manual.pdf'));
+  assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
+  assert.match(fs.readFileSync(path.join(site, 'index.html'), 'utf8'), /data-manual="\d+\.\d+\.\d+"[\s\S]*PDF · [1-9]\d* pages/);
+});

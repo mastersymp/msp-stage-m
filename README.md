@@ -4,7 +4,7 @@
 
 Stage plots, lighting, 2D and 3D audience views, and tech riders in a web app that works offline.
 
-**[Open StageM](https://mastersymp.github.io/msp-stage-m/app/)** · [Front page](https://mastersymp.github.io/msp-stage-m/) · [Releases](https://github.com/mastersymp/msp-stage-m/releases)
+**[Open StageM](https://mastersymp.github.io/msp-stage-m/app/)** · [Front page](https://mastersymp.github.io/msp-stage-m/) · [User Manual (PDF)](https://mastersymp.github.io/msp-stage-m/manual/MSP-StageM-User-Manual.pdf) · [Releases](https://github.com/mastersymp/msp-stage-m/releases)
 
 ## What it does
 
@@ -16,6 +16,7 @@ Stage plots, lighting, 2D and 3D audience views, and tech riders in a web app th
 - **Libraries.** Add, edit, import and export gear and fixtures.
 - **Tech rider.** Filled in from the plot, with sections you can edit.
 - **MSP StageQ.** Bring in the lights from a StageQ show or lighting template, place them, and send the positions back as a lighting template (in StageQ, **File → Load Lighting Template…**).
+- **Help.** A How to Use guide inside the app (**? Help** or F1), and a PDF manual.
 - **Exports.** PDF, Word, PNG, JPG, SVG, CSV, 3D model (GLB) and plot files (JSON).
 
 ## Install
@@ -30,6 +31,7 @@ Plots and the gear library are kept in the browser they were made in. On Apple d
 npm install
 npm start          # build and open http://localhost:8080/app/
 npm test           # quick checks of the built pages
+npm run manual     # make the PDF manual again, with new screenshots
 npm run test:e2e   # runs the real app in Chromium (npx playwright install chromium, once)
 ```
 
@@ -48,6 +50,8 @@ Every push to `main` runs the tests, then publishes the front page and the app t
 - `renderer/stageq.js`: reads and writes StageQ lighting files (`.stageqlights`)
 - `renderer/body.html`, `renderer/style.css`: layout and look, with the splash screen
 - jsPDF comes from npm, so `npm audit` covers it
+- `renderer/help.js`: the How to Use guide. The PDF manual prints the same text
+- `tools/build-manual.js`: makes `site/manual/MSP-StageM-User-Manual.pdf`. Run `npm run manual` and commit the PDF when the guide or the look of the app changes
 - `renderer/web.js`: offline copy, update check and installing, only in the web version
 - `tools/build-renderer.js`: puts the app into one page, `renderer/index.html`
 - `tools/build-web.js`, `tools/build-site.js`: the web version, and the whole GitHub Pages site

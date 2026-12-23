@@ -1214,6 +1214,17 @@ function listCanvas(title,head,rows,w){const S=1.6,c=document.createElement('can
 /*@include photo.js*/
 /*@include layout.js*/
 
+/* ---------- The How to Use guide (? Help, F1) ---------- */
+/*@include help.js*/
+const MANUAL='https://mastersymp.github.io/msp-stage-m/manual/MSP-StageM-User-Manual.pdf';
+function openHelp(id){if($('#guide'))return;if($('#notice .newhere'))$('#notice').hidden=true;const S=[...HELP_SECTIONS,['keys','Keyboard shortcuts',helpKeysHTML()]];
+  openModal('How to Use StageM',`<nav id="guideToc" aria-label="Guide sections">${S.map(([k,t])=>`<button type="button" data-g="${k}">${t}</button>`).join('')}<a href="${MANUAL}" target="_blank" rel="noopener">User Manual (PDF)</a></nav><div id="guide" tabindex="-1">${S.map(([k,t,h])=>`<section id="g-${k}"><h3>${t}</h3>${h}</section>`).join('')}</div>`);
+  $('.modal').classList.add('guide');const g=$('#guide'),mark=()=>{const y=g.scrollTop+60,all=[...g.children],end=g.scrollTop+g.clientHeight>=g.scrollHeight-4;const on=end?all[all.length-1]:all.filter(s=>s.offsetTop-g.offsetTop<=y).pop()||all[0];
+    document.querySelectorAll('#guideToc [data-g]').forEach(b=>{const is='g-'+b.dataset.g===on.id;if(is&&b.getAttribute('aria-current')!=='true'){const n=$('#guideToc');n.scrollLeft=b.offsetLeft-n.offsetLeft-16;}b.setAttribute('aria-current',is);});};
+  const go=k=>{const s=$('#g-'+k);if(s)g.scrollTop=s.offsetTop-g.offsetTop;};g.addEventListener('scroll',mark);$('#guideToc').onclick=e=>{const b=e.target.closest('[data-g]');if(b){go(b.dataset.g);mark();}};if(id)go(id);mark();}
+$('#helpBtn').onclick=()=>openHelp();
+document.addEventListener('keydown',e=>{if(e.key!=='F1')return;e.preventDefault();if(!$('#ov'))openHelp();});
+
 /* ---------- Settings, splash and updates ----------
    The web version (renderer/web.js) keeps an offline copy and asks the site which version is newest. */
 const VERSION='__STAGEM_VERSION__',BETA='__STAGEM_BETA__'==='yes',WEB=window.mspWeb||null,SITE='https://mastersymp.github.io/msp-stage-m/',LS_PREFS='msp.stagem.prefs.v1';
@@ -1251,8 +1262,8 @@ if(WEB){$('#installBtn').onclick=()=>WEB.canInstall()?installNow():openInstall()
   // A browser only offers to install what isn't installed, so an offer after removing the app brings the button back.
   WEB.onInstall(what=>{const done=what==='installed';if(prefs.installed!==done){prefs.installed=done;savePrefs();}if(done){if($('#insNow'))closeModal();toast('StageM is installed. Open it from your apps.');}showInstall();});showInstall();}
 function openAbout(){const box=(k,l)=>`<label class="chk"><input type="checkbox" data-pref="${k}" ${prefs[k]?'checked':''}> ${l}</label>`;
-  openModal('About MSP StageM',`${lockup()}<p class="note">Version ${VERSION}${BETA?' '+BETATAG:''} MasterSym Productions.${BETA?' A beta has the newest features but has had less testing, so check your exports before a show.':''}</p><div class="about">${box('splash','Show the splash screen at the start')}${WEB?box('checkUpdates','Tell me when a new version is available'):''}</div>${WEB?'<button class="btn primary" type="button" id="updCheck">Check for updates</button><p class="note" id="updMsg" role="status"></p>':`<p class="note">This is a one-file copy that doesn’t update itself. The app: <a href="${SITE}" target="_blank" rel="noopener">${SITE.slice(8)}</a></p>`}`);
-  $('#mBody').querySelectorAll('[data-pref]').forEach(c=>c.onchange=()=>{prefs[c.dataset.pref]=c.checked;savePrefs();});if(WEB)$('#updCheck').onclick=()=>checkForUpdates(true);}
+  openModal('About MSP StageM',`${lockup()}<p class="note">Version ${VERSION}${BETA?' '+BETATAG:''} MasterSym Productions.${BETA?' A beta has the newest features but has had less testing, so check your exports before a show.':''}</p><div class="about">${box('splash','Show the splash screen at the start')}${WEB?box('checkUpdates','Tell me when a new version is available'):''}</div><button class="btn" type="button" id="abHelp">How to use StageM</button>${WEB?'<button class="btn primary" type="button" id="updCheck">Check for updates</button><p class="note" id="updMsg" role="status"></p>':`<p class="note">This is a one-file copy that doesn’t update itself. The app: <a href="${SITE}" target="_blank" rel="noopener">${SITE.slice(8)}</a></p>`}`);
+  $('#abHelp').onclick=()=>openHelp();$('#mBody').querySelectorAll('[data-pref]').forEach(c=>c.onchange=()=>{prefs[c.dataset.pref]=c.checked;savePrefs();});if(WEB)$('#updCheck').onclick=()=>checkForUpdates(true);}
 $('.brand').onclick=openAbout;$('#hdrVer').innerHTML='v'+VERSION+(BETA?BETATAG:'');
 
 /* ---------- Boot ---------- */
@@ -1263,7 +1274,7 @@ for(const k of [LS_DRAFT+slot,LS_KEY]){const d=lsGet(k);if(!d||d===broken)contin
 if(!start)setPlot(TEMPLATES.church.make(),false,true);
 if(start){dirty=!isSaved(snapshot());if(!dirty)lastSaved=snapshot();else if(!lsGet(LS_DRAFT+slot))lsSet(LS_DRAFT+slot,snapshot());}updateStatus();
 meetTabs();setTimeout(()=>{if(broken)banner('The plot you had open is damaged and could not be opened.',[{label:'Save it as a file',primary:true,run:()=>offer('stagem-damaged-plot.txt',broken)},{label:'Close'}]);
-  else{const L=leftovers();if(L.length)banner(`<b>Unsaved work</b> ${L.length===1?`“${esc(L[0].plot.name||'Untitled plot')}” was`:L.length+' plots were'} left in a tab that was closed.`,[L.length===1?{label:'Open it',primary:true,run:()=>openLeftover(L[0].key)}:{label:'See them',primary:true,run:()=>$('#libBtn').click()},{label:'Not now'}]);}},700);
+  else{const L=leftovers();if(L.length)banner(`<b>Unsaved work</b> ${L.length===1?`“${esc(L[0].plot.name||'Untitled plot')}” was`:L.length+' plots were'} left in a tab that was closed.`,[L.length===1?{label:'Open it',primary:true,run:()=>openLeftover(L[0].key)}:{label:'See them',primary:true,run:()=>$('#libBtn').click()},{label:'Not now'}]);else if(!start&&!prefs.seenHelp){banner('<b class="newhere">New to StageM?</b> The guide shows you how to make your first plot.',[{label:'Open the guide',primary:true,run:()=>openHelp()},{label:'Not now'}]);prefs.seenHelp=true;savePrefs();}}},700);
 applyLayout();requestAnimationFrame(fit);
 setMode(mode);setTimeout(phTidy,8000);
 startSplash();
