@@ -95,3 +95,19 @@ test('counts in a picture survive an x that was read twice, and a lost one is fl
   assert.deepEqual(o.items.map((i) => `${i.qty} ${i.name}`).sort(), ['1 Hazer', '2 Blinder', '6 Strobe', '8 LED par']);
   assert.match(o.items.find((i) => i.name === 'Hazer').why, /count was hard to read/);
 });
+
+test('gear under a heading StageM does not know, or a wrong one, is never lost', () => {
+  const rows = (name) => [{ cells: [{ t: name }], big: true, sheet: true }, ...[['Qty', 'Item', 'Make'], ['4', 'Wedge monitor', 'X15'], ['8', 'LED par', ''], ['3', 'Thingummy', 'Acme']].map((c) => ({ cells: c.map((t) => ({ t })), tbl: `x${name}` }))];
+  for (const name of ['Gear', 'Our stuff', 'Crew', 'Schedule', 'Misc', '']) {
+    const o = R.fromRows([...R.textRows('Input list\n1 Kick - Beta 52'), ...rows(name)]);
+    assert.ok(['4 Wedge monitor wedge', '8 LED par par'].every((t) => brief(o).includes(t)), `${name}: ${brief(o)}`);
+    assert.ok(o.left.some((t) => /Thingummy/.test(t)), name);
+  }
+  const bare = R.fromRows([['4', 'Wedge monitor', 'X15'], ['2', 'Doodah', 'Acme']].map((c) => ({ cells: c.map((t) => ({ t })), tbl: 'x' }))); // no column headings
+  assert.deepEqual(brief(bare), ['4 Wedge monitor wedge']); assert.equal(bare.left.length, 1);
+  assert.ok(read('Backline\nMystery box').left.includes('Mystery box'));
+});
+
+test('a backing vocal is a singer, and backing tracks are playback', () => {
+  for (const [source, mic, kind] of [['Backing vocal', 'SM58', 'vox'], ['Backing vox 2', '', 'vox'], ['Backing singers', '', 'vox'], ['Backing tracks', 'DI', 'playback'], ['Backing', '', 'playback'], ['Vocal tracks', '', 'playback']]) assert.equal(R.guessInput(source, mic, ''), kind, source);
+});

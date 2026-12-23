@@ -172,6 +172,8 @@ const ok = (t) => console.log(`ok  ${t}`);
     fs.writeFileSync(path.join(dir, 'tags.xlsx'), zip('xl/worksheets/sheet1.xml', Buffer.from(`<worksheet><sheetData>${'<row><c><v>1</v></c></row>'.repeat(4e5)}</sheetData></worksheet>`)));
     fs.writeFileSync(path.join(dir, 'long.txt'), '1 x wedge monitor for the singer, and '.repeat(8e5));
     await upload(path.join(dir, 'ok.docx')); assert.equal((await found()).length, 1); await page.click('#mClose');
+    fs.writeFileSync(path.join(dir, 'odd.csv'), 'Qty,Item,Make\n3,Thingummy,Acme\n'); await upload(path.join(dir, 'odd.csv')); // nothing it knows: the lines are offered
+    await page.click('[data-left="0"]'); assert.deepEqual(await found(), ['3 Thingummy Acme block']); await page.click('#mClose');
     for (const f of ['huge.docx', 'tags.xlsx', 'long.txt']) { const t = Date.now(); await upload(path.join(dir, f)); if (f !== 'long.txt') assert.match(await page.textContent('#rpMsg'), /too large/); assert.ok(Date.now() - t < 6000, `${f} took ${Date.now() - t} ms`); await page.click('#mClose'); }
     // Someone else's PDF can use the names of our boxes, with anything in them.
     const { jsPDF } = require('jspdf'), form = new jsPDF();
