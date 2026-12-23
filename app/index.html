@@ -7412,8 +7412,27 @@ const HELP_SECTIONS=[
 <li><b>Copy</b> makes a new item from an old one. <b>Hide</b> takes a built-in item you never use out of the gear list.</li>
 <li><b>From the plot:</b> select an item you have set up and click <b>Save to gear library</b>.</li>
 </ul>
-<p><b>Lists of gear.</b> <b>Export spreadsheet (CSV)</b> gives you the whole library to edit in Excel, Numbers or Google Sheets. <b>Import…</b> reads it back: items with the same name are updated and new ones are added. <b>Export library file</b> saves only your own items and changes, to use on another device or to share.</p>
+<p><b>Lists of gear.</b> <b>Export spreadsheet (CSV)</b> gives you the whole library, apart from gear that came from a rider, to edit in Excel, Numbers or Google Sheets. <b>Import…</b> reads it back: items with the same name are updated and new ones are added. <b>Export library file</b> saves only your own items and changes, to use on another device or to share.</p>
 <p>The library is kept in this browser. Your own gear also travels inside every plot file that uses it, so the plot opens correctly on another device.</p>`],
+
+['palette','Rider Palette',`
+<p>Give StageM a tech rider and it makes a palette of just that gear. Each icon keeps its channel, mic, mix and count, so you only have to place it.</p>
+<p>In the <b>Gear</b> list, click <b>Make a palette from a rider</b>. Once you have one, the button says <b>Rider Palette…</b> It is also in the <b>Tech rider</b> view, and in <b>Gear library</b> as <b>From a tech rider…</b> There are three ways in, with the smoothest first:</p>
+<ol>
+<li><b>Fill it in step by step.</b> Pick the kind of show and tick what it needs, and StageM asks only about that. The buttons in each step add common gear with one click, such as a drum kit with its eight mics. Skip anything you don't need. In the last step you can add parts you left out, or download your answers as a rider in PDF or Word.</li>
+<li><b>Use StageM's fillable PDF.</b> This is good for a band or a venue. Click <b>Get the PDF</b>, answer the same questions about the show, and send them the file. They type in the boxes, save it and send it back, and you upload it here. There is a <b>Word file</b> too.</li>
+<li><b>Upload any other rider:</b> a PDF, Word (.docx), Excel (.xlsx), CSV or text file, a scan or a photo. Click the upload box or drop the file on it. You can also paste the text.</li>
+</ol>
+<p><b>Check the gear.</b> Before anything is saved, StageM lists what it found, with the items it is unsure of at the top. Correct the names and counts, change what an item looks like if the icon is wrong, and untick what you don't want. Lines it didn't recognise are at the bottom, each with an <b>Add</b> button. If the rider has contacts and notes, they can fill the empty parts of this plot's tech rider. Then click <b>Make palette</b>.</p>
+<p><b>Place it.</b> Click an icon to put it on the stage. The number on it shows how many are on the plot and how many the rider asks for, such as 1/4. Use <b>Show</b> at the top of the gear list to switch between <b>All gear</b> and each rider.</p>
+<ul>
+<li><b>Riders that weren't made with StageM</b> can come in with mistakes or gaps, so check them against the original.</li>
+<li><b>Scans and photos</b> need the most checking, above all the channels and counts. Use a sharp, straight photo in good light. StageM reads printed English best.</li>
+<li><b>Reading pictures offline:</b> the first scan or photo loads about 7 MB, so open one while you have internet. After that it works without.</li>
+<li><b>A newer version of a rider:</b> give the palette the same name and it takes the place of the old one.</li>
+<li><b>Delete a rider</b> under <b>Your riders</b> in the same window. Its gear stays on the plot you have open.</li>
+</ul>
+<p>Riders are read on your device and aren't sent anywhere. Your answers and palettes are kept in this browser.</p>`],
 
 ['rider','Tech rider',`
 <p>Open <b>Tech rider</b> above the stage. The drawings, input list, monitors, PA, backline, lighting and power come from the plot and change when it does. You add the rest on the right, under <b>Rider details</b>.</p>
@@ -7424,7 +7443,7 @@ const HELP_SECTIONS=[
 <li>Untick a section to leave it out. A section with nothing in it is left out by itself.</li>
 <li>Under <b>Stage plot</b>, choose which drawings to include.</li>
 </ul>
-<p>Then click <b>PDF</b>, <b>Word</b>, <b>Print</b> or <b>Copy text</b> above the page. Choose Word if the venue or the artist needs to edit it.</p>
+<p>Then click <b>PDF</b>, <b>Word</b>, <b>Print</b> or <b>Copy text</b> above the page. (<b>Rider Palette…</b> beside them does the opposite: it turns a rider you were sent into gear to place.) Choose Word if the venue or the artist needs to edit it.</p>
 <p>The rider is saved with the plot. It holds the names and phone numbers you type, so check who you send the plot file to.</p>`],
 
 ['export','Exporting',`
@@ -7474,6 +7493,7 @@ const HELP_SECTIONS=[
 <li><b>An item won't move.</b> Select it and untick <b>Lock in place</b>.</li>
 <li><b>A light doesn't follow its truss.</b> Its height is too different from the truss's. Drop it on the truss again in Top 2D, with <b>Mounted on</b> set to Truss.</li>
 <li><b>No beams.</b> Tick <b>Beams</b>, and in 3D turn the house lights down and the haze up.</li>
+<li><b>A rider won't open.</b> Old Word files (.doc) and PDFs with a password can't be read. Save it as .docx or as a PDF without a password. If an iPhone photo (HEIC) won't open, save it as a JPEG.</li>
 <li><b>3D is slow.</b> Untick <b>Audience</b> and <b>Beams</b>, or close other tabs.</li>
 <li><b>My saved plots are gone.</b> They are in the browser they were saved in, so try that browser and device first.</li>
 </ul>
@@ -7500,7 +7520,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='F1')return;e.preventDefault(
 
 /* ---------- Settings, splash and updates ----------
    The web version (renderer/web.js) keeps an offline copy and asks the site which version is newest. */
-const VERSION='1.5.1',BETA='yes'==='yes',WEB=window.mspWeb||null,SITE='https://mastersymp.github.io/msp-stage-m/',LS_PREFS='msp.stagem.prefs.v1';
+const VERSION='1.5.2',BETA='yes'==='yes',WEB=window.mspWeb||null,SITE='https://mastersymp.github.io/msp-stage-m/',LS_PREFS='msp.stagem.prefs.v1';
 const prefs=Object.assign({splash:true,checkUpdates:true,skip:'',installed:false},(()=>{try{return JSON.parse(lsGet(LS_PREFS)||'{}');}catch(e){return {};}})());
 const BETATAG='<span class="betatag">Beta</span>';
 const savePrefs=()=>lsSet(LS_PREFS,JSON.stringify(prefs));
