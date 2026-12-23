@@ -1,4 +1,13 @@
 {
+  "v1.6.3": {
+    "date": "2026-12-23",
+    "notes": [
+      "Rider Palette no longer loses items under short white-on-dark headings in photos and scans",
+      "Fixed two ways a count could come out wrong without a mark: a row that was counted twice, and the edge of the paper read as a 1",
+      "Names such as Rack tom stay whole in typewriter fonts, and a mic at the end of a line goes where it belongs",
+      "On handwritten riders every item is marked for you to check, because handwriting is still often misread"
+    ]
+  },
   "v1.6.2": {
     "date": "2026-12-23",
     "notes": [

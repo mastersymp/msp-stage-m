@@ -142,3 +142,23 @@ test('in a picture, a word read a bit too high or low stays in its row', () => {
   const page = (dy) => { const L = [['Ch', 'Source', 'Mic'], ['1', 'Kick', 'Beta52'], ['2', 'Snare', 'SM57'], ['3', 'Bass', 'DI']].flatMap((r, n) => r.map((s, k) => ({ s, x: [0, 40, 120][k], y: 50 + n * 19 + (n === 2 ? dy[k] : 0), w: s.length * 6, h: 10, conf: 90 }))); L.scan = true; return R.fromRows(R.pdfRows([L])).items.map((i) => `${i.ch} ${i.qty} ${i.name}`); };
   for (const dy of [[0, 0, 0], [5.5, 0, 0], [-6, 0, 0], [5.5, 0, 5.5], [0, 6, 0], [0, 0, -7]]) assert.deepEqual(page(dy), ['1 1 Kick', '2 1 Snare', '3 1 Bass'], String(dy));
 });
+
+// Words of a picture, laid out in rows. space is the gap between words, in letters.
+const pic = (rows, space = 1, letter = 6) => { const L = rows.flatMap((r, n) => { let x = r.x || 0; return (r.t || r).split(' ').map((s) => { const i = { s, x, y: 50 + n * 19, w: s.length * letter, h: 10, conf: 95 }; x += (s.length + space) * letter; return i; }); }); L.scan = true; return L; };
+const inputs = (o) => o.items.filter((i) => i.sect === 'inputs').map((i) => `${i.ch} ${i.name} / ${i.make}`);
+
+test('in a picture, typewriter spaces do not split a name, and the mic is taken off the end', () => {
+  const o = R.fromRows(R.pdfRows([pic(['Input list', '1 Kick in Beta 91', '2 Kick out D6', '3 Rack tom e904', '4 Keys L DI', '5 Trumpet MD421', '6 Lead vocal Beta 58', '7 Hi-hat KM184'], 1.6)]));
+  assert.deepEqual(inputs(o), ['1 Kick in / Beta 91', '2 Kick out / D6', '3 Rack tom / e904', '4 Keys L / DI', '5 Trumpet / MD421', '6 Lead vocal / Beta 58', '7 Hi-hat / KM184']);
+});
+
+test('in a picture, a numbered list with mics is an input list, also without its heading', () => {
+  const o = R.fromRows(R.pdfRows([pic(['1 Snare top SM57', '2 Kick in Beta 91', '3 Bass DI', '4 Guitar e906', '5 Lead vocal SM58'], .6)]));
+  assert.deepEqual(inputs(o), ['1 Snare top / SM57', '2 Kick in / Beta 91', '3 Bass / DI', '4 Guitar / e906', '5 Lead vocal / SM58']);
+  assert.equal(R.fromRows(R.pdfRows([pic(['1 Wedge', '2 Side fill', '3 Drum fill', '4 Blinder'], .6)])).items.filter((i) => i.sect === 'inputs').length, 0);
+});
+
+test('in a picture, the edge of the paper is not a count, and a lost count is flagged', () => {
+  const L = pic(['Backline', '1 x Drum kit', '2 x Guitar amp', 'x Bass amp'].map((t) => ({ t, x: 60 })), .6); L.push({ s: '1', x: 10, y: 88, w: 5, h: 10, conf: 65 });
+  assert.deepEqual(R.fromRows(R.pdfRows([L])).items.map((i) => `${i.qty} ${i.name} ${i.state}`), ['1 Drum kit sure', '2 Guitar amp check', '1 Bass amp check']);
+});
