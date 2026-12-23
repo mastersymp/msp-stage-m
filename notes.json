@@ -1,4 +1,10 @@
 {
+  "v1.5.3": {
+    "date": "2026-12-23",
+    "notes": [
+      "Updates are now in Settings → About, the same place as in MSP StageQ: press Check for updates now. Clicking the logo still works too"
+    ]
+  },
   "v1.5.2": {
     "date": "2026-12-23",
     "notes": [
