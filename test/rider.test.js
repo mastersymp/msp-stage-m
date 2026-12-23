@@ -118,3 +118,10 @@ test('a count read as a letter is a guess to check, and a tab does not name the 
   assert.deepEqual([wedge.qty, wedge.name, wedge.state], [4, 'Wedge', 'check']); assert.match(wedge.why, /count was hard to read/);
   assert.equal(R.fromRows([{ cells: [{ t: 'Gear' }], big: true, sheet: true }, { cells: [{ t: '4' }, { t: 'Wedge' }], tbl: 'x' }]).act, '');
 });
+
+test('a channel that is out of order in a picture is marked, and gaps are fine', () => {
+  const list = (...ch) => { const page = [['Ch', 'Source', 'Mic'], ...ch.map((c, n) => [c, `Thing${n}`, 'SM57'])].flatMap((l, n) => l.map((s, k) => ({ s, x: 10 + k * 80, y: 20 + n * 20, w: s.length * 5, h: 10, conf: 95 }))); page.scan = true; return R.fromRows(R.pdfRows([page])).items.filter((i) => i.state === 'check').map((i) => i.ch); };
+  assert.deepEqual(list('8', '9', '10', '1', '12'), ['1']);
+  assert.deepEqual(list('1', '2', '33', '4', '5'), ['33']);
+  assert.deepEqual(list('1', '3', '7-8', '9', '20', '21'), []);
+});

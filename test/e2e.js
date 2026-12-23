@@ -158,10 +158,15 @@ const ok = (t) => console.log(`ok  ${t}`);
     await paper.setContent(`<body style="margin:0"><img style="width:100%" src="data:image/jpeg;base64,${fs.readFileSync(path.join(dir, 'photo.jpg')).toString('base64')}">`);
     await paper.pdf({ path: path.join(dir, 'scan.pdf') }); 
     await paper.setContent(`<body style="margin:0;height:700px;background:repeating-conic-gradient(#a11 0 25%,#eee 0 50%) 0 0/16px 16px"><img style="width:760px;margin:80px 120px" src="data:image/jpeg;base64,${fs.readFileSync(path.join(dir, 'photo.jpg')).toString('base64')}">`);
-    fs.writeFileSync(path.join(dir, 'cloth.jpg'), await paper.screenshot({ type: 'jpeg', quality: 80 })); await paper.close();
+    fs.writeFileSync(path.join(dir, 'cloth.jpg'), await paper.screenshot({ type: 'jpeg', quality: 80 }));
+    const sheet = (at, bg, ...L) => `<div style="position:absolute;${at};width:420px;background:${bg};padding:30px 40px;font:26px/54px Arial">${L.join('<br>')}</div>`;
+    await paper.setContent(`<body style="margin:0;height:700px;background:repeating-conic-gradient(#a11 0 25%,#eee 0 50%) 0 0/16px 16px">${sheet('left:60px;top:40px', 'linear-gradient(#fafafa 0 50%,#8ab4e8 50% 100%)', '4 x Wedge', '8 x LED par', '2 x Blinder', '1 x Hazer')}${sheet('left:420px;top:400px', '#999', '1 x Drum kit', '2 x Guitar amp', '6 x Strobe')}`);
+    fs.writeFileSync(path.join(dir, 'sheets.jpg'), await paper.screenshot({ type: 'jpeg', quality: 80 })); await paper.close();
     const readsIt = async (f) => { await upload(path.join(dir, f)); assert.deepEqual((await found()).map((t) => t.toLowerCase()).sort(), ['1 kick inst', '1 lead vocal vox', '1 snare inst'], f); assert.match(await page.textContent('.rvwarn'), /from a picture/); await page.click('#mClose'); };
     await readsIt('scan.pdf'); assert.ok(asked.some((u) => u.includes('/ocr/eng.traineddata.gz')));
-    await ctx.setOffline(true); await readsIt('photo.jpg'); await readsIt('cloth.jpg'); await ctx.setOffline(false);
+    await ctx.setOffline(true); await readsIt('photo.jpg'); await readsIt('cloth.jpg');
+    await upload(path.join(dir, 'sheets.jpg')); assert.deepEqual((await found()).map((t) => t.split(' ').slice(0, 2).join(' ')).sort(), ['1 Drum', '1 Hazer', '2 Blinder', '2 Guitar', '4 Wedge', '6 Strobe', '8 LED']); // two sheets, a coloured part and a darker one
+    assert.match(await page.textContent('#mBody'), /skipped the pattern around the paper/); await page.click('#mClose'); await ctx.setOffline(false);
     assert.deepEqual(asked.filter((u) => !/^(data|blob):/.test(u) && !u.startsWith(url)), []);
     ok('a scan and a photo are read on the device, and offline after the first time');
 
