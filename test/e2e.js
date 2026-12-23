@@ -190,6 +190,22 @@ const ok = (t) => console.log(`ok  ${t}`);
     assert.deepEqual([...sent[1].trusses].sort(), ['box', 'pipe', 'tower']);
     ok('library and rider gear reaches StageQ as the right kind');
 
+    // A light's make and model, typed for the light or for its gear, goes along for StageQ to look up.
+    const lit = { v: 1, name: 'Models', venue: 'indoor', stage: { w: 10, d: 6 }, gear: { my_house: { base: 'wash', name: 'House wash', cat: 'Lighting', make: 'Robe LEDWash' } }, items: [['p1', 'par', 1], ['p2', 'par', 20], ['w1', 'my_house', 40]].map(([id, t, addr], i) => ({ id, t, x: 2 + i * 2, y: 2, label: id, addr, uni: 1 })) };
+    await page.setInputFiles('#importFile', { name: 'p.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(lit)) });
+    await page.waitForTimeout(300);
+    await page.click('#tabLx');
+    await page.click('#tabItem');
+    await page.locator('#listBody [data-row="p1"] [data-f="label"]').click();
+    await page.fill('#iModel', 'american dj mega hex par');
+    await page.locator('#iModel').blur();
+    await page.waitForFunction(() => document.querySelector('#iModel').value === 'American DJ Mega Hex Par');
+    assert.match(await page.locator('#iModelNote').textContent(), /6, 7, 8, 11 or 12 channels/);
+    await page.click('#iModelAll');
+    const models = (await sendToStageQ()).plot.models;
+    assert.deepEqual(models, { 'fx-sm-p1': { make: 'American DJ Mega Hex Par', name: '' }, 'fx-sm-p2': { make: 'American DJ Mega Hex Par', name: '' }, 'fx-sm-w1': { make: 'Robe LEDWash', name: 'House wash' } });
+    ok('a light\'s make and model goes to StageQ');
+
     await page.fill('#plotName', 'E2E plot');
     await page.locator('#plotName').blur();
     await page.evaluate(() => navigator.serviceWorker.ready);
