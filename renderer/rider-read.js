@@ -67,13 +67,14 @@ const RiderRead = (() => {
     if (/talk\s?back/.test(all)) return 'tb';
     if (/head\s?set|\blav|lapel/.test(`${all} ${st}`)) return 'headset';
     if (/wireless|radio|\brf\b|\b[uqsbg]lx/.test(all) && !/\bdi\b/.test(m) && !/guitar|gtr|bass/.test(s)) return 'wvox';
-    if (/playback|tracks?\b|laptop|computer|ableton|ipad|\bclick\b|backing|\bdj\b|video audio/.test(s) || /laptop/.test(m)) return 'playback';
+    const voice = /\bvox\b|vocal|\bvoc\b|\bbvs?\b|\bsing(er|ers|ing)?\b|voice|harmon(y|ies)/.test(s) && !/tracks?\b|playback/.test(s);
+    if (!voice && /playback|tracks?\b|laptop|computer|ableton|ipad|\bclick\b|backing|\bdj\b|video audio/.test(s) || /laptop/.test(m)) return 'playback';
     if (/\bd\.?i\.?\b|direct|\bj48\b|\bjdi\b|\bline\b|\bxlr\b/.test(m)) return stereo ? 'sdi' : 'di';
     if (/podium|lectern|pulpit|gooseneck/.test(`${all} ${st}`)) return 'podium';
     if (/choir/.test(s)) return 'choir';
     if (/crowd|audience|ambien|\bamb\b/.test(s)) return 'amb';
     if (/clip|\be\s?604|4099|beta\s?98|\bd-?vote/.test(`${m} ${st}`)) return 'clip';
-    if (/\bvox\b|vocal|\bvoc\b|\bbvs?\b|\bsing(er|ers)?\b|\bmc\b|speech|speaker/.test(s) || /(sm|beta)\s?-?58|\bkms/.test(m)) return 'vox';
+    if (voice || /\bmc\b|speech|speaker/.test(s) || /(sm|beta)\s?-?58|\bkms/.test(m)) return 'vox';
     if (m) return 'inst';
     if (/\bkeys?\b|keyboard|synth|piano|nord|\bbass\b(?! drum)|acoustic|\bpad\b|spd|sampler|fiddle|violin/.test(s)) return stereo || /keys|keyboard|synth|piano|nord/.test(s) ? 'sdi' : 'di';
     return 'inst';
@@ -168,17 +169,19 @@ const RiderRead = (() => {
     return o;
   }
 
+  /* "Kick out D6", "Lead vocal Beta 58" -> the source and its mic, for lists where the two run together. */
+  const MIC = /^(.*[a-z)][a-z).\d]*(?:\s+[LR])?)\s+((?:shure|sennheiser|akg|audix|neumann|rode|beyer(?:dynamic)?|electro-?voice|audio-?technica)\s.+|(?:beta|sm|ksm|km|kms|md|mkh|tlm|atm|at|pga?|re|nt|e)\s?\d{1,4}[a-z]?|(?:d[246]|d112|m88|m80|m201|c414|c451|c535|c1000s?|u87|u47|i5|dpa ?\d{4})|(?:(?:stereo|active|passive|mono)\s)?d[il1](?: box)?)$/i;
   function collector() {
     const out = { act: '', event: '', date: '', contacts: [], sched: [], text: {}, items: [], left: [], rows: 0 };
     const put = (i) => { i.qty = Math.max(1, Math.min(200, Math.round(i.qty) || 1)); out.items.push(i); return i; };
     function input(o) {
       let source = tidy(o.source || o.item || o.name); const m = !o.ch && source.match(/^(\d{1,2}(?:\s*[-/&]\s*\d{1,2})?)\s+(\D.*)$/); if (m) { source = m[2]; o = { ...o, ch: m[1] }; }
-      const mic = tidy(o.mic || o.make || o.type); if (!source && !mic) return;
+      const mic = tidy(o.mic || o.make || o.type).replace(/\bD[l1|](?= box|$)/, 'DI').replace(/^SMS(?=[78]$)/, 'SM5').replace(/^KM[Il]84$/, 'KM184'); if (!source && !mic) return; if (!mic && /[a-z]{3}/i.test(source)) { const two = source.match(MIC); if (two) return input({ ...o, source: two[1], mic: two[2] }); }
       const base = o.base || guessInput(source, mic, o.stand), st = stand(o.stand), notes = [tidy(o.notes), st === 'Other' ? tidy(o.stand) : ''].filter(Boolean).join('. ');
       put({ sect: 'inputs', base, qty: +o.qty || 1, name: cut(source || mic, 60), make: cut(source ? mic : '', 120), ch: tidy(o.ch).replace(/^ch\w*\.?\s*/i, '').slice(0, 12), stand: st || (/\b(oh|over\s?heads?)\b/i.test(source) ? 'Tall boom' : ''), p48: yes(o.p48), notes: cut(notes, 200), state: 'sure', src: '' });
     }
     function mon(o) {
-      const who = tidy(o.who || o.source || o.name || o.item), type = tidy(o.type || o.make); if (!who && !type) return; const g = guess(type, 'monitors') || guess(who, 'monitors'), base = o.base || (g && g.sect === 'monitors' ? g.base : 'wedge');
+      let who = tidy(o.who || o.source || o.name || o.item), type = tidy(o.type || o.make); const both = !type && who.match(/^(\D{3,}?)\s+(\d{1,2}\s*[x×]\s*\D+)$/i); if (both) { who = both[1]; type = both[2]; } if (!who && !type) return; const g = guess(type, 'monitors') || guess(who, 'monitors'), base = o.base || (g && g.sect === 'monitors' ? g.base : 'wedge');
       put({ sect: 'monitors', base, qty: +o.qty || qtyOf(type).qty || 1, name: cut(who || type, 60), make: cut(who && type && !/^\W*(\d+\s*x?\s*)?(wedges?|iem( packs?)?|in[\s-]?ears?|side\s?fills?|drum\s?fills?)$/i.test(type) ? type : '', 120), mix: tidy(o.mix).replace(/^mix\s*/i, '').slice(0, 12), notes: cut(tidy(o.notes), 200), state: 'sure', src: '' });
     }
     function gear(o, sect, src) {
@@ -207,32 +210,45 @@ const RiderRead = (() => {
     for (const r of rows) {
       if (++n > 5000 || left < 0 || Date.now() > till) { rows.cut = true; return; }
       const cells = r.cells.slice(0, 60); for (const c of cells) left -= Math.min(400, String(c.t || '').length) + 4;
-      if (cells.length === 1 && String(cells[0].t).length > 400) for (const t of (String(cells[0].t).slice(0, 40000).match(/[^.!?\n]{1,300}[.!?\n]*/g) || [])) yield { ...r, big: false, cells: [{ ...cells[0], t }] };
+      if (cells.length === 1 && String(cells[0].t).length > 400) for (const t of (String(cells[0].t).slice(0, 40000).match(/[^.!?\n]{1,300}[.!?\n]*/g) || [])) { if (++n > 5000) { rows.cut = true; return; } yield { ...r, big: false, cells: [{ ...cells[0], t }] }; }
       else yield { ...r, cells: cells.map((c) => ({ ...c, t: String(c.t == null ? '' : c.t).slice(0, 400) })) };
     }
   }
 
   /* Any rider: follow the headings, use tables where there are some, and read lists and sentences for gear. */
+  /* Rows numbered 1, 2, 3 with a mic behind most of them are an input list, also when its heading couldn't be read. */
+  function numbered(rows) {
+    const of = (r) => { const m = r.scan && !r.tbl && r.cells.map((c) => c.t).join(' ').slice(0, 200).match(/^\W{0,2}(\d{1,2})[.)]?\s+(?![x×]\s)([a-z].*)$/i); return m ? { n: +m[1], mic: MIC.test(tidy(m[2])) } : null; };
+    for (let k = 0; k < rows.length; k++) { let a = of(rows[k]), e = k, last = k, mics = 0, all = 0; if (!a) continue; let n = a.n; for (; e < rows.length && e - last < 3; e++) { const b = of(rows[e]); if (!b || e > k && (b.n <= n || b.n > n + 3)) continue; n = b.n; last = e; all++; if (b.mic) mics++; } if (all > 3 && mics >= all * .5) { rows[k].starts = true; k = last; } }
+  }
   function fromRows(rows) {
     const C = collector(), { out } = C, told = [], untold = [], prose = [], fixtures = []; let sect = '', T = null, last = null, title = '';
     let dot = false;
-    const isHead = (r) => { if (r.cells.length > 1) return ''; const t = r.cells[0].t, words = t.split(/\s+/).length; if (words > 7 || r.bullet && !r.big || qtyOf(t).said && !/^\d+[.)]/.test(t) || /\?$/.test(t)) return ''; const loud = r.big || /:$/.test(t) || !/[a-z]/.test(t) && /[A-Z]{2}/.test(t); return loud || /^(input list|channel list|monitors?|monitor (?:mix(?:es)?|list|requirements)|backline|lighting|staging|power|hospitality|catering|video|schedule|contacts?|crew and access|pa and front of house|video and set|stage and venue|stage plot)$/i.test(t) ? headSect(t) || (r.big ? 'other' : '') : ''; };
-    let low = 0; const unsure = (r) => { for (; low < out.items.length; low++) { const i = out.items[low]; if (r && r.low && i.state === 'sure') { i.state = 'check'; i.why = 'Hard to read in the picture'; i.src = r.cells.map((c) => c.t).join('  '); } } };
-    let before = null;
+    const isHead = (r) => { if (r.cells.length > 1) return ''; const t = r.cells[0].t, words = t.split(/\s+/).length; if (words > 7 || r.bullet && !r.big || qtyOf(t).said && !/^\d+[.)]/.test(t) || /\?$/.test(t)) return ''; const loud = r.big || /:$/.test(t) || !/[a-z]/.test(t) && /[A-Z]{2}/.test(t); return loud || /^(input list|channel list|monitors?|monitor (?:mix(?:es)?|list|requirements)|backline|lighting|staging|power|hospitality|catering|video|schedule|contacts?|crew and access|pa and front of house|video and set|stage and venue|stage plot)$/i.test(t) ? headSect(t) || (r.big ? 'new' : '') : ''; };
+    let low = 0; const unsure = (r) => { if (r && r.odd) for (const i of out.items.slice(low)) if (i.state === 'sure') { i.state = 'check'; i.why = 'The count was hard to read'; i.src = r.cells.map((c) => c.t).join('  '); } for (; low < out.items.length; low++) { const i = out.items[low]; if (r && r.low && i.state === 'sure') { i.state = 'check'; i.why = 'Hard to read in the picture'; i.src = r.cells.map((c) => c.t).join('  '); } } };
+    let before = null; numbered(rows);
     for (const r0 of shorten(rows)) {
+      if (r0.starts && sect !== 'inputs' && !(T && T.kind === 'inputs')) { sect = 'inputs'; T = null; }
       unsure(before); before = r0;
-      const cells = r0.cells.map((c) => ({ ...c, t: tidy(c.t) })), full = cells.filter((c) => c.t); if (!full.length) { continue; }
-      let r = { ...r0, cells: r0.tbl ? cells : full }; const line = full.map((c) => c.t).join('  ').slice(0, 600);
+      const cells = r0.cells.map((c) => ({ ...c, t: tidy(c.t) })), full = cells.filter((c) => c.t); if (!full.length && !r0.sheet) { continue; }
+      let r = { ...r0, cells: r0.tbl ? cells : full }; const line = full.map((c) => c.t).join('  ').slice(0, 600); if (r.scan && !/\d/.test(line) && line.replace(/[^\p{L}]/gu, '').length < 3 && full.every((c) => c.t.length < 2)) continue; // a stray mark
       if (/^[•●▪■◦·*➢–-]$/.test(line)) { dot = true; continue; } // a bullet that landed on its own line
       if (dot) { r.bullet = true; dot = false; }
       if (/^(example|tip|how to use)s?\s*:/i.test(line)) continue;
+      if (r.sheet) { sect = ''; T = null; last = null; if (!line) continue; }
       if (T && (T.tbl || r.tbl) && T.tbl !== r.tbl) T = null;
+      if (r.scan && full.length > 1) { // a heading, or the start of a list, with a stray mark beside it
+        const say = full.filter((c) => c.t.length > 2 || /\d/.test(c.t)), big = say.length === 1 && say[0]; if (big && !/\d/.test(big.t) && headSect(big.t) && (r.big || !/[a-z]/.test(big.t))) { r = { ...r, cells: [big] }; full.splice(0, full.length, big); }
+        else if (T && T.kind === 'inputs' && say.length && /^\W*\d{1,3}\s*[x×]\s+[a-z]/i.test(say[0].t)) { r = { ...r, cells: say }; full.splice(0, full.length, ...say); }
+      }
+      if (r.scan && T && T.kind === 'inputs' && /^\W*\d{1,3}\s*[x×]\s+[a-z]/i.test(full[0].t)) { T = null; sect = ''; }
       const h = header(r.cells, r.scan); if (h) { T = h; T.tbl = r.tbl; T.sect = sect; last = null; continue; }
       if (!r.tbl && /^\W*[•●▪■◦·*–-]\W*$/.test(full[0].t) && full.length > 1) { r = { ...r, bullet: true, big: false, cells: r.cells.slice(1) }; full.shift(); }
       if (full.length === 1) {
-        const own = full[0].t; if (!title && (r.big || !out.items.length && !/[a-z]/.test(own) && /[A-Z]{3}/.test(own)) && !headSect(own) && !/^(technical|tech)?\s*rider\b/i.test(own)) title = own;
-        const inside = T && !r.tbl && full[0].x > T.cols[0].x + 6; // a cell of the table, however large its type
-        const hs = inside ? '' : isHead({ ...r, cells: full }); if (hs) { sect = hs; T = null; const g = guess(full[0].t, sect); if (g && ['kit', 'piano', 'keys'].includes(g.base) && /kit|set|piano/i.test(full[0].t)) C.gear({ item: full[0].t.replace(/:$/, '') }, sect, line); continue; }
+        const own = full[0].t; if (!title && !r.sheet && (r.big || !out.items.length && !/[a-z]/.test(own) && /[A-Z]{3}/.test(own)) && !headSect(own) && !/^(technical|tech)?\s*rider\b/i.test(own)) title = own;
+        const inside = T && !r.tbl && full[0].x > T.cols[0].x + 6 && !(r.scan && /^(monitors?|lighting|lights|backline|staging|power|video)$/i.test(own)); // a cell of the table, however large its type
+        const hs = inside ? '' : isHead({ ...r, cells: full }); if (hs) { sect = hs; T = null; // 'new' is a heading StageM doesn't know: what follows can be anything
+          const g = guess(full[0].t, sect); if (g && ['kit', 'piano', 'keys'].includes(g.base) && /kit|set|piano/i.test(full[0].t)) C.gear({ item: full[0].t.replace(/:$/, '') }, sect, line); continue; }
       }
       if (T) {
         const o = byColumn(r, T, r.tbl), keys = Object.keys(o); out.rows++;
@@ -240,32 +256,62 @@ const RiderRead = (() => {
         if (!r.tbl && last && keys.length === 1 && !['ch', 'qty', 'mix'].includes(keys[0]) && last.y != null && r.y - last.y < last.h * 1.6 && !qtyOf(line).said) { const it = last.it, k = { source: 'name', item: 'name', who: 'name', mic: 'make', make: 'make', notes: 'notes' }[keys[0]]; if (it && k) it[k] = cut(`${it[k] || ''} ${o[keys[0]]}`.trim(), 200); continue; }
         if (!r.tbl && full.length === 1 && full[0].t.split(' ').length > 9) { T = null; } else {
           const n = out.items.length;
+          if (r.scan && o.ch) { const m = o.ch.match(/\d{1,2}(\s*[-/&]\s*\d{1,2})?/); o.ch = m ? m[0] : ''; } // stray marks beside the channel
           if (T.kind === 'inputs') C.input(o); else if (T.kind === 'mons') C.mon(o);
-          else if (T.kind === 'gear') { if (!QUIET.includes(T.sect)) C.gear(o, SECTS[T.sect] ? T.sect : '', line); }
+          else if (T.kind === 'gear') { C.gear(o, SECTS[T.sect] ? T.sect : '', line); const it = out.items[n]; if (it && QUIET.includes(T.sect) && T.sect !== 'other' && it.state === 'sure') { it.state = 'check'; it.why = 'Found in another part of the rider'; } }
           else if (T.kind === 'fixtures') fixtures.push(o); else if (T.kind === 'contacts') { if (o.name || o.phone || o.email) out.contacts.push({ role: o.role || '', name: o.name || '', phone: o.phone || '', email: o.email || '' }); }
           else if (T.kind === 'sched') { const w = o.what || o.item || o.notes; if (o.time && w) out.sched.push({ time: o.time, what: w }); } else if (T.kind === 'topic') topic(out, o.topic, o.detail);
           else if (T.kind === 'kv' && /^\d{1,2}$/.test(o.detail || '') && guess(o.item, 'staging') && !/^steps$/i.test(o.item)) C.gear({ item: o.item, qty: o.detail }, 'staging', line);
           // Lone numbers are the first thing to get lost in a picture.
-          const it = out.items[n], gone = r.scan && it && it.state === 'sure' && (T.kind === 'gear' && T.cols.some((c) => c.k === 'qty') && !o.qty ? 'count' : T.kind === 'inputs' && T.cols.some((c) => c.k === 'ch') && !it.ch ? 'channel' : ''); if (gone) { it.state = 'check'; it.why = `The ${gone} was hard to read`; it.src = line; }
-          if (['inputs', 'mons'].includes(T.kind) && out.items.length === n && /[a-z]{3}/i.test(line)) out.left.push(line);
+          const it = out.items[n], gone = r.scan && it && it.state === 'sure' && (T.kind === 'gear' && T.cols.some((c) => c.k === 'qty') && !o.qty ? 'count' : T.kind === 'inputs' && !it.ch ? 'channel' : ''); if (gone) { it.state = 'check'; it.why = `The ${gone} was hard to read`; it.src = line; }
+          const who = r.scan && it && it.state === 'sure' && (T.kind === 'inputs' && T.cols.some((c) => c.k === 'source') && !o.source && !o.item && !o.name ? 'source' : T.kind === 'mons' && !o.who && !o.source && !o.item && !o.name ? 'position' : T.kind === 'mons' && (guess(`${o.type || ''} ${o.make || ''}`, 'monitors') || guess(o.who || '', 'monitors') || {}).sect !== 'monitors' ? 'type' : ''); if (who) { it.state = 'check'; it.why = `The ${who} was hard to read`; it.src = line; }
+          if (['inputs', 'mons', 'kv'].includes(T.kind) && out.items.length === n && /[a-z]{3}/i.test(line) && (T.kind !== 'kv' || o.detail && guess(o.item, ''))) out.left.push(line);
           last = { it: out.items.length > n ? out.items[out.items.length - 1] : null, y: r.y, h: r.h || 10 }; continue;
         }
       }
-      if (QUIET.includes(sect)) { if (['hosp', 'crew'].includes(sect)) out.text[sect] = cut([out.text[sect], line].filter(Boolean).join('\n'), 3000); continue; }
+      if (QUIET.includes(sect) && sect !== 'other') {
+        if (['hosp', 'crew'].includes(sect)) out.text[sect] = cut([out.text[sect], line].filter(Boolean).join('\n'), 3000);
+        const q = qtyOf(line); if (q.said && line.length < 200 && guess(q.rest, '')) out.left.push(line); // gear in an odd place: it's offered, not added
+        continue;
+      }
+      const had = out.items.length + out.left.length + prose.length, lost = () => { if (out.items.length + out.left.length + prose.length === had && (real || r.tbl) && /[a-z]{3}/i.test(line)) out.left.push(line); };
       // "Wedges    4", or "4    Wedges"
-      const real = SECTS[sect] ? sect : ''; const nums = full.map((c) => /^\(?[x×]?\s*\d{1,3}\s*[x×]?\)?$/i.test(c.t));
-      if (full.length === 2 && nums[0] !== nums[1]) { const a = full[nums[0] ? 1 : 0].t, n = parseInt(full[nums[0] ? 0 : 1].t.replace(/\D/g, ''), 10), g = guess(a, real); if (real === 'inputs' && nums[0]) { C.input({ ch: String(n), source: a }); out.rows++; continue; } if (g || real) { C.gear({ item: a, qty: n }, real, line); out.rows++; continue; } }
+      const real = SECTS[sect] ? sect : '', nums = full.map((c) => /^\(?[x×]?\s*\d{1,3}\s*[x×]?\)?$/i.test(c.t));
+      if (full.length === 2 && nums[0] !== nums[1] && !(r.scan && nums[1] && qtyOf(full[0].t).said)) { const a = full[nums[0] ? 1 : 0].t, n = parseInt(full[nums[0] ? 0 : 1].t.replace(/\D/g, ''), 10), g = guess(a, real); if (real === 'inputs' && nums[0]) { C.input({ ch: String(n), source: a }); out.rows++; continue; } if (g || real) { C.gear({ item: a, qty: n }, real, line); if (r.scan && nums[0]) bare(out.items[out.items.length - 1], line, real); out.rows++; continue; } }
+      // A table with no headings: "4 | Wedge | L-Acoustics X15"
+      if (full.length > 2 && nums[0] && !nums[1]) {
+        const n = parseInt(full[0].t.replace(/\D/g, ''), 10), rest = full.slice(1).map((c) => c.t);
+        if (real === 'inputs') { if (r.tbl || r.scan) { C.input({ ch: String(n), source: rest[0], mic: rest[1], notes: rest.slice(2).join(' ') }); out.rows++; continue; } }
+        else if (r.scan && real === 'monitors' && !/x/i.test(full[0].t) && (guess(rest[1], 'monitors') || {}).sect === 'monitors') { C.mon({ mix: String(n), who: rest[0], type: rest[1], notes: rest.slice(2).join(' ') }); out.rows++; continue; }
+        else if (real || guess(rest[0], '')) { C.gear({ item: rest[0], qty: n, make: rest[1], notes: rest.slice(2).join(' ') }, real, line); if (r.scan) bare(out.items[out.items.length - 1], line, real); out.rows++; continue; }
+        else { out.left.push(line); continue; }
+      }
       if (real === 'inputs' && !r.tbl) { // an input list typed without a table: "1 Kick Beta 52", "1. Kick - Beta 52"
         const m = line.match(/^(?:ch(?:annel)?\.?\s*)?(\d{1,2}(?:\s*[-/&]\s*\d{1,2})?)[\s.):–-]+(\D.*)$/i);
-        if (m && !/^\s*[x×]\s/i.test(m[2])) { const p = m[2].split(/\s{2,}|\s[-–—|]\s|\t|:\s/).map(tidy).filter(Boolean); const k = p.length > 1 ? p : m[2].split(/\s+(?=(?:shure|sennheiser|akg|audix|neumann|rode|beta|sm\s?\d|e\s?\d{3}|d\s?112|di\b|xlr\b))/i); C.input({ ch: m[1], source: k[0], mic: k[1], stand: /stand|boom|clip/i.test(k[2] || '') ? k[2] : '', notes: k.slice(/stand|boom|clip/i.test(k[2] || '') ? 3 : 2).join(' ') }); out.rows++; continue; }
+        if (m && !/^\s*[x×]\s/i.test(m[2])) { const p = m[2].split(/\s{2,}|\s[-–—|]\s|\t|:\s/).map(tidy).filter(Boolean); const k = p.length > 1 ? p : m[2].split(/\s+(?=(?:shure|sennheiser|akg|audix|neumann|rode|beta|sm\s?\d|e\s?\d{3}|km\s?\d|md\s?\d|d\s?112|di\b|xlr\b))/i); C.input({ ch: m[1], source: k[0], mic: k[1], stand: /stand|boom|clip/i.test(k[2] || '') ? k[2] : '', notes: k.slice(/stand|boom|clip/i.test(k[2] || '') ? 3 : 2).join(' ') }); out.rows++; continue; }
       }
       for (const c of full) for (const part of split(c.t)) one(part, real, r);
+      lost();
     }
     unsure(before); out.cut = !!rows.cut;
+    // Channels in a picture that don't follow on, such as 9, 10, 1, 12: one of them was misread.
+    if (rows.some((r) => r.scan)) {
+      const L = out.items.filter((i) => i.sect === 'inputs' && /^\d/.test(i.ch)).map((it) => { const n = it.ch.match(/\d+/g).map(Number); return { it, a: n[0], b: n[n.length - 1] }; }); let top = 0;
+      // A channel that was lost, with the ones around it leaving just enough room: 9, ?, 11. It stays marked.
+      const all = out.items.filter((i) => i.sect === 'inputs'); for (let k = 0; k < all.length; k++) if (!all[k].ch && all[k].why === 'The channel was hard to read') { let e = k; while (e < all.length && !all[e].ch) e++; const last = (i) => { const m = i && String(i.ch).match(/^(\d+)(?:\D+(\d+))?$/); return m ? [+m[1], +(m[2] || m[1])] : null; }, a = k ? last(all[k - 1]) : [0, 0], b = last(all[e]); if (a && b && b[0] - a[1] === e - k + 1) for (let i = k; i < e; i++) { all[i].ch = String(a[1] + 1 + i - k); all[i].why = `The channel was hard to read. ${all[i].ch} fits between the ones around it`; } k = e; }
+      L.forEach((c, k) => { const next = L[k + 1], odd = c.a <= top || c.b < c.a || next && c.b >= next.a && next.a > top; if (!odd) top = c.b; else if (next && c.a === c.b && next.a === top + 2 && String(top + 1).includes(c.it.ch)) { c.it.state = 'check'; c.it.why = `Channel read as ${c.it.ch}, but ${top + 1} fits between the ones around it`; c.it.ch = String(++top); } else if (c.it.state === 'sure') { c.it.state = 'check'; c.it.why = `Channel ${c.it.ch} is out of order, so it may be misread`; } });
+    }
+    if (rows.some((r) => r.scan)) for (const i of out.items) { const n = i.name.replace(/[^\p{L}\p{N}]/gu, ''); if (i.state === 'sure' && (n.length < 3 || /^[^\p{L}\p{N}]|[£€$§\\{}<>|]/u.test(i.name)) && !/^(di|pa|oh|gt|bv|hh|sd|bd|tb|mc|dj|tv)$/i.test(n)) { i.state = 'check'; i.why = 'Hard to read in the picture'; } }
+    // Letters with accents, and very large counts, are more often misread than meant.
+    if (rows.some((r) => r.scan)) for (const i of out.items) if (i.state === 'sure' && (i.qty > 40 || i.sect === 'inputs' && /^[A-Z]{1,2}\p{Ll}?$/u.test(i.make) && /[^\x00-\x7f]/.test(i.make))) { i.state = 'check'; i.why = i.qty > 40 ? 'The count is unusually high' : 'The mic was hard to read'; }
+    // In an input list where nearly every row has a mic, one without probably lost it.
+    if (rows.some((r) => r.scan)) { const L = out.items.filter((i) => i.sect === 'inputs'), no = L.filter((i) => !i.make); if (L.length > 4 && no.length && no.length < L.length * .35) for (const i of no) if (i.state === 'sure') { i.state = 'check'; i.why = 'No mic was read for this one'; } }
     if (told.length > 1) for (const [it, t] of untold) if (it.state === 'sure') { it.state = 'check'; it.why = 'The count was hard to read'; it.src = t; }
+    // "3 Lead vocal": in a picture whose headings or lines were lost, that can be a channel as well as a count.
+    function bare(it, t, real) { if (it && it.state === 'sure' && it.qty > 1 && /^\W*\d{1,3}\s+[a-z]/i.test(t) && !/^\W*\d{1,3}\s*[x×]\s/i.test(t) && (!real || real === 'inputs' || real === 'monitors')) { it.state = 'check'; it.why = `${it.qty} may be a ${real === 'monitors' ? 'mix' : 'channel'} number, not a count`; it.src = t; } }
     function one(t, real, r) {
       const words = t.split(/\s+/).length, q = qtyOf(t), g = guess(q.rest, real), listed = (words <= 14 || q.said && words <= 40 && nameOf(q.rest).name.split(' ').length <= 5) && (q.said || r.bullet || r.tbl || real) && !/[.!?]\s+[A-Z]/.test(t) && !(/[.]$/.test(t) && words > 6 && !q.said) && !/\b(must|shall|should|will|please|provides?|requires?|needs?|is|are|has|have)\b/i.test(q.rest);
-      if (listed && (g || real && (q.said || r.bullet))) { const n = out.items.length; C.gear({ item: t }, real || g.sect, t); const it = out.items[n]; if (it && r.scan) (q.said ? told : untold).push([it, t]); if (it && NEVER.test(t)) { it.state = 'off'; it.why = 'The rider may say no to this'; } else if (it && !q.said && !real) { it.state = 'check'; it.why = it.why || 'Found in a line of text'; } return; }
+      if (listed && (g || real && (q.said || r.bullet))) { const n = out.items.length; C.gear({ item: t }, real || g.sect, t); const it = out.items[n]; if (it && r.scan) { (q.said ? told : untold).push([it, t]); bare(it, t, real); } if (it && NEVER.test(t)) { it.state = 'off'; it.why = 'The rider may say no to this'; } else if (it && !q.said && !real) { it.state = 'check'; it.why = it.why || 'Found in a line of text'; } return; }
       if (g || words > 14) prose.push([t, real]); else if (q.said || r.bullet) out.left.push(t);
     }
     // Sentences: only things with a number in front of them, and only if no list already has them.
@@ -275,6 +321,8 @@ const RiderRead = (() => {
       const g = guess(phrase, real); if (!g || seen.has(g.base) || phrase.split(' ').length > 6) continue; seen.add(g.base);
       const no = NEVER.test(t.slice(Math.max(0, m.index - 40), m.index)); const n = out.items.length; C.gear({ item: g.hit ? phrase.slice(0, phrase.toLowerCase().indexOf(g.hit) + g.hit.length) : phrase, qty: WORDS[m[1].toLowerCase()] || m[1] }, g.sect, t); const it = out.items[n]; if (it && it.state !== 'off') { it.state = no ? 'off' : 'check'; it.why = no ? 'The rider may say no to this' : 'Found in a sentence'; }
     }
+    // A sentence that names gear, but gave none: offered at the end, so nothing goes missing without a word.
+    for (const [t, real] of prose) { const g = guess(t, real); if (g && !out.items.some((i) => i.base === g.base) && !NEVER.test(t)) out.left.push(cut(t, 200)); }
     // A list of single lights only counts when the rider has no totals for them.
     if (fixtures.length && !out.items.some((i) => i.sect === 'lighting' && !/truss|bar|tower|stand|desk|haz|dimmer/i.test(i.name))) { const by = new Map(); for (const f of fixtures) { const n = tidy(f.type || f.fixture); if (n) by.set(n, (by.get(n) || 0) + 1); } for (const [n, q] of by) C.gear({ item: n, qty: q }, 'lighting', n); }
     if (!out.act && title && title.length < 60 && !headSect(title)) out.act = title.replace(/\s*[-–—:|]?\s*(tech(nical)?\s*)?rider.*$/i, '').trim();
@@ -301,24 +349,64 @@ const RiderRead = (() => {
   function finish(out) {
     const by = new Map(), items = [];
     for (const i of out.items) { const k = [i.sect, i.base, i.name.toLowerCase(), i.ch || '', i.mix || '', i.make.toLowerCase(), i.w || '', i.h || ''].join('|'), o = by.get(k); if (o && !(i.sect === 'inputs' && i.ch)) o.qty = Math.min(200, o.qty + i.qty); else { by.set(k, i); items.push(i); } }
-    const order = Object.keys(SECTS); out.items = items.map((i, n) => [i, n]).sort((a, b) => order.indexOf(a[0].sect) - order.indexOf(b[0].sect) || a[1] - b[1]).map((x) => x[0]).slice(0, 400);
-    out.left = [...new Set(out.left)].slice(0, 100);
+    const order = Object.keys(SECTS); out.items = items.map((i, n) => [i, n]).sort((a, b) => order.indexOf(a[0].sect) - order.indexOf(b[0].sect) || a[1] - b[1]).map((x) => x[0]); out.left = [...new Set(out.left)];
+    if (out.items.length > 400 || out.left.length > 300) out.cut = true;
+    out.items = out.items.slice(0, 400); out.left = out.left.slice(0, 300);
     return out;
   }
 
+  /* Two lists next to each other in a picture, such as two sheets of paper: where the second one starts. In a table, the
+     lines on both sides belong together. In two lists, the one on the right has headings or counts of its own. */
+  function beside(items) {
+    const h = items.map((i) => i.h).sort((a, b) => a - b)[items.length >> 1] || 10, wide = typed(items), L = linesOf(items).map((l) => cellsOf(l, wide)), all = L.flat(), starts = all.filter((c) => /^\W{0,3}\d{1,3}\s*[x×]\s*[a-z]/i.test(c.t) || headSect(c.t) && !COLS.some(([, re]) => re.test(c.t.toLowerCase())) || /^\d{1,2}[.)]?\s+[a-z]{3}/i.test(c.t));
+    for (const s of starts.sort((a, b) => a.x - b.x)) {
+      const at = s.x - h * 1.2, right = all.filter((c) => c.x >= at), left = all.filter((c) => c.x < at), own = starts.filter((c) => Math.abs(c.x - s.x) < h * 5 && c.x >= at);
+      if (left.length < 3 || own.length < 3 || left.filter((c) => c.x + c.w > at).length > left.length * .1 || own.length < right.filter((c) => c.t.length > 3).length * .3 || !own.some((c) => headSect(c.t))) continue;
+      if (L.some((l) => l.some((c) => c.x < at) && l.some((c) => c.x >= at) && header(l, true) && l.some((c) => c.x >= at && COLS.some(([, re]) => re.test(c.t.toLowerCase()))))) continue;
+      return at;
+    }
+    return 0;
+  }
+  const linesOf = (items) => { const lines = []; for (const i of [...items].sort((a, b) => a.y - b.y || a.x - b.x)) { const l = lines[lines.length - 1]; if (l && Math.abs(l.y - i.y) < Math.max(l.h, i.h) * .45) { l.items.push(i); l.h = Math.max(l.h, i.h); } else lines.push({ y: i.y, h: i.h, items: [i] }); } return lines; };
+  /* In a picture, a lone word or number can be placed a bit too high or low. It goes back into the row beside it, if there's a gap for it there and the rows are far enough apart to be sure. */
+  const mendLines = (lines) => {
+    const full = lines.filter((l) => l.items.length > 1), gaps = full.slice(1).map((l, n) => l.y - full[n].y).filter((g, n) => g > full[n].h * .8).sort((a, b) => a - b), pitch = gaps[gaps.length >> 2] || 0;
+    const fits = (a, b) => a.items.every((i) => b.items.every((k) => i.x >= k.x + k.w || k.x >= i.x + i.w));
+    for (const l of [...lines].sort((a, b) => a.items.length - b.items.length)) {
+      const reach = Math.min(l.h * .85, pitch * .45), near = lines.filter((o) => o !== l && o.items.length && o.items.length >= l.items.length && Math.abs(o.y - l.y) < reach && fits(l, o)).sort((a, b) => Math.abs(a.y - l.y) - Math.abs(b.y - l.y))[0];
+      if (!l.items.length || l.items.length > 2 || !near) continue;
+      for (const i of l.items) i.conf = Math.min(i.conf, 55);
+      near.items.push(...l.items); near.h = Math.max(near.h, l.h); l.items = [];
+    }
+    return lines.filter((l) => l.items.length);
+  };
+  /* Every letter of a typewriter font is as wide as the next, and so are its spaces: they're wider than in other fonts and don't start a new column. */
+  const typed = (items) => { const w = items.filter((i) => i.s.length > 3).map((i) => i.w / i.s.length).sort((a, b) => a - b), mid = w[w.length >> 1]; return w.length > 7 && w.filter((v) => Math.abs(v - mid) < mid * .07).length > w.length * .8 ? mid : 0; };
+  const cellsOf = (l, wide = 0) => { const cells = []; for (const i of l.items.sort((a, b) => a.x - b.x)) { const c = cells[cells.length - 1], gap = c ? i.x - (c.x + c.w) : 0; if (c && gap < Math.max(l.h * .85, wide * 1.75)) { c.t += (gap > l.h * .12 && !/\s$/.test(c.t) && !/^\s/.test(i.s) ? ' ' : '') + i.s; c.w = Math.max(c.w, i.x + i.w - c.x); } else cells.push({ t: i.s, x: i.x, w: i.w }); } return cells; };
   /* Words on a PDF page -> rows. */
   function pdfRows(pages) {
     const hs = pages.flat().map((i) => i.h).sort((a, b) => a - b), mid = hs[hs.length >> 1] || 10, rows = [];
     pages.forEach((all, p) => {
       // Letters in a picture vary in height, table lines turn into bars, and a 1 can look like an l.
       const scan = !!all.scan, items = scan ? all.map((i) => ({ ...i, s: /^[lI]$/.test(i.s) ? '1' : i.s.replace(/^[|_[\]{}~]+|[|_[\]{}~]+$/g, '').replace(/^OH([LR])$/, 'OH $1') })).filter((i) => i.s) : all;
-      const lines = []; for (const i of [...items].sort((a, b) => a.y - b.y || a.x - b.x)) { const l = lines[lines.length - 1]; if (l && Math.abs(l.y - i.y) < Math.max(l.h, i.h) * .45) { l.items.push(i); l.h = Math.max(l.h, i.h); } else lines.push({ y: i.y, h: i.h, items: [i] }); }
+      if (scan) { const at = beside(items); if (at) { const half = (f) => { const l = all.filter((i) => f(i.x)); l.scan = true; l.noisy = all.noisy; l.faint = all.faint; return l; }; const two = pdfRows([half((x) => x < at), half((x) => x >= at)]); rows.push(...two.map((r) => ({ ...r, page: p, y: r.y + p * 1e5, sheet: false }))); return; } }
+      const wide = scan ? typed(items) : 0, lines = scan ? mendLines(linesOf(items)) : linesOf(items);
       const tall = lines.map((l) => l.h).sort((a, b) => a - b), usual = tall[tall.length >> 1] || 10;
       for (const l of lines) {
-        const cells = []; for (const i of l.items.sort((a, b) => a.x - b.x)) { const c = cells[cells.length - 1], gap = c ? i.x - (c.x + c.w) : 0; if (c && gap < l.h * .85) { c.t += (gap > l.h * .12 && !/\s$/.test(c.t) && !/^\s/.test(i.s) ? ' ' : '') + i.s; c.w = Math.max(c.w, i.x + i.w - c.x); } else cells.push({ t: i.s, x: i.x, w: i.w }); }
+        const cells = cellsOf(l, wide);
+        let odd = false;
+        // The edge of the paper can be read as a 1, far out in front of "2 x Guitar amp". The count is the number beside the x.
+        if (scan && cells.length > 1 && /^\W*[\dlI|]{1,2}\W*$/.test(cells[0].t) && /^\W{0,2}\d{1,3}\s*[x×]\s*[a-z]/i.test(cells[1].t) && cells[1].x - cells[0].x > l.h * 2) { cells.shift(); odd = true; }
+        // Headings close together, "Ch Instrument Mic/DI", are still headings of their own.
+        if (scan && l.items.length > cells.length && l.items.filter((i) => COLS.some(([, re]) => re.test(i.s.toLowerCase()))).length >= Math.max(3, l.items.length * .6)) cells.splice(0, cells.length, ...l.items.map((i) => ({ t: i.s, x: i.x, w: i.w })));
         // "8 x LED par" can come out as "8 Xx LED par", or with the count in a cell of its own.
-        if (scan) { if (cells.length > 1 && /^\d{1,3}\s*[x×]{1,2}$/i.test(cells[0].t)) { cells[1] = { ...cells[1], t: `${cells[0].t} ${cells[1].t}`, x: cells[0].x }; cells.shift(); } for (const c of cells) c.t = c.t.replace(/^(\d{1,3})\s*[x×]{1,2}\s+(?=\S)/i, '$1 x '); }
-        rows.push({ page: p, cells, big: l.h > (scan ? usual * 1.25 : mid * 1.18), scan, low: scan && l.items.some((i) => i.conf < 60), bullet: /^\s*[•●▪■◦·*➢–-]\s*\S/.test(cells[0].t), y: p * 1e5 + l.y, h: l.h });
+        if (scan) { const n = /^\W{0,2}\d{1,3}$/.test(cells[0].t) && cells.length > 1 && /^[x×](\s+[a-z]|$)/i.test(cells[1].t) ? (/^.$/.test(cells[1].t) ? 2 : 1) : /^\W{0,2}\d{1,3}\s*[x×]$/i.test(cells[0].t) && cells.length > 1 ? 1 : 0; if (n) { let e = n; while (e < cells.length && (n < 2 || e > 1) && cells[e].x - cells[e - 1].x - cells[e - 1].w < l.h * 2.5) e++; const all = cells.splice(0, e); cells.unshift({ t: all.map((c) => c.t).join(' '), x: all[0].x, w: all[e - 1].x + all[e - 1].w - all[0].x }); } // wide spaces, as on a typewriter
+          if (cells.length > 1 && /^\d{1,3}\s*[x×]{1,2}$/i.test(cells[0].t)) { cells[1] = { ...cells[1], t: `${cells[0].t} ${cells[1].t}`, x: cells[0].x }; cells.shift(); } for (const c of cells) c.t = c.t.replace(/^(\d{1,3}\s*[x×])\s+[x×]\s+(?=[a-z]{3})/i, '$1 ').replace(/^A(?=(full|pair|single|suitable|professional|complete|minimum|standard)\b)/, 'A ').replace(/^(\d{1,3})\s*[x×]{1,2}\s+(?=\S)/i, '$1 x ');
+          // "4 x Wedge" read as "Ax Wedge": a number that looks like a letter. It's a guess, so it's always marked.
+          const m = cells[0].t.match(/^([AaIilBSsZzOoTq&g])(\s?[xX×]\s+)(?=[A-Za-z]{3})/); if (m && !/^lx$/i.test(m[0].trim())) { odd = true; cells[0].t = ({ A: 4, a: 4, I: 1, i: 1, l: 1, T: 1, B: 8, S: 5, s: 5, Z: 2, z: 2, '&': 8, g: 9, q: 9 }[m[1]] || 1) + ' x ' + cells[0].t.slice(m[0].length); } }
+        // "x Drum kit": the count in front was lost.
+        if (scan && /^[x×]\s+[a-z]{3}/i.test(cells[0].t)) { odd = true; cells[0].t = cells[0].t.replace(/^[x×]\s+/i, '1 x '); }
+        rows.push({ page: p, cells, odd, big: l.h > (scan ? usual * 1.25 : mid * 1.18), scan, low: scan && (all.faint || l.items.some((i) => i.conf < (all.noisy ? 78 : 60))), bullet: /^\s*[•●▪■◦·*➢–-]\s*\S/.test(cells[0].t), y: p * 1e5 + l.y, h: l.h });
       }
     });
     // Page headers and footers: the same words at the same height on several pages.

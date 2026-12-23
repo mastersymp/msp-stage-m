@@ -95,3 +95,70 @@ test('counts in a picture survive an x that was read twice, and a lost one is fl
   assert.deepEqual(o.items.map((i) => `${i.qty} ${i.name}`).sort(), ['1 Hazer', '2 Blinder', '6 Strobe', '8 LED par']);
   assert.match(o.items.find((i) => i.name === 'Hazer').why, /count was hard to read/);
 });
+
+test('gear under a heading StageM does not know, or a wrong one, is never lost', () => {
+  const rows = (name) => [{ cells: [{ t: name }], big: true, sheet: true }, ...[['Qty', 'Item', 'Make'], ['4', 'Wedge monitor', 'X15'], ['8', 'LED par', ''], ['3', 'Thingummy', 'Acme']].map((c) => ({ cells: c.map((t) => ({ t })), tbl: `x${name}` }))];
+  for (const name of ['Gear', 'Our stuff', 'Crew', 'Schedule', 'Misc', '']) {
+    const o = R.fromRows([...R.textRows('Input list\n1 Kick - Beta 52'), ...rows(name)]);
+    assert.ok(['4 Wedge monitor wedge', '8 LED par par'].every((t) => brief(o).includes(t)), `${name}: ${brief(o)}`);
+    assert.ok(o.left.some((t) => /Thingummy/.test(t)), name);
+  }
+  const bare = R.fromRows([['4', 'Wedge monitor', 'X15'], ['2', 'Doodah', 'Acme']].map((c) => ({ cells: c.map((t) => ({ t })), tbl: 'x' }))); // no column headings
+  assert.deepEqual(brief(bare), ['4 Wedge monitor wedge']); assert.equal(bare.left.length, 1);
+  assert.ok(read('Backline\nMystery box').left.includes('Mystery box'));
+});
+
+test('a backing vocal is a singer, and backing tracks are playback', () => {
+  for (const [source, mic, kind] of [['Backing vocal', 'SM58', 'vox'], ['Backing vox 2', '', 'vox'], ['Backing singers', '', 'vox'], ['Backing tracks', 'DI', 'playback'], ['Backing', '', 'playback'], ['Vocal tracks', '', 'playback']]) assert.equal(R.guessInput(source, mic, ''), kind, source);
+});
+
+test('a count read as a letter is a guess to check, and a tab does not name the rider', () => {
+  const page = [['Monitors:'], ['Ax', 'Wedge'], ['2', 'x', 'Side', 'fill'], ['1', 'x', 'Drum', 'fill']].flatMap((l, n) => { let x = 10; return l.map((s) => { const w = { s, x, y: 20 + n * 20, w: s.length * 5, h: 10, conf: 95 }; x += w.w + 3; return w; }); });
+  page.scan = true; const o = R.fromRows(R.pdfRows([page])), wedge = o.items.find((i) => /wedge/i.test(i.name));
+  assert.deepEqual([wedge.qty, wedge.name, wedge.state], [4, 'Wedge', 'check']); assert.match(wedge.why, /count was hard to read/);
+  assert.equal(R.fromRows([{ cells: [{ t: 'Gear' }], big: true, sheet: true }, { cells: [{ t: '4' }, { t: 'Wedge' }], tbl: 'x' }]).act, '');
+});
+
+test('a channel that is out of order in a picture is marked, and gaps are fine', () => {
+  const list = (...ch) => { const page = [['Ch', 'Source', 'Mic'], ...ch.map((c, n) => [c, `Thing${n}`, 'SM57'])].flatMap((l, n) => l.map((s, k) => ({ s, x: 10 + k * 80, y: 20 + n * 20, w: s.length * 5, h: 10, conf: 95 }))); page.scan = true; return R.fromRows(R.pdfRows([page])).items.filter((i) => i.state === 'check').map((i) => i.ch); };
+  assert.deepEqual(list('8', '9', '10', '1', '12'), ['11']); // only 11 fits, and it stays marked
+  assert.deepEqual(list('8', '9', '10', '4', '12'), ['4']);
+  assert.deepEqual(list('1', '2', '33', '4', '5'), ['33']);
+  assert.deepEqual(list('1', '3', '7-8', '9', '20', '21'), []);
+});
+const scanOf = (...cells) => { const page = cells.map(([s, x, y]) => ({ s, x, y, w: s.length * 5, h: 10, conf: 95 })); page.scan = true; return R.fromRows(R.pdfRows([page])).items; };
+test('two lists side by side in a picture are read one after the other, and channels do not become counts', () => {
+  const L = ['Input list', '1 Kick Beta 52', '2 Snare SM57', '3 Lead vocal SM58', '4 Bass DI'], M = ['Monitors', '4 x Wedge', '1 x Drum fill', 'Lighting', '8 x LED par'];
+  const items = scanOf(...L.map((s, n) => [s, 10, 20 + n * 20]), ...M.map((s, n) => [s, 300, 20 + n * 20]));
+  assert.deepEqual(items.map((i) => `${i.ch || ''}|${i.qty}|${i.name}`), ['1|1|Kick', '2|1|Snare', '3|1|Lead vocal', '4|1|Bass', '|4|Wedge', '|1|Drum fill', '|8|LED par']);
+});
+test('in a picture, a number that may be a channel is never taken as a count without a mark', () => {
+  const items = scanOf(['10 Keys L', 10, 20], ['3 Lead vocal mic', 10, 40], ['4 x Wedge', 10, 60]);
+  for (const i of items) if (i.qty > 1 && !/wedge/i.test(i.name)) assert.equal(i.state, 'check', i.name);
+  assert.equal(items.find((i) => /wedge/i.test(i.name)).qty, 4);
+});
+
+test('in a picture, a word read a bit too high or low stays in its row', () => {
+  const page = (dy) => { const L = [['Ch', 'Source', 'Mic'], ['1', 'Kick', 'Beta52'], ['2', 'Snare', 'SM57'], ['3', 'Bass', 'DI']].flatMap((r, n) => r.map((s, k) => ({ s, x: [0, 40, 120][k], y: 50 + n * 19 + (n === 2 ? dy[k] : 0), w: s.length * 6, h: 10, conf: 90 }))); L.scan = true; return R.fromRows(R.pdfRows([L])).items.map((i) => `${i.ch} ${i.qty} ${i.name}`); };
+  for (const dy of [[0, 0, 0], [5.5, 0, 0], [-6, 0, 0], [5.5, 0, 5.5], [0, 6, 0], [0, 0, -7]]) assert.deepEqual(page(dy), ['1 1 Kick', '2 1 Snare', '3 1 Bass'], String(dy));
+});
+
+// Words of a picture, laid out in rows. space is the gap between words, in letters.
+const pic = (rows, space = 1, letter = 6) => { const L = rows.flatMap((r, n) => { let x = r.x || 0; return (r.t || r).split(' ').map((s) => { const i = { s, x, y: 50 + n * 19, w: s.length * letter, h: 10, conf: 95 }; x += (s.length + space) * letter; return i; }); }); L.scan = true; return L; };
+const inputs = (o) => o.items.filter((i) => i.sect === 'inputs').map((i) => `${i.ch} ${i.name} / ${i.make}`);
+
+test('in a picture, typewriter spaces do not split a name, and the mic is taken off the end', () => {
+  const o = R.fromRows(R.pdfRows([pic(['Input list', '1 Kick in Beta 91', '2 Kick out D6', '3 Rack tom e904', '4 Keys L DI', '5 Trumpet MD421', '6 Lead vocal Beta 58', '7 Hi-hat KM184'], 1.6)]));
+  assert.deepEqual(inputs(o), ['1 Kick in / Beta 91', '2 Kick out / D6', '3 Rack tom / e904', '4 Keys L / DI', '5 Trumpet / MD421', '6 Lead vocal / Beta 58', '7 Hi-hat / KM184']);
+});
+
+test('in a picture, a numbered list with mics is an input list, also without its heading', () => {
+  const o = R.fromRows(R.pdfRows([pic(['1 Snare top SM57', '2 Kick in Beta 91', '3 Bass DI', '4 Guitar e906', '5 Lead vocal SM58'], .6)]));
+  assert.deepEqual(inputs(o), ['1 Snare top / SM57', '2 Kick in / Beta 91', '3 Bass / DI', '4 Guitar / e906', '5 Lead vocal / SM58']);
+  assert.equal(R.fromRows(R.pdfRows([pic(['1 Wedge', '2 Side fill', '3 Drum fill', '4 Blinder'], .6)])).items.filter((i) => i.sect === 'inputs').length, 0);
+});
+
+test('in a picture, the edge of the paper is not a count, and a lost count is flagged', () => {
+  const L = pic(['Backline', '1 x Drum kit', '2 x Guitar amp', 'x Bass amp'].map((t) => ({ t, x: 60 })), .6); L.push({ s: '1', x: 10, y: 88, w: 5, h: 10, conf: 65 });
+  assert.deepEqual(R.fromRows(R.pdfRows([L])).items.map((i) => `${i.qty} ${i.name} ${i.state}`), ['1 Drum kit sure', '2 Guitar amp check', '1 Bass amp check']);
+});

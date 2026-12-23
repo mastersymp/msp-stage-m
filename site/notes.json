@@ -1,4 +1,73 @@
 {
+  "v1.6.3": {
+    "date": "2026-12-23",
+    "notes": [
+      "Rider Palette no longer loses items under short white-on-dark headings in photos and scans",
+      "Fixed two ways a count could come out wrong without a mark: a row that was counted twice, and the edge of the paper read as a 1",
+      "Names such as Rack tom stay whole in typewriter fonts, and a mic at the end of a line goes where it belongs",
+      "On handwritten riders every item is marked for you to check, because handwriting is still often misread"
+    ]
+  },
+  "v1.6.2": {
+    "date": "2026-12-23",
+    "notes": [
+      "Rider Palette reads every photo and scan twice and combines the two, so far fewer channel numbers and items go missing",
+      "It reads white words on dark bands, two lists side by side, and photos on carpet, wood and cloth more reliably",
+      "Grainy scans that were refused before can now often be read. Items in them that are unclear are marked for you to check",
+      "A number that may be a channel instead of a count is marked"
+    ]
+  },
+  "v1.6.1": {
+    "date": "2026-12-23",
+    "notes": [
+      "Rider Palette reads every sheet and every part of the paper in a photo on a patterned table, including shadows and coloured parts. 1.5.7 could miss some of it",
+      "When it skips the pattern around the paper, it says so",
+      "A channel that is out of order in a photo, such as 1 where 11 should be, is marked for you to check"
+    ]
+  },
+  "v1.6.0": {
+    "date": "2026-12-23",
+    "notes": [
+      "Report a bug… in Settings → About now sends your report straight to MSP. You see exactly what goes, and your plot and contacts are never included",
+      "With no internet, StageM keeps the report and sends it when there is a connection"
+    ]
+  },
+  "v1.5.7": {
+    "date": "2026-12-23",
+    "notes": [
+      "Rider Palette reads a rider photographed on a patterned table or cloth: it finds the paper and ignores the rest",
+      "A count that was hard to read in a picture, such as \"4 x\" that looks like \"Ax\", is marked for you to check",
+      "An Excel rider is named after its file, not its first tab",
+      "Opening unsaved work from a closed tab keeps a stored copy the whole time, even with storage full"
+    ]
+  },
+  "v1.5.6": {
+    "date": "2026-12-23",
+    "notes": [
+      "Report a bug… is in Settings → About, the same place as in MSP StageQ. For now it opens StageM's page on GitHub"
+    ]
+  },
+  "v1.5.5": {
+    "date": "2026-12-23",
+    "notes": [
+      "Rider Palette no longer misses gear on an Excel tab, or under a heading, that it doesn't know. Anything it can't place is listed for you to check",
+      "\"Backing vocal\" gets a vocal mic, not the playback laptop",
+      "Grainy pictures, and black-and-white scans made of dots, can now be read more often"
+    ]
+  },
+  "v1.5.4": {
+    "date": "2026-12-23",
+    "notes": [
+      "When the browser's storage is full, StageM warns you before an update or closing the page would lose your latest changes, and offers to save the plot as a file",
+      "On a slow connection, an update waits for the new version instead of opening the old one again"
+    ]
+  },
+  "v1.5.3": {
+    "date": "2026-12-23",
+    "notes": [
+      "Updates are now in Settings → About, the same place as in MSP StageQ: press Check for updates now. Clicking the logo still works too"
+    ]
+  },
   "v1.5.2": {
     "date": "2026-12-23",
     "notes": [

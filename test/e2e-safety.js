@@ -40,6 +40,7 @@ const LIB = 'stageplotter.lib.v1', DRAFT = 'stageplotter.draft.v1';
     await fresh(async (page) => {
       await rename(page, 'First');
       await page.click('#saveBtn');
+      await page.evaluate((k) => localStorage.removeItem(k), DRAFT); // StageM would make room with this copy
       await page.evaluate(() => { for (const n of [100000, 1000, 50]) { const s = 'x'.repeat(n); let i = 0; try { for (;;) localStorage.setItem(`fill${n}-${i++}`, s); } catch { /* full */ } } });
       await rename(page, 'Second, with quite a long name so that it needs more room than the first one did '.repeat(3));
       await page.click('#saveBtn');
@@ -55,6 +56,55 @@ const LIB = 'stageplotter.lib.v1', DRAFT = 'stageplotter.draft.v1';
       assert.match((await names(page))[0], /^Second/);
     });
     ok('Save says when storage is full, keeps what was saved, and works once there is room');
+
+    await fresh(async (page) => {
+      const fill = () => page.evaluate(() => { for (const n of [100000, 1000, 50, 1]) { const s = 'x'.repeat(n); let i = 0; try { for (;;) localStorage.setItem(`fill${n}-${i++}`, s); } catch { /* full */ } } });
+      const asked = []; let answer = 'dismiss';
+      page.on('dialog', (d) => { asked.push(d.type()); d[answer](); });
+      const plotName = () => page.inputValue('#plotName');
+      const long = 'A name that needs more room than there is '.repeat(20).trim();
+      // Nothing to lose: an update goes straight through.
+      await page.route('**/version.json*', (r) => r.fulfill({ json: { version: '99.0.0', beta: true } }));
+      const check = async () => { await page.click('#tabAbout'); await page.click('#inspector [data-ab="check"]'); await page.locator('#notice', { hasText: '99.0.0' }).waitFor(); };
+      await rename(page, 'Kept');
+      await check();
+      assert.match(await page.locator('#notice').textContent(), /Your plots are kept/);
+      await Promise.all([page.waitForEvent('load'), page.locator('#notice .primary').click()]);
+      assert.equal(await plotName(), 'Kept');
+      assert.deepEqual(asked, []);
+      if (await page.locator('#splash').count()) await page.locator('#splash').click({ timeout: 1000 }).catch(() => {});
+      // Room for only one copy: the one a reload opens is the one that's kept.
+      await fill();
+      await rename(page, `Kept ${'z'.repeat(300)}`);
+      await page.reload();
+      assert.match(await plotName(), /^Kept z+$/);
+      assert.deepEqual(asked, []);
+      if (await page.locator('#splash').count()) await page.locator('#splash').click({ timeout: 1000 }).catch(() => {});
+      // No room at all: it asks first, and saving a file is offered.
+      await page.evaluate((k) => localStorage.removeItem(k), DRAFT);
+      await fill();
+      await rename(page, long);
+      assert.match(await page.locator('#status').textContent(), /storage is full/);
+      await check();
+      assert.match(await page.locator('#notice').textContent(), /Storage is full/);
+      await page.locator('#notice .primary').click();
+      assert.equal(await page.locator('#mTitle').textContent(), 'Save this plot before updating');
+      const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#upFile')]);
+      assert.equal(JSON.parse(fs.readFileSync(await dl.path(), 'utf8')).name, long);
+      await page.click('#mClose');
+      assert.equal(await plotName(), long);
+      await page.evaluate(() => { location.reload(); });
+      await page.waitForTimeout(500);
+      assert.deepEqual(asked, ['beforeunload']);
+      assert.equal(await plotName(), long);
+      // Chosen on purpose: no second question.
+      await check();
+      await page.locator('#notice .primary').click();
+      await Promise.all([page.waitForEvent('load'), page.click('#upGo')]);
+      assert.deepEqual(asked, ['beforeunload']);
+      answer = 'accept';
+    });
+    ok('an update or a reload asks before losing work when storage is full');
 
     await fresh(async (page) => {
       await rename(page, 'Newest');
@@ -132,6 +182,19 @@ const LIB = 'stageplotter.lib.v1', DRAFT = 'stageplotter.draft.v1';
       assert.equal(await c.locator('#status').textContent(), 'Saved');
     });
     ok('each tab keeps its own work, and a closed tab’s work is offered back once');
+
+    await fresh(async (page) => {
+      await rename(page, 'Left behind'); await page.waitForTimeout(700);
+      await page.evaluate(([pre, draft]) => {
+        localStorage.setItem(`${pre}gone`, localStorage.getItem(draft));
+        for (const n of [100000, 1000, 50, 1]) { const s = 'x'.repeat(n); let i = 0; try { for (;;) localStorage.setItem(`fill${n}-${i++}`, s); } catch { /* full */ } }
+      }, ['msp.stagem.draft.v1.', DRAFT]);
+      await rename(page, 'Something else'); await page.waitForTimeout(700); await page.click('#libBtn');
+      // Straight after the click, before anything else can run, the work is still stored.
+      const kept = await page.evaluate((pre) => { document.querySelector('[data-left]').click(); return Object.keys(localStorage).filter((k) => k.startsWith(pre) && localStorage.getItem(k).includes('Left behind')).length; }, 'msp.stagem.draft.v1.');
+      assert.ok(kept >= 1); assert.equal(await page.inputValue('#plotName'), 'Left behind');
+    });
+    ok('unsaved work stays stored while it is opened, even with storage full');
 
     await fresh(async (page) => {
       const base = await current(page);

@@ -182,7 +182,7 @@ const HELP_SECTIONS=[
 <li><b>Work you haven't saved is kept too.</b> Close StageM and open it again, and the plot you were on comes back. If a tab was closed with unsaved work in it, StageM offers it to you the next time.</li>
 <li><b>To move a plot to another device, or send it to someone,</b> use <b>Export → Plot file (JSON)</b>. They open it with <b>Export → Open a plot file…</b> and then click Save.</li>
 <li><b>Keep plot files of anything that matters.</b> Clearing the browser's data deletes the plots saved in it. A plot file is safe wherever you put it.</li>
-<li><b>If the browser's storage is full,</b> StageM says so and offers to save the plot as a file. Delete old plots to make room.</li>
+<li><b>If the browser's storage is full,</b> StageM says so and offers to save the plot as a file. It also warns you before an update, or before you close it, if your latest changes could not be kept. Delete old plots to make room.</li>
 </ul>
 <p>Your plots, photos and gear are not sent anywhere. They leave your device only when you export them.</p>`],
 
@@ -195,7 +195,7 @@ const HELP_SECTIONS=[
 </ul>
 <p>The Install button goes away once StageM is installed. Open the app once at home before you go to a venue with no signal.</p>
 <p><b>On an iPhone or iPad, and in Safari on a Mac,</b> the installed app starts empty, because Apple keeps it separate from the browser. To bring a plot over, choose <b>Export → Plot file (JSON)</b> in the browser, then <b>Export → Open a plot file…</b> in the app.</p>
-<p><b>Updates.</b> When there is a new version, a bar offers it. Click <b>Update now</b>: the app reloads and your plots stay. To check by hand, click the StageM logo at the top left, then <b>Check for updates</b>. You can turn off the update message and the splash screen there too.</p>
+<p><b>Updates.</b> When there is a new version, a bar offers it. Click <b>Update now</b>: the app reloads and your plots stay. To check by hand, open <b>Settings → About</b> on the right and click <b>Check for updates now</b>. You can turn off the update message and the splash screen there too. Clicking the StageM logo at the top left opens the same settings.</p>
 <p><b>Beta.</b> A version marked Beta has the newest features but has had less testing, so check your exports before a show.</p>`],
 
 ['tips','Tips and fixing problems',`
@@ -215,8 +215,18 @@ const HELP_SECTIONS=[
 <li><b>A rider won't open.</b> Old Word files (.doc) and PDFs with a password can't be read. Save it as .docx or as a PDF without a password. If an iPhone photo (HEIC) won't open, save it as a JPEG.</li>
 <li><b>3D is slow.</b> Untick <b>Audience</b> and <b>Beams</b>, or close other tabs.</li>
 <li><b>My saved plots are gone.</b> They are in the browser they were saved in, so try that browser and device first.</li>
+</ul>`],
+
+['bugs','Report a bug',`
+<p>Something went wrong? Open <b>Settings → About</b> and click <b>Report a bug…</b>, then say what happened and what you were doing. Add your email or phone only if you would like a reply.</p>
+<p><button class="btn primary" type="button" data-act="report">Report a bug…</button></p>
+<ul>
+<li><b>You see exactly what goes,</b> and nothing is sent until you press <b>Send report</b>.</li>
+<li><b>What is sent:</b> what you typed, the StageM version, your browser and type of device, and a random ID that limits how many reports one browser can send. Unless you untick it, it also has the window size, the view you were on, the number of items on the plot and any recent error messages.</li>
+<li><b>What is not sent:</b> your plot, its contacts, your photos and your gear.</li>
+<li><b>No internet, or no answer?</b> StageM keeps the report on this device and sends it when it can. To delete it instead, open <b>Report a bug…</b> again.</li>
 </ul>
-<p><b>Report a problem</b> at <a href="https://github.com/mastersymp/msp-stage-m/issues" target="_blank" rel="noopener">github.com/mastersymp/msp-stage-m/issues</a>. Say what you did, what happened, and the version shown under the logo. That page is public, so leave out names and phone numbers.</p>`],
+<p>Reports go to a private Google Sheet belonging to MasterSym Productions, and are emailed to us. As with any website, Google can see the internet address a report came from. It isn’t written in the sheet.</p>`],
 ];
 /* [what it does, [keys]]. Ctrl is ⌘ on a Mac. */
 const HELP_KEYS=[

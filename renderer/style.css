@@ -262,3 +262,6 @@ div.tcard:hover{border-color:var(--line)}
   #guideToc{width:auto;flex-direction:row;gap:6px;padding:8px 10px;overflow:auto hidden;border-right:0;border-bottom:1px solid var(--line);scrollbar-width:none}#guideToc :is(button,a){white-space:nowrap;min-height:38px;padding:6px 13px;margin:0}#guideToc a{display:flex;align-items:center}#guide{padding:0 18px 32px;font-size:15.5px}}
 /* A notice waits while a window is open, so it never sits on its buttons. */
 body:has(.overlay) #notice{visibility:hidden}
+/* Report a bug */
+#bugPreview{margin:0;max-height:220px;overflow:auto;background:var(--panel-2);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font:11px/1.45 var(--f-mono);white-space:pre-wrap;overflow-wrap:anywhere}
+#bugMsg:empty{display:none}

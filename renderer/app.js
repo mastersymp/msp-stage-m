@@ -321,8 +321,14 @@ function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 const LS_DRAFT='msp.stagem.draft.v1.',SS_TAB='msp.stagem.tab';
 let slot='',kept='',draftFull=false,tabs=null;const openTabs=new Set();
 const newSlot=()=>{slot=uid();try{sessionStorage.setItem(SS_TAB,slot);}catch(e){}};
-function keepDraft(s){s=s||snapshot();if(s===kept)return;const own=lsSet(LS_DRAFT+slot,s),last=lsSet(LS_KEY,s),was=draftFull;draftFull=!own&&!last;kept=draftFull?'':s;
+// This tab's own draft is the one a reload opens, so it goes first: with no room for both, the shared copy makes way.
+function keepDraft(s){s=s||snapshot();if(s===kept)return;const was=draftFull;let own=lsSet(LS_DRAFT+slot,s);
+  if(!own){const old=lsGet(LS_KEY);lsDel(LS_KEY);own=lsSet(LS_DRAFT+slot,s);if(!own&&old)lsSet(LS_KEY,old);}
+  if(own)lsSet(LS_KEY,s);draftFull=!own;kept=own?s:'';
   if(draftFull&&!was)toast('This browser’s storage is full, so your changes are not being kept. Export a plot file.');}
+/* Would closing or reloading now lose work? letGo is the plot someone chose to leave behind. */
+let letGo='';
+function wouldLose(){keepDraft();const s=snapshot();return draftFull&&s!==letGo&&s!==lastSaved&&(dirty||s!==hist[hist.length-1]);}
 const draftKeys=()=>{try{return Object.keys(localStorage).filter(k=>k.startsWith(LS_DRAFT));}catch(e){return [];}};
 /* every stored plot as text: used to see which photos are still needed */
 const storedText=()=>[LS_KEY,LS_LIB,LS_BAD,...draftKeys()].map(k=>lsGet(k)||'').join('');
@@ -330,7 +336,7 @@ const isSaved=s=>{try{const id=JSON.parse(s).id;const d=localLib().find(x=>x.id=
 /* drafts left by tabs that are closed, and never saved */
 function leftovers(){const out=[],now=snapshot();for(const k of draftKeys()){const id=k.slice(LS_DRAFT.length);if(id===slot||openTabs.has(id))continue;const s=lsGet(k);if(!s)continue;let p=null;try{p=JSON.parse(s);}catch(e){}
     if(!p||!Array.isArray(p.items)||s===now||isSaved(s)){lsDel(k);continue;}out.push({key:k,plot:p});}return out;}
-function openLeftover(k){const o=leftovers().find(x=>x.key===k);if(!o)return;const before=slot;if(!tryPlot(o.plot,()=>newSlot()))return;lsDel(k);const s=lsGet(LS_DRAFT+before);if(s&&draftKeys().some(q=>q!==LS_DRAFT+before&&lsGet(q)===s))lsDel(LS_DRAFT+before);lastSaved='';dirty=true;updateStatus();toast('Opened '+(o.plot.name||'plot')+'. Save it to keep it.');}
+function openLeftover(k){const o=leftovers().find(x=>x.key===k);if(!o)return;const before=slot,raw=lsGet(k);if(!tryPlot(o.plot,()=>newSlot()))return;lsDel(k);keepDraft();const s=lsGet(LS_DRAFT+before);if(s&&draftKeys().some(q=>q!==LS_DRAFT+before&&lsGet(q)===s))lsDel(LS_DRAFT+before);if(draftFull)keepDraft();if(draftFull)lsSet(k,raw);lastSaved='';dirty=true;updateStatus();toast('Opened '+(o.plot.name||'plot')+'. Save it to keep it.');}
 /* tabs tell each other which draft is theirs */
 function meetTabs(){try{tabs=new BroadcastChannel('msp.stagem.tabs');}catch(e){return;}const me=uid();
   tabs.onmessage=e=>{const m=e.data||{};if(m.from===me)return;if(m.ask)tabs.postMessage({from:me,slot});if(!m.slot)return;
@@ -551,14 +557,15 @@ $('#palSearch').addEventListener('input',renderPalette);
 
 /* ---------- Inspector ---------- */
 let inspTab='plot';
-function showInspTab(t){inspTab=t;$('#tabItem').setAttribute('aria-selected',t==='item');$('#tabPlot').setAttribute('aria-selected',t==='plot');renderInspector();}
-$('#tabItem').onclick=()=>showInspTab('item');$('#tabPlot').onclick=()=>showInspTab('plot');
+function showInspTab(t){inspTab=t;$('#tabItem').setAttribute('aria-selected',t==='item');$('#tabPlot').setAttribute('aria-selected',t==='plot');$('#tabAbout').setAttribute('aria-selected',t==='about');renderInspector();}
+$('#tabItem').onclick=()=>showInspTab('item');$('#tabPlot').onclick=()=>showInspTab('plot');$('#tabAbout').onclick=()=>showInspTab('about');
 const num=(id,label,val,step,min)=>`<div class="field"><label for="${id}">${label}</label><input type="number" id="${id}" value="${val}" step="${step||.1}" ${min!=null?`min="${min}"`:''}></div>`;
 const txt=(id,label,val,ph)=>`<div class="field"><label for="${id}">${label}</label><input type="text" id="${id}" value="${esc(val)}" ${ph?`placeholder="${esc(ph)}"`:''}></div>`;
 const chk=(id,label,val)=>`<label class="check"><input type="checkbox" id="${id}" ${val?'checked':''}> ${label}</label>`;
 function selOpts(opts,v){return opts.map(o=>{const [val,l]=Array.isArray(o)?o:[o,o||'—'];return `<option value="${esc(val)}" ${String(val)===String(v)?'selected':''}>${esc(l)}</option>`;}).join('');}
 function renderInspector(){
   const body=$('#inspBody');const f=U();
+  if(inspTab==='about'){body.innerHTML=`<div class="form">${aboutHTML()}</div>`;wireAbout(body);return;}
   if(inspTab==='item'){const it=sel();
     if(!it){body.innerHTML=`<div class="form"><p class="note">Nothing selected. Click an item on the plot to edit it, or add gear from the palette.</p><p class="note"><span class="kbd">R</span> rotate 15° · <span class="kbd">Shift</span>+<span class="kbd">R</span> back · arrows nudge · <span class="kbd">Ctrl</span>+<span class="kbd">D</span> duplicate · <span class="kbd">Del</span> remove</p></div>`;return;}
     const d=TYPES[it.t];
@@ -1229,7 +1236,7 @@ function openHelp(id){if($('#guide'))return;if($('#notice .newhere'))$('#notice'
   openModal('How to Use StageM',`<nav id="guideToc" aria-label="Guide sections">${S.map(([k,t])=>`<button type="button" data-g="${k}">${t}</button>`).join('')}<a href="${MANUAL}" target="_blank" rel="noopener">User Manual (PDF)</a></nav><div id="guide" tabindex="-1">${S.map(([k,t,h])=>`<section id="g-${k}"><h3>${t}</h3>${h}</section>`).join('')}</div>`);
   $('.modal').classList.add('guide');const g=$('#guide'),mark=()=>{const y=g.scrollTop+60,all=[...g.children],end=g.scrollTop+g.clientHeight>=g.scrollHeight-4;const on=end?all[all.length-1]:all.filter(s=>s.offsetTop-g.offsetTop<=y).pop()||all[0];
     document.querySelectorAll('#guideToc [data-g]').forEach(b=>{const is='g-'+b.dataset.g===on.id;if(is&&b.getAttribute('aria-current')!=='true'){const n=$('#guideToc');n.scrollLeft=b.offsetLeft-n.offsetLeft-16;}b.setAttribute('aria-current',is);});};
-  const go=k=>{const s=$('#g-'+k);if(s)g.scrollTop=s.offsetTop-g.offsetTop;};g.addEventListener('scroll',mark);$('#guideToc').onclick=e=>{const b=e.target.closest('[data-g]');if(b){go(b.dataset.g);mark();}};if(id)go(id);mark();}
+  const go=k=>{const s=$('#g-'+k);if(s)g.scrollTop=s.offsetTop-g.offsetTop;};g.addEventListener('scroll',mark);$('#guideToc').onclick=e=>{const b=e.target.closest('[data-g]');if(b){go(b.dataset.g);mark();}};g.onclick=e=>{if(e.target.closest('[data-act=report]'))openReport();};if(id)go(id);mark();}
 $('#helpBtn').onclick=()=>openHelp();
 document.addEventListener('keydown',e=>{if(e.key!=='F1')return;e.preventDefault();if(!$('#ov'))openHelp();});
 
@@ -1246,12 +1253,17 @@ function startSplash(){const el=$('#splash');$('#spVer').textContent='Version '+
   el.querySelector('.sp-load i').style.animationDuration=(ms-400)+'ms';el.addEventListener('pointerdown',hide);document.addEventListener('keydown',hide,{once:true});setTimeout(hide,ms);}
 function banner(html,actions){const b=$('#notice');b.innerHTML=`<div class="ntext">${html}</div><div class="group">${actions.map((a,i)=>`<button type="button" class="btn${a.primary?' primary':''}" data-i="${i}">${esc(a.label)}</button>`).join('')}</div>`;b.hidden=false;
   b.onclick=e=>{const t=e.target.closest('[data-i]');if(!t)return;b.hidden=true;const a=actions[+t.dataset.i];if(a.run)a.run();};}
-async function checkForUpdates(manual){const msg=t=>{if($('#updMsg'))$('#updMsg').textContent=t;};msg('Checking…');const site=await WEB.check(),latest=site&&site.version;
+let updText='';
+async function updateNow(){if(wouldLose()){openModal('Save this plot before updating',`<p class="note"><b>This browser’s storage is full, so your latest changes are not being kept.</b></p><p class="note">Updating now would lose them. Save the plot as a file first. You can open it again from Export.</p><div class="group"><button class="btn primary" type="button" id="upFile">Save as a file</button><button class="btn" type="button" id="upGo">Update anyway</button></div>`);
+    $('#upFile').onclick=()=>exportJSON();$('#upGo').onclick=()=>{letGo=snapshot();closeModal();updateNow();};return;}
+  banner('<b>Update</b> Downloading the new version…',[]);const done=await WEB.reload();$('#notice').hidden=true;
+  if(!done)banner('<b>Update</b> The new version is still downloading. Carry on working, and try again in a few minutes.',[{label:'Try again',primary:true,run:updateNow},{label:'Not now'}]);}
+async function checkForUpdates(manual){const msg=t=>{updText=t;document.querySelectorAll('.updmsg').forEach(e=>e.textContent=t);};msg('Checking…');const site=await WEB.check(),latest=site&&site.version;
   if(!latest)return msg('Could not check. Connect to the internet and try again.');
   if(!isNewer(latest,VERSION))return msg(`You have the newest version (${VERSION}${BETA?' beta':''}).`);
   msg(`Version ${latest} is available.`);if(!manual&&prefs.skip===latest)return;
   if(manual)closeModal();
-  banner(`<b>Update</b> StageM ${esc(latest)}${site.beta?' beta':''} is available (you have ${VERSION}${BETA?' beta':''}). Your plots are kept.`,[{label:'Update now',primary:true,run:()=>{keepDraft();toast('Updating…');WEB.reload();}},{label:"What's new",run:()=>window.open(SITE+'#versions','_blank','noopener')},{label:'Not now'},{label:'Skip this version',run:()=>{prefs.skip=latest;savePrefs();}}]);}
+  banner(`<b>Update</b> StageM ${esc(latest)}${site.beta?' beta':''} is available (you have ${VERSION}${BETA?' beta':''}). ${wouldLose()?'<b>Storage is full,</b> so save this plot as a file before you update.':'Your plots are kept.'}`,[{label:'Update now',primary:true,run:updateNow},{label:"What's new",run:()=>window.open(SITE+'#versions','_blank','noopener')},{label:'Not now'},{label:'Skip this version',run:()=>{prefs.skip=latest;savePrefs();}}]);}
 /* Installing: the browser's own question where there is one, otherwise the steps for this device. */
 function installSteps(){const ua=navigator.userAgent,pad=/iPad/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),ios=pad||/iPhone|iPod/.test(ua);
   if(ios&&/CriOS|EdgiOS|FxiOS/.test(ua))return {own:true,steps:['Tap <b>Share</b> (the square with an arrow). It is in the address bar or the browser menu.','Tap <b>Add to Home Screen</b>. You may need <b>View More</b> or to scroll down first.','Tap <b>Add</b>.'],note:'If you don’t see it, open this page in Safari.'};
@@ -1269,13 +1281,18 @@ function showInstall(){$('#installBtn').hidden=!WEB||WEB.installed||prefs.instal
 if(WEB){$('#installBtn').onclick=()=>WEB.canInstall()?installNow():openInstall();
   // A browser only offers to install what isn't installed, so an offer after removing the app brings the button back.
   WEB.onInstall(what=>{const done=what==='installed';if(prefs.installed!==done){prefs.installed=done;savePrefs();}if(done){if($('#insNow'))closeModal();toast('StageM is installed. Open it from your apps.');}showInstall();});showInstall();}
-function openAbout(){const box=(k,l)=>`<label class="chk"><input type="checkbox" data-pref="${k}" ${prefs[k]?'checked':''}> ${l}</label>`;
-  openModal('About MSP StageM',`${lockup()}<p class="note">Version ${VERSION}${BETA?' '+BETATAG:''} MasterSym Productions.${BETA?' A beta has the newest features but has had less testing, so check your exports before a show.':''}</p><div class="about">${box('splash','Show the splash screen at the start')}${WEB?box('checkUpdates','Tell me when a new version is available'):''}</div><button class="btn" type="button" id="abHelp">How to use StageM</button>${WEB?'<button class="btn primary" type="button" id="updCheck">Check for updates</button><p class="note" id="updMsg" role="status"></p>':`<p class="note">This is a one-file copy that doesn’t update itself. The app: <a href="${SITE}" target="_blank" rel="noopener">${SITE.slice(8)}</a></p>`}`);
-  $('#abHelp').onclick=()=>openHelp();$('#mBody').querySelectorAll('[data-pref]').forEach(c=>c.onchange=()=>{prefs[c.dataset.pref]=c.checked;savePrefs();});if(WEB)$('#updCheck').onclick=()=>checkForUpdates(true);}
+/* Settings → About, where the other MSP apps keep updates, and the same thing in a window from the logo. */
+function aboutHTML(){const box=(k,l)=>`<label class="chk"><input type="checkbox" data-pref="${k}" ${prefs[k]?'checked':''}> ${l}</label>`;
+  return `<p class="note"><b>MSP StageM</b> ${VERSION}${BETA?' '+BETATAG:''} by MasterSym Productions.${BETA?' A beta has the newest features but has had less testing, so check your exports before a show.':''}</p><div class="about">${box('splash','Show the splash screen at the start')}${WEB?box('checkUpdates','Tell me when a new version is available'):''}</div>${WEB?`<div><button class="btn primary" type="button" data-ab="check">Check for updates now</button></div><p class="note updmsg" role="status">${esc(updText)}</p>`:`<p class="note">This is a one-file copy that doesn’t update itself. The app: <a href="${SITE}" target="_blank" rel="noopener">${SITE.slice(8)}</a></p>`}<div class="group"><button class="btn" type="button" data-ab="help">How to use StageM</button><button class="btn" type="button" data-ab="bug">Report a bug…</button></div>`;}
+function wireAbout(el){el.querySelector('[data-ab=help]').onclick=()=>openHelp();el.querySelector('[data-ab=bug]').onclick=openReport;el.querySelectorAll('[data-pref]').forEach(c=>c.onchange=()=>{prefs[c.dataset.pref]=c.checked;savePrefs();});if(WEB)el.querySelector('[data-ab=check]').onclick=()=>checkForUpdates(true);}
+function openAbout(){openModal('About MSP StageM',lockup()+aboutHTML());wireAbout($('#mBody'));$('#mBody').onchange=()=>{if(inspTab==='about')renderInspector();};}
 $('.brand').onclick=openAbout;$('#hdrVer').innerHTML='v'+VERSION+(BETA?BETATAG:'');
 
+/*@include report.js*/
+
 /* ---------- Boot ---------- */
-for(const ev of ['beforeunload','pagehide'])window.addEventListener(ev,()=>keepDraft());document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')keepDraft();});
+window.addEventListener('pagehide',()=>keepDraft());window.addEventListener('beforeunload',e=>{if(wouldLose()){e.preventDefault();e.returnValue='';}}); // the browser asks before work that could not be kept is lost
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')keepDraft();});
 try{slot=sessionStorage.getItem(SS_TAB)||'';}catch(e){}if(!/^\w{1,20}$/.test(slot))newSlot();
 let start=null,broken='';loadGear();renderPalette();
 for(const k of [LS_DRAFT+slot,LS_KEY]){const d=lsGet(k);if(!d||d===broken)continue;try{const p=JSON.parse(d);if(!p||!Array.isArray(p.items))throw Error('not a plot');setPlot(p,false,true);start=p;break;}catch(e){console.warn('StageM: a stored draft could not be opened',e);broken=broken||d;}}
@@ -1287,5 +1304,6 @@ applyLayout();requestAnimationFrame(fit);
 setMode(mode);setTimeout(phTidy,8000);
 startSplash();
 if(WEB&&location.hash==='#install'){history.replaceState(null,'',location.pathname+location.search);if(!WEB.installed)openInstall();}
+if(location.hash==='#report'){history.replaceState(null,'',location.pathname+location.search);openReport();}
 if(prefs.checkUpdates&&WEB)setTimeout(()=>checkForUpdates(false),4000);
 })();

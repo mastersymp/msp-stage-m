@@ -57,7 +57,8 @@ Every push to `main` runs the tests, then publishes the front page and the app t
 - jsPDF comes from npm, so `npm audit` covers it
 - `renderer/help.js`: the How to Use guide. The PDF manual prints the same text
 - `tools/build-manual.js`: makes `site/manual/MSP-StageM-User-Manual.pdf`. Run `npm run manual` and commit the PDF when the guide or the look of the app changes
-- `renderer/web.js`: offline copy, update check and installing, only in the web version
+- `renderer/report.js`: Report a bug, with what it sends. Reports go to MSP's Google Sheet through the same Apps Script web app as StageQ's
+- `renderer/web.js`: offline copy, update check, installing and sending bug reports, only in the web version
 - `tools/build-renderer.js`: puts the app into one page, `renderer/index.html`
 - `tools/build-web.js`, `tools/build-site.js`: the web version, and the whole GitHub Pages site
 - `site/`: the front page and the version notes

@@ -125,7 +125,7 @@ async function shots(browser, url) {
   // Saved plots
   await view(p, 'plan'); await fresh(p, 'lit'); await p.click('#saveBtn'); await fresh(p, 'band'); await p.click('#saveBtn');
   await p.click('#libBtn'); await snap(p, 'plots', '.modal'); await p.click('#mClose');
-  await p.locator('.brand').click(); await p.waitForTimeout(300); await snap(p, 'about', '.modal'); await p.click('#mClose');
+  await p.click('#tabAbout'); await p.waitForTimeout(300); const ab = await p.locator('#inspector').boundingBox(); await snap(p, 'about', null, { ...ab, height: Math.min(ab.height, 330) }); await p.click('#tabPlot');
   // Outdoors
   await p.click('#tabPlot'); await p.selectOption('#eLight', 'dusk'); await p.keyboard.press('f');
   await view(p, 'm3'); await p.locator('.hint').evaluate((e) => { e.style.display = 'none'; }); await snap(p, 'outdoor', '#sheetwrap');
@@ -170,17 +170,17 @@ const TOUR = [
   [['#viewSeg', 0.5, 0], 'Views', 'From above, from the front, from a seat, 3D, on a photo, and the tech rider.'],
   [['#svg', 0.5, 0.5], 'The stage', 'Drag gear here. The audience is at the bottom.'],
   [['#lists', 0.55, 0.07], 'Lists', 'Inputs, monitor mixes and lighting, filled in from the plot.'],
-  [['#inspector', 0.93, 0.03], 'Settings', 'The item you selected, or the stage and the room.'],
+  [['#inspector', 0.93, 0.03], 'Settings', 'The item you selected, the stage and the room, and About, with updates.'],
 ];
-const GROUPS = { welcome: 'Getting started', install: 'Getting started', quick: 'Getting started', window: 'Getting started', views: 'Plotting', gear: 'Plotting', lists: 'Plotting', lights: 'Plotting', stage: 'Plotting', library: 'Plotting', palette: 'Plotting', photo: 'On the real stage', stageq: 'On the real stage', rider: 'Sending it out', export: 'Sending it out', files: 'Sending it out', tips: 'Reference', keys: 'Reference' };
-const BLURB = { welcome: 'What it does, and a tour of the window', install: 'On a phone, tablet or computer, and with no internet', quick: 'Five steps from nothing to a finished rider', window: 'Panels, zoom, undo, and phones and tablets', views: '2D, 3D and the view from any seat', gear: 'Placing, turning, sizing and locking items', lists: 'Channels, stands, phantom power and mixes', lights: 'Trusses, aim, colour, beams and DMX addresses', stage: 'Shapes, steps, heights, walls and outdoors', library: 'Your own gear, and lists from a spreadsheet', palette: 'Turn a tech rider into gear to place', photo: 'Put lights where they really hang', stageq: 'Swap lights with your StageQ show', rider: 'Contacts, schedule, lists and drawings in one file', export: 'PDF, Word, pictures, spreadsheets and 3D', files: 'Where plots are kept, and how to move them', tips: 'Good habits, and what to do when something is off', keys: 'Every shortcut' };
+const GROUPS = { welcome: 'Getting started', install: 'Getting started', quick: 'Getting started', window: 'Getting started', views: 'Plotting', gear: 'Plotting', lists: 'Plotting', lights: 'Plotting', stage: 'Plotting', library: 'Plotting', palette: 'Plotting', photo: 'On the real stage', stageq: 'On the real stage', rider: 'Sending it out', export: 'Sending it out', files: 'Sending it out', tips: 'Reference', bugs: 'Reference', keys: 'Reference' };
+const BLURB = { welcome: 'What it does, and a tour of the window', install: 'On a phone, tablet or computer, and with no internet', quick: 'Five steps from nothing to a finished rider', window: 'Panels, zoom, undo, and phones and tablets', views: '2D, 3D and the view from any seat', gear: 'Placing, turning, sizing and locking items', lists: 'Channels, stands, phantom power and mixes', lights: 'Trusses, aim, colour, beams and DMX addresses', stage: 'Shapes, steps, heights, walls and outdoors', library: 'Your own gear, and lists from a spreadsheet', palette: 'Turn a tech rider into gear to place', photo: 'Put lights where they really hang', stageq: 'Swap lights with your StageQ show', rider: 'Contacts, schedule, lists and drawings in one file', export: 'PDF, Word, pictures, spreadsheets and 3D', files: 'Where plots are kept, and how to move them', tips: 'Good habits, and what to do when something is off', bugs: 'What a report contains, and where it goes', keys: 'Every shortcut' };
 
 function documentHTML(S) {
   const fig = (k, cap, cls) => `<figure class="${cls || ''}"><img src="${S[k]}" alt=""><figcaption>${cap}</figcaption></figure>`;
   const row = (list, cap, cls) => `<figure class="row ${cls || ''}"><div>${list.map(([k, t]) => `<span><img src="${S[k]}" alt="">${t ? `<b>${t}</b>` : ''}</span>`).join('')}</div>${cap ? `<figcaption>${cap}</figcaption>` : ''}</figure>`;
   // Pictures that go before or after the text of a section
   const PICS = {
-    install: ['', fig('about', 'Click the logo for the version, the update check and the start-up settings.', 'w60')],
+    install: ['', fig('about', 'Settings → About: the version, the update check and the start-up settings.', 'w60')],
     quick: ['', fig('new', 'New: blank stages, and filled-in examples to start from.', 'w70')],
     window: ['', row([['phone1', 'Gear'], ['phone2', 'Lists'], ['phone3', 'Settings, in 3D']], 'On a phone, one panel at a time opens below the stage.', 'phones')],
     views: [row([['front', 'Audience 2D'], ['seat', 'Audience 3D, My seat'], ['performer', 'Audience 3D, From the stage'], ['orbit', '3D model']], 'One plot, seen four ways.', 'four'), ''],
@@ -196,6 +196,7 @@ function documentHTML(S) {
     export: ['', fig('export', 'Everything you can export.', 'w70')],
     files: ['', fig('plots', 'Plots: everything saved in this browser.', 'w70')],
     tips: ['', ''],
+    bugs: ['', ''],
   };
   const welcome = `<p class="lead">Plot ’em. Light ’em. Stage ’em.</p>
 <p>MSP StageM is a stage plotter for bands, churches and events. You lay out the gear and the lights once, and it gives you the drawings, the lists and the tech rider.</p>
@@ -211,6 +212,7 @@ ${fig('outdoor', 'The Outdoor band example at dusk, as a 3D model.')}
   const nn = (i) => String(i + 1).padStart(2, '0');
   const face = (family, weight, file) => `@font-face{font-family:'${family}';font-weight:${weight};src:url(data:font/woff2;base64,${b64(`node_modules/${file}`)}) format('woff2')}`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${NAME} User Manual</title><style>
+[data-act]{display:none}
 ${face('Figtree', '300 900', '@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2')}
 ${face('Plex', 600, '@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-600-normal.woff2')}
 @page{size:A4;margin:17mm 17mm 19mm;@bottom-left{content:"${NAME} User Manual";font:7.5pt Figtree;color:#5d5d52}@bottom-right{content:counter(page);font:7.5pt Figtree;color:#5d5d52}}
