@@ -195,9 +195,10 @@ const RiderRead = (() => {
 
   // Long paragraphs are read a sentence or so at a time, and nothing is searched that's longer than that.
   function* shorten(rows) {
-    let n = 0;
+    let n = 0, left = 250000; const till = Date.now() + 4000; rows.cut = false;
     for (const r of rows) {
-      if (++n > 6000) return; const cells = r.cells.slice(0, 60);
+      if (++n > 5000 || left < 0 || Date.now() > till) { rows.cut = true; return; }
+      const cells = r.cells.slice(0, 60); for (const c of cells) left -= Math.min(400, String(c.t || '').length) + 4;
       if (cells.length === 1 && String(cells[0].t).length > 400) for (const t of (String(cells[0].t).slice(0, 40000).match(/[^.!?\n]{1,300}[.!?\n]*/g) || [])) yield { ...r, big: false, cells: [{ ...cells[0], t }] };
       else yield { ...r, cells: cells.map((c) => ({ ...c, t: String(c.t == null ? '' : c.t).slice(0, 400) })) };
     }
@@ -208,9 +209,12 @@ const RiderRead = (() => {
     const C = collector(), { out } = C, prose = [], fixtures = []; let sect = '', T = null, last = null, title = '';
     let dot = false;
     const isHead = (r) => { if (r.cells.length > 1) return ''; const t = r.cells[0].t, words = t.split(/\s+/).length; if (words > 7 || r.bullet && !r.big || qtyOf(t).said && !/^\d+[.)]/.test(t) || /\?$/.test(t)) return ''; const loud = r.big || /:$/.test(t) || !/[a-z]/.test(t) && /[A-Z]{2}/.test(t); return loud || /^(input list|channel list|monitors?|backline|lighting|staging|power|hospitality|catering|video|schedule|contacts?|crew and access|pa and front of house|video and set|stage and venue|stage plot)$/i.test(t) ? headSect(t) || (r.big ? 'other' : '') : ''; };
+    let low = 0; const unsure = (r) => { for (; low < out.items.length; low++) { const i = out.items[low]; if (r && r.low && i.state === 'sure') { i.state = 'check'; i.why = 'Hard to read in the picture'; i.src = r.cells.map((c) => c.t).join('  '); } } };
+    let before = null;
     for (const r0 of shorten(rows)) {
+      unsure(before); before = r0;
       const cells = r0.cells.map((c) => ({ ...c, t: tidy(c.t) })), full = cells.filter((c) => c.t); if (!full.length) { continue; }
-      let r = { ...r0, cells: r0.tbl ? cells : full }; const line = full.map((c) => c.t).join('  ');
+      let r = { ...r0, cells: r0.tbl ? cells : full }; const line = full.map((c) => c.t).join('  ').slice(0, 600);
       if (/^[•●▪■◦·*➢–-]$/.test(line)) { dot = true; continue; } // a bullet that landed on its own line
       if (dot) { r.bullet = true; dot = false; }
       if (/^(example|tip|how to use)s?\s*:/i.test(line)) continue;
@@ -246,6 +250,7 @@ const RiderRead = (() => {
       }
       for (const c of full) for (const part of split(c.t)) one(part, real, r);
     }
+    unsure(before); out.cut = !!rows.cut;
     function one(t, real, r) {
       const words = t.split(/\s+/).length, q = qtyOf(t), g = guess(q.rest, real), listed = (words <= 14 || q.said && words <= 40 && nameOf(q.rest).name.split(' ').length <= 5) && (q.said || r.bullet || r.tbl || real) && !/[.!?]\s+[A-Z]/.test(t) && !(/[.]$/.test(t) && words > 6 && !q.said) && !/\b(must|shall|should|will|please|provides?|requires?|needs?|is|are|has|have)\b/i.test(q.rest);
       if (listed && (g || real && (q.said || r.bullet))) { const n = out.items.length; C.gear({ item: t }, real || g.sect, t); const it = out.items[n]; if (it && NEVER.test(t)) { it.state = 'off'; it.why = 'The rider may say no to this'; } else if (it && !q.said && !real) { it.state = 'check'; it.why = it.why || 'Found in a line of text'; } return; }
@@ -292,11 +297,13 @@ const RiderRead = (() => {
   /* Words on a PDF page -> rows. */
   function pdfRows(pages) {
     const hs = pages.flat().map((i) => i.h).sort((a, b) => a - b), mid = hs[hs.length >> 1] || 10, rows = [];
-    pages.forEach((items, p) => {
+    pages.forEach((all, p) => {
+      // Letters in a picture vary in height, table lines turn into bars, and a 1 can look like an l.
+      const scan = !!all.scan, items = scan ? all.map((i) => ({ ...i, s: /^[lI]$/.test(i.s) ? '1' : i.s.replace(/^[|_[\]{}~]+|[|_[\]{}~]+$/g, '') })).filter((i) => i.s) : all;
       const lines = []; for (const i of [...items].sort((a, b) => a.y - b.y || a.x - b.x)) { const l = lines[lines.length - 1]; if (l && Math.abs(l.y - i.y) < Math.max(l.h, i.h) * .45) { l.items.push(i); l.h = Math.max(l.h, i.h); } else lines.push({ y: i.y, h: i.h, items: [i] }); }
       for (const l of lines) {
         const cells = []; for (const i of l.items.sort((a, b) => a.x - b.x)) { const c = cells[cells.length - 1], gap = c ? i.x - (c.x + c.w) : 0; if (c && gap < l.h * .85) { c.t += (gap > l.h * .12 && !/\s$/.test(c.t) && !/^\s/.test(i.s) ? ' ' : '') + i.s; c.w = Math.max(c.w, i.x + i.w - c.x); } else cells.push({ t: i.s, x: i.x, w: i.w }); }
-        rows.push({ page: p, cells, big: l.h > mid * 1.18, bullet: /^\s*[•●▪■◦·*➢–-]\s*\S/.test(cells[0].t), y: p * 1e5 + l.y, h: l.h });
+        rows.push({ page: p, cells, big: l.h > (scan ? 16 : mid * 1.18), low: scan && l.items.some((i) => i.conf < 60), bullet: /^\s*[•●▪■◦·*➢–-]\s*\S/.test(cells[0].t), y: p * 1e5 + l.y, h: l.h });
       }
     });
     // Page headers and footers: the same words at the same height on several pages.
@@ -306,8 +313,8 @@ const RiderRead = (() => {
   }
   /* Typed or pasted text. Tabs, bars and runs of spaces are columns. */
   function textRows(text) {
-    const L = String(text).replace(/\r\n?/g, '\n').split('\n').slice(0, 5000), out = []; let block = 0;
-    for (const l of L) { const t = l.trimEnd(); if (!t.trim() || /^[\s|:+=-]+$/.test(t)) { if (!t.trim()) block++; continue; }
+    const L = String(text).slice(0, 2e6).replace(/\r\n?/g, '\n').split('\n').slice(0, 5000), out = []; let block = 0;
+    for (const l0 of L) { const l = l0.slice(0, 20000), t = l.trimEnd(); if (!t.trim() || /^[\s|:+=-]+$/.test(t)) { if (!t.trim()) block++; continue; }
       const big = /^#{1,4}\s/.test(t), s = t.replace(/^#{1,4}\s+/, '').replace(/\*\*/g, ''), bar = (s.match(/\|/g) || []).length > 1, tab = s.includes('\t');
       const parts = bar ? s.replace(/^\s*\||\|\s*$/g, '').split('|') : tab ? s.split('\t') : s.trim().split(/\s{3,}/);
       if (bar || tab) out.push({ cells: parts.map((x) => ({ t: x })), tbl: `t${block}` });

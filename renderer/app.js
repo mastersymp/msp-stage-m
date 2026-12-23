@@ -1211,6 +1211,7 @@ async function exportPack(){xo.paper=rider().paper;const d=pdfOf(),n=plot.name||
 function listCanvas(title,head,rows,w){const S=1.6,c=document.createElement('canvas');const W=w.reduce((a,b)=>a+b)+60;c.width=W*S;c.height=Math.max(700,(rows.length+3)*32)*S;const x=c.getContext('2d');x.scale(S,S);x.fillStyle='#fff';x.fillRect(0,0,W,c.height);x.fillStyle='#2e5000';x.font='700 26px "Barlow Condensed",Arial,sans-serif';x.fillText(title,30,34);let y=66;const line=(r,b)=>{let X=30;r.forEach((t,i)=>{x.font=b?'600 16px "Barlow Condensed",Arial':'500 15px Figtree,Arial';x.fillStyle=b?'#5d5d52':'#151510';let s=String(t),dx=0;if(!b&&/^#[0-9a-f]{6}$/i.test(s)){x.fillStyle=s;x.fillRect(X,y-13,15,15);x.strokeStyle='#666';x.strokeRect(X,y-13,15,15);x.fillStyle='#151510';dx=21;}s=colName(s);while(s.length>1&&x.measureText(s).width>w[i]-12-dx)s=s.slice(0,-1);x.fillText(s,X+dx,y);X+=w[i];});x.fillStyle='#dcdcd0';x.fillRect(30,y+9,W-60,1);y+=32;};line(head,true);rows.forEach(r=>line(r));return c;}
 
 /*@include rider-read.js*/
+/*@include rider-files.js*/
 /*@include rider-palette.js*/
 /*@include photo-match.js*/
 /*@include stageq.js*/
