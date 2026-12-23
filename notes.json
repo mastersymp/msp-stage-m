@@ -1,0 +1,14 @@
+{
+  "v1.0.0": {
+    "date": "2026-12-23",
+    "notes": [
+      "Top 2D, Audience 2D, Audience 3D from any seat, and a 3D model",
+      "Lights, trusses, LED walls and drapes, with aim, colour, height and a DMX list",
+      "Stage, room and surroundings you can shape and colour yourself",
+      "A gear and lighting library you can add to, edit and import into",
+      "A tech rider that fills itself in from the plot",
+      "Exports to PDF, Word, PNG, JPG, SVG, CSV, 3D model (GLB) and plot files",
+      "Splash screen, home-screen install, offline use and in-app updates"
+    ]
+  }
+}
