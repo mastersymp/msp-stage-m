@@ -55,10 +55,11 @@ const ok = (t) => console.log(`ok  ${t}`);
     ok('PNG, PDF, Word and plot file exports download');
 
     // A StageQ rig comes in, one light is placed on a stage photo, and the positions go back.
+    const backdrop = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 64; c.height = 32; c.getContext('2d').fillRect(0, 0, 64, 32); return c.toDataURL('image/jpeg'); });
     const rig = { format: 'stageq-lighting', version: 1, name: 'E2E rig', scenes: [{ id: 'sc-1', name: 'Look' }], fixtures: [
       { id: 'fx-a', name: 'Par A', profile: 'rgbw', universe: 1, address: 1, stage: { x: 0.3, y: 0.2, z: 0.3, shape: 'par', mount: 'hang', truss: 'tr-a' } },
       { id: 'fx-b', name: 'Par B', profile: 'rgbw', universe: 2, address: 9, notes: 'keep me', stage: { x: 0.7, y: 0.2, z: 0.3, shape: 'par', mount: 'hang', truss: 'tr-a' } },
-    ], stage: { size: { w: 10, d: 6, h: 5 }, floor: 0.86, trusses: [{ id: 'tr-a', type: 'box', x: 0.5, y: 0.15, z: 0.3, len: 8, rot: 0, size: 0.3 }] } };
+    ], stage: { size: { w: 10, d: 6, h: 5 }, floor: 0.86, backdrop, trusses: [{ id: 'tr-a', type: 'box', x: 0.5, y: 0.15, z: 0.3, len: 8, rot: 0, size: 0.3 }] } };
     const choose = async (click, file) => { const [fc] = await Promise.all([page.waitForEvent('filechooser'), click()]); await fc.setFiles(file); };
     const sendToStageQ = async () => {
       await page.click('#exportBtn'); await page.click('[data-x="sq-out"]');
@@ -72,7 +73,9 @@ const ok = (t) => console.log(`ok  ${t}`);
     const back = await sendToStageQ();
     assert.deepEqual(back.fixtures.map((f) => [f.id, f.universe, f.address, f.notes]), [['fx-a', 1, 1, undefined], ['fx-b', 2, 9, 'keep me']]);
     back.fixtures.forEach((f, i) => { assert.ok(Math.abs(f.stage.x - rig.fixtures[i].stage.x) < 0.002); assert.equal(f.stage.truss, 'tr-a'); });
-    ok('StageQ lights come in and go back unchanged');
+    assert.equal(back.stage.backdrop, backdrop);
+    assert.ok(!(await page.evaluate(() => localStorage.getItem('stageplotter.draft.v1'))).includes('data:image'), 'pictures stay out of the small browser storage');
+    ok('StageQ lights and backdrop come in and go back unchanged');
 
     await page.click('#exportBtn');
     const [seat] = await Promise.all([page.waitForEvent('download'), page.click('[data-x="seat-jpg"]')]);

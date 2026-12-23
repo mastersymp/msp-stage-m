@@ -666,7 +666,7 @@ async function composeCanvas(view,withList,plotW){view=view||'plan';plotW=plotW|
   return cv;}
 function exportCSV(){const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';let t='Ch,Source,Type,Stand / mount,48V,Notes\n'+inputRows().map(i=>[i.ch,i.label,TYPES[i.t].name,i.stand,i.p48?'48V':'',i.notes].map(q).join(',')).join('\n');
   const m=monRows();if(m.length)t+='\n\nMix,Monitor,Type,Notes\n'+m.map(i=>[i.mix,i.label,TYPES[i.t].name,i.notes].map(q).join(',')).join('\n');offer(fileBase()+'-inputs.csv','\ufeff'+t);}
-function exportJSON(){const src=plot.photo&&phSrc();offer(fileBase()+'.json',JSON.stringify(src?Object.assign({},plot,{photoData:src}):plot,null,1));}
+async function exportJSON(){const src=plot.photo&&phSrc(),back=await sqBackdrop(),out=Object.assign({},plot,src?{photoData:src}:{});if(back)out.sq=Object.assign({},plot.sq,{stage:Object.assign({},plot.sq.stage,{backdrop:back})});return offer(fileBase()+'.json',JSON.stringify(out,null,1));}
 $('#importFile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const p=JSON.parse(r.result);if(!p||!Array.isArray(p.items))throw 0;p.id=p.id||uid();const pd=p.photoData;delete p.photoData;if(p.photo&&typeof p.photo==='object'&&phReal(pd)){p.photo.id=uid()+uid();phSave(p.photo.id,pd);}setPlot(p);lastSaved='';dirty=true;updateStatus();toast('Opened '+(p.name||'plot')+'. Save it to add it to the library.');}catch(err){toast('That file is not an MSP StageM plot.');}};r.readAsText(f);e.target.value='';});
 
 /* ---------- Heights, shapes and lighting geometry (metres; z = height above the audience floor) ---------- */
