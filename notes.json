@@ -1,4 +1,12 @@
 {
+  "v1.5.5": {
+    "date": "2026-12-23",
+    "notes": [
+      "Rider Palette no longer misses gear on an Excel tab, or under a heading, that it doesn't know. Anything it can't place is listed for you to check",
+      "\"Backing vocal\" gets a vocal mic, not the playback laptop",
+      "Grainy pictures, and black-and-white scans made of dots, can now be read more often"
+    ]
+  },
   "v1.5.4": {
     "date": "2026-12-23",
     "notes": [

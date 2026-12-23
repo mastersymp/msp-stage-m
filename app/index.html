@@ -6459,13 +6459,14 @@ const RiderRead = (() => {
     if (/talk\s?back/.test(all)) return 'tb';
     if (/head\s?set|\blav|lapel/.test(`${all} ${st}`)) return 'headset';
     if (/wireless|radio|\brf\b|\b[uqsbg]lx/.test(all) && !/\bdi\b/.test(m) && !/guitar|gtr|bass/.test(s)) return 'wvox';
-    if (/playback|tracks?\b|laptop|computer|ableton|ipad|\bclick\b|backing|\bdj\b|video audio/.test(s) || /laptop/.test(m)) return 'playback';
+    const voice = /\bvox\b|vocal|\bvoc\b|\bbvs?\b|\bsing(er|ers|ing)?\b|voice|harmon(y|ies)/.test(s) && !/tracks?\b|playback/.test(s);
+    if (!voice && /playback|tracks?\b|laptop|computer|ableton|ipad|\bclick\b|backing|\bdj\b|video audio/.test(s) || /laptop/.test(m)) return 'playback';
     if (/\bd\.?i\.?\b|direct|\bj48\b|\bjdi\b|\bline\b|\bxlr\b/.test(m)) return stereo ? 'sdi' : 'di';
     if (/podium|lectern|pulpit|gooseneck/.test(`${all} ${st}`)) return 'podium';
     if (/choir/.test(s)) return 'choir';
     if (/crowd|audience|ambien|\bamb\b/.test(s)) return 'amb';
     if (/clip|\be\s?604|4099|beta\s?98|\bd-?vote/.test(`${m} ${st}`)) return 'clip';
-    if (/\bvox\b|vocal|\bvoc\b|\bbvs?\b|\bsing(er|ers)?\b|\bmc\b|speech|speaker/.test(s) || /(sm|beta)\s?-?58|\bkms/.test(m)) return 'vox';
+    if (voice || /\bmc\b|speech|speaker/.test(s) || /(sm|beta)\s?-?58|\bkms/.test(m)) return 'vox';
     if (m) return 'inst';
     if (/\bkeys?\b|keyboard|synth|piano|nord|\bbass\b(?! drum)|acoustic|\bpad\b|spd|sampler|fiddle|violin/.test(s)) return stereo || /keys|keyboard|synth|piano|nord/.test(s) ? 'sdi' : 'di';
     return 'inst';
@@ -6599,7 +6600,7 @@ const RiderRead = (() => {
     for (const r of rows) {
       if (++n > 5000 || left < 0 || Date.now() > till) { rows.cut = true; return; }
       const cells = r.cells.slice(0, 60); for (const c of cells) left -= Math.min(400, String(c.t || '').length) + 4;
-      if (cells.length === 1 && String(cells[0].t).length > 400) for (const t of (String(cells[0].t).slice(0, 40000).match(/[^.!?\n]{1,300}[.!?\n]*/g) || [])) yield { ...r, big: false, cells: [{ ...cells[0], t }] };
+      if (cells.length === 1 && String(cells[0].t).length > 400) for (const t of (String(cells[0].t).slice(0, 40000).match(/[^.!?\n]{1,300}[.!?\n]*/g) || [])) { if (++n > 5000) { rows.cut = true; return; } yield { ...r, big: false, cells: [{ ...cells[0], t }] }; }
       else yield { ...r, cells: cells.map((c) => ({ ...c, t: String(c.t == null ? '' : c.t).slice(0, 400) })) };
     }
   }
@@ -6608,23 +6609,25 @@ const RiderRead = (() => {
   function fromRows(rows) {
     const C = collector(), { out } = C, told = [], untold = [], prose = [], fixtures = []; let sect = '', T = null, last = null, title = '';
     let dot = false;
-    const isHead = (r) => { if (r.cells.length > 1) return ''; const t = r.cells[0].t, words = t.split(/\s+/).length; if (words > 7 || r.bullet && !r.big || qtyOf(t).said && !/^\d+[.)]/.test(t) || /\?$/.test(t)) return ''; const loud = r.big || /:$/.test(t) || !/[a-z]/.test(t) && /[A-Z]{2}/.test(t); return loud || /^(input list|channel list|monitors?|monitor (?:mix(?:es)?|list|requirements)|backline|lighting|staging|power|hospitality|catering|video|schedule|contacts?|crew and access|pa and front of house|video and set|stage and venue|stage plot)$/i.test(t) ? headSect(t) || (r.big ? 'other' : '') : ''; };
+    const isHead = (r) => { if (r.cells.length > 1) return ''; const t = r.cells[0].t, words = t.split(/\s+/).length; if (words > 7 || r.bullet && !r.big || qtyOf(t).said && !/^\d+[.)]/.test(t) || /\?$/.test(t)) return ''; const loud = r.big || /:$/.test(t) || !/[a-z]/.test(t) && /[A-Z]{2}/.test(t); return loud || /^(input list|channel list|monitors?|monitor (?:mix(?:es)?|list|requirements)|backline|lighting|staging|power|hospitality|catering|video|schedule|contacts?|crew and access|pa and front of house|video and set|stage and venue|stage plot)$/i.test(t) ? headSect(t) || (r.big ? 'new' : '') : ''; };
     let low = 0; const unsure = (r) => { for (; low < out.items.length; low++) { const i = out.items[low]; if (r && r.low && i.state === 'sure') { i.state = 'check'; i.why = 'Hard to read in the picture'; i.src = r.cells.map((c) => c.t).join('  '); } } };
     let before = null;
     for (const r0 of shorten(rows)) {
       unsure(before); before = r0;
-      const cells = r0.cells.map((c) => ({ ...c, t: tidy(c.t) })), full = cells.filter((c) => c.t); if (!full.length) { continue; }
+      const cells = r0.cells.map((c) => ({ ...c, t: tidy(c.t) })), full = cells.filter((c) => c.t); if (!full.length && !r0.sheet) { continue; }
       let r = { ...r0, cells: r0.tbl ? cells : full }; const line = full.map((c) => c.t).join('  ').slice(0, 600);
       if (/^[•●▪■◦·*➢–-]$/.test(line)) { dot = true; continue; } // a bullet that landed on its own line
       if (dot) { r.bullet = true; dot = false; }
       if (/^(example|tip|how to use)s?\s*:/i.test(line)) continue;
+      if (r.sheet) { sect = ''; T = null; last = null; if (!line) continue; }
       if (T && (T.tbl || r.tbl) && T.tbl !== r.tbl) T = null;
       const h = header(r.cells, r.scan); if (h) { T = h; T.tbl = r.tbl; T.sect = sect; last = null; continue; }
       if (!r.tbl && /^\W*[•●▪■◦·*–-]\W*$/.test(full[0].t) && full.length > 1) { r = { ...r, bullet: true, big: false, cells: r.cells.slice(1) }; full.shift(); }
       if (full.length === 1) {
         const own = full[0].t; if (!title && (r.big || !out.items.length && !/[a-z]/.test(own) && /[A-Z]{3}/.test(own)) && !headSect(own) && !/^(technical|tech)?\s*rider\b/i.test(own)) title = own;
         const inside = T && !r.tbl && full[0].x > T.cols[0].x + 6; // a cell of the table, however large its type
-        const hs = inside ? '' : isHead({ ...r, cells: full }); if (hs) { sect = hs; T = null; const g = guess(full[0].t, sect); if (g && ['kit', 'piano', 'keys'].includes(g.base) && /kit|set|piano/i.test(full[0].t)) C.gear({ item: full[0].t.replace(/:$/, '') }, sect, line); continue; }
+        const hs = inside ? '' : isHead({ ...r, cells: full }); if (hs) { sect = hs; T = null; // 'new' is a heading StageM doesn't know: what follows can be anything
+          const g = guess(full[0].t, sect); if (g && ['kit', 'piano', 'keys'].includes(g.base) && /kit|set|piano/i.test(full[0].t)) C.gear({ item: full[0].t.replace(/:$/, '') }, sect, line); continue; }
       }
       if (T) {
         const o = byColumn(r, T, r.tbl), keys = Object.keys(o); out.rows++;
@@ -6633,25 +6636,38 @@ const RiderRead = (() => {
         if (!r.tbl && full.length === 1 && full[0].t.split(' ').length > 9) { T = null; } else {
           const n = out.items.length;
           if (T.kind === 'inputs') C.input(o); else if (T.kind === 'mons') C.mon(o);
-          else if (T.kind === 'gear') { if (!QUIET.includes(T.sect)) C.gear(o, SECTS[T.sect] ? T.sect : '', line); }
+          else if (T.kind === 'gear') { C.gear(o, SECTS[T.sect] ? T.sect : '', line); const it = out.items[n]; if (it && QUIET.includes(T.sect) && T.sect !== 'other' && it.state === 'sure') { it.state = 'check'; it.why = 'Found in another part of the rider'; } }
           else if (T.kind === 'fixtures') fixtures.push(o); else if (T.kind === 'contacts') { if (o.name || o.phone || o.email) out.contacts.push({ role: o.role || '', name: o.name || '', phone: o.phone || '', email: o.email || '' }); }
           else if (T.kind === 'sched') { const w = o.what || o.item || o.notes; if (o.time && w) out.sched.push({ time: o.time, what: w }); } else if (T.kind === 'topic') topic(out, o.topic, o.detail);
           else if (T.kind === 'kv' && /^\d{1,2}$/.test(o.detail || '') && guess(o.item, 'staging') && !/^steps$/i.test(o.item)) C.gear({ item: o.item, qty: o.detail }, 'staging', line);
           // Lone numbers are the first thing to get lost in a picture.
           const it = out.items[n], gone = r.scan && it && it.state === 'sure' && (T.kind === 'gear' && T.cols.some((c) => c.k === 'qty') && !o.qty ? 'count' : T.kind === 'inputs' && T.cols.some((c) => c.k === 'ch') && !it.ch ? 'channel' : ''); if (gone) { it.state = 'check'; it.why = `The ${gone} was hard to read`; it.src = line; }
-          if (['inputs', 'mons'].includes(T.kind) && out.items.length === n && /[a-z]{3}/i.test(line)) out.left.push(line);
+          if (['inputs', 'mons', 'kv'].includes(T.kind) && out.items.length === n && /[a-z]{3}/i.test(line) && (T.kind !== 'kv' || o.detail && guess(o.item, ''))) out.left.push(line);
           last = { it: out.items.length > n ? out.items[out.items.length - 1] : null, y: r.y, h: r.h || 10 }; continue;
         }
       }
-      if (QUIET.includes(sect)) { if (['hosp', 'crew'].includes(sect)) out.text[sect] = cut([out.text[sect], line].filter(Boolean).join('\n'), 3000); continue; }
+      if (QUIET.includes(sect) && sect !== 'other') {
+        if (['hosp', 'crew'].includes(sect)) out.text[sect] = cut([out.text[sect], line].filter(Boolean).join('\n'), 3000);
+        const q = qtyOf(line); if (q.said && line.length < 200 && guess(q.rest, '')) out.left.push(line); // gear in an odd place: it's offered, not added
+        continue;
+      }
+      const had = out.items.length + out.left.length + prose.length, lost = () => { if (out.items.length + out.left.length + prose.length === had && (real || r.tbl) && /[a-z]{3}/i.test(line)) out.left.push(line); };
       // "Wedges    4", or "4    Wedges"
-      const real = SECTS[sect] ? sect : ''; const nums = full.map((c) => /^\(?[x×]?\s*\d{1,3}\s*[x×]?\)?$/i.test(c.t));
+      const real = SECTS[sect] ? sect : '', nums = full.map((c) => /^\(?[x×]?\s*\d{1,3}\s*[x×]?\)?$/i.test(c.t));
       if (full.length === 2 && nums[0] !== nums[1]) { const a = full[nums[0] ? 1 : 0].t, n = parseInt(full[nums[0] ? 0 : 1].t.replace(/\D/g, ''), 10), g = guess(a, real); if (real === 'inputs' && nums[0]) { C.input({ ch: String(n), source: a }); out.rows++; continue; } if (g || real) { C.gear({ item: a, qty: n }, real, line); out.rows++; continue; } }
+      // A table with no headings: "4 | Wedge | L-Acoustics X15"
+      if (full.length > 2 && nums[0] && !nums[1]) {
+        const n = parseInt(full[0].t.replace(/\D/g, ''), 10), rest = full.slice(1).map((c) => c.t);
+        if (real === 'inputs') { if (r.tbl) { C.input({ ch: String(n), source: rest[0], mic: rest[1], notes: rest.slice(2).join(' ') }); out.rows++; continue; } }
+        else if (real || guess(rest[0], '')) { C.gear({ item: rest[0], qty: n, make: rest[1], notes: rest.slice(2).join(' ') }, real, line); out.rows++; continue; }
+        else { out.left.push(line); continue; }
+      }
       if (real === 'inputs' && !r.tbl) { // an input list typed without a table: "1 Kick Beta 52", "1. Kick - Beta 52"
         const m = line.match(/^(?:ch(?:annel)?\.?\s*)?(\d{1,2}(?:\s*[-/&]\s*\d{1,2})?)[\s.):–-]+(\D.*)$/i);
         if (m && !/^\s*[x×]\s/i.test(m[2])) { const p = m[2].split(/\s{2,}|\s[-–—|]\s|\t|:\s/).map(tidy).filter(Boolean); const k = p.length > 1 ? p : m[2].split(/\s+(?=(?:shure|sennheiser|akg|audix|neumann|rode|beta|sm\s?\d|e\s?\d{3}|d\s?112|di\b|xlr\b))/i); C.input({ ch: m[1], source: k[0], mic: k[1], stand: /stand|boom|clip/i.test(k[2] || '') ? k[2] : '', notes: k.slice(/stand|boom|clip/i.test(k[2] || '') ? 3 : 2).join(' ') }); out.rows++; continue; }
       }
       for (const c of full) for (const part of split(c.t)) one(part, real, r);
+      lost();
     }
     unsure(before); out.cut = !!rows.cut;
     if (told.length > 1) for (const [it, t] of untold) if (it.state === 'sure') { it.state = 'check'; it.why = 'The count was hard to read'; it.src = t; }
@@ -6667,6 +6683,8 @@ const RiderRead = (() => {
       const g = guess(phrase, real); if (!g || seen.has(g.base) || phrase.split(' ').length > 6) continue; seen.add(g.base);
       const no = NEVER.test(t.slice(Math.max(0, m.index - 40), m.index)); const n = out.items.length; C.gear({ item: g.hit ? phrase.slice(0, phrase.toLowerCase().indexOf(g.hit) + g.hit.length) : phrase, qty: WORDS[m[1].toLowerCase()] || m[1] }, g.sect, t); const it = out.items[n]; if (it && it.state !== 'off') { it.state = no ? 'off' : 'check'; it.why = no ? 'The rider may say no to this' : 'Found in a sentence'; }
     }
+    // A sentence that names gear, but gave none: offered at the end, so nothing goes missing without a word.
+    for (const [t, real] of prose) { const g = guess(t, real); if (g && !out.items.some((i) => i.base === g.base) && !NEVER.test(t)) out.left.push(cut(t, 200)); }
     // A list of single lights only counts when the rider has no totals for them.
     if (fixtures.length && !out.items.some((i) => i.sect === 'lighting' && !/truss|bar|tower|stand|desk|haz|dimmer/i.test(i.name))) { const by = new Map(); for (const f of fixtures) { const n = tidy(f.type || f.fixture); if (n) by.set(n, (by.get(n) || 0) + 1); } for (const [n, q] of by) C.gear({ item: n, qty: q }, 'lighting', n); }
     if (!out.act && title && title.length < 60 && !headSect(title)) out.act = title.replace(/\s*[-–—:|]?\s*(tech(nical)?\s*)?rider.*$/i, '').trim();
@@ -6693,8 +6711,9 @@ const RiderRead = (() => {
   function finish(out) {
     const by = new Map(), items = [];
     for (const i of out.items) { const k = [i.sect, i.base, i.name.toLowerCase(), i.ch || '', i.mix || '', i.make.toLowerCase(), i.w || '', i.h || ''].join('|'), o = by.get(k); if (o && !(i.sect === 'inputs' && i.ch)) o.qty = Math.min(200, o.qty + i.qty); else { by.set(k, i); items.push(i); } }
-    const order = Object.keys(SECTS); out.items = items.map((i, n) => [i, n]).sort((a, b) => order.indexOf(a[0].sect) - order.indexOf(b[0].sect) || a[1] - b[1]).map((x) => x[0]).slice(0, 400);
-    out.left = [...new Set(out.left)].slice(0, 100);
+    const order = Object.keys(SECTS); out.items = items.map((i, n) => [i, n]).sort((a, b) => order.indexOf(a[0].sect) - order.indexOf(b[0].sect) || a[1] - b[1]).map((x) => x[0]); out.left = [...new Set(out.left)];
+    if (out.items.length > 400 || out.left.length > 300) out.cut = true;
+    out.items = out.items.slice(0, 400); out.left = out.left.slice(0, 300);
     return out;
   }
 
@@ -6758,15 +6777,15 @@ const xmlDoc=s=>{for(let i=-1;(i=s.indexOf('<',i+1))>=0;)if(--tagsLeft<0)throw b
 const kids=(n,name)=>[...n.children].filter(c=>c.localName===name),deep=(n,name)=>[...n.getElementsByTagNameNS('*',name)];
 function docxRows(xml){const rows=[];let tn=0;const text=p=>{let s='';for(const e of deep(p,'*')){if(e.localName==='t'&&e.namespaceURI.includes('wordprocessingml'))s+=e.textContent;else if(e.localName==='tab'&&e.parentNode.localName==='r')s+='\t';else if(e.localName==='br'||e.localName==='cr')s+='\n';}return s;};
   const inside=(n,name)=>[...n.children].flatMap(c=>c.localName===name?[c]:c.localName==='sdt'?kids(c,'sdtContent').flatMap(x=>kids(x,name)):[]);
-  const walk=(n,depth)=>{if(depth>12)return;for(const c of n.children){if(rows.length>LIMIT.rows)return;if(c.localName==='p'){const st=deep(c,'pStyle')[0],name=st?[...st.attributes].map(a=>a.value).join(''):'',runs=deep(c,'r').slice(0,200).filter(r=>r.textContent.trim()),bold=runs.length>0&&runs.every(r=>{const b=deep(r,'b')[0];return b&&![...b.attributes].some(a=>/^(0|false)$/.test(a.value));}),dot=deep(c,'numPr').length>0;
+  const walk=(n,depth)=>{if(depth>12)return;for(const c of n.children){if(rows.length>LIMIT.rows){rows.over=true;return;}if(c.localName==='p'){const st=deep(c,'pStyle')[0],name=st?[...st.attributes].map(a=>a.value).join(''):'',runs=deep(c,'r').slice(0,200).filter(r=>r.textContent.trim()),bold=runs.length>0&&runs.every(r=>{const b=deep(r,'b')[0];return b&&![...b.attributes].some(a=>/^(0|false)$/.test(a.value));}),dot=deep(c,'numPr').length>0;
         for(const line of text(c).split('\n').slice(0,2000))if(line.trim())rows.push(...RiderRead.textRows(line).map(r=>({...r,tbl:r.tbl?'p':undefined,big:/^(heading|title)/i.test(name)||(bold&&line.length<50),bullet:r.bullet||dot,y:null})));}
       else if(c.localName==='tbl'){const id='w'+(++tn),more=[];for(const tr of inside(c,'tr')){const cells=[];for(const tc of inside(tr,'tc').slice(0,60)){cells.push({t:inside(tc,'p').map(text).join('\n')});if(kids(tc,'tbl').length)more.push(...kids(tc,'tbl'));const g=deep(tc,'gridSpan')[0];for(let k=g?parseInt([...g.attributes].map(a=>a.value)[0],10):1;k>1&&k<60;k--)cells.push({t:''});}rows.push({cells,tbl:id});}
         for(const t of more)walk({children:[t]},depth+1);}
       else if(['body','sdt','sdtContent','document'].includes(c.localName))walk(c,depth+1);}};
   walk(xmlDoc(xml),0);return rows;}
 function xlsxRows(z){const ss=z['xl/sharedStrings.xml']?kids(xmlDoc(z['xl/sharedStrings.xml']).documentElement,'si').map(s=>s.textContent.slice(0,400)):[],rows=[];const wb=z['xl/workbook.xml']?deep(xmlDoc(z['xl/workbook.xml']),'sheet').map(s=>s.getAttribute('name')):[],num=n=>parseInt(n.match(/(\d+)\.xml/)[1],10);
-  Object.keys(z).filter(n=>/worksheets\/sheet\d+\.xml$/.test(n)).sort((a,b)=>num(a)-num(b)).slice(0,20).forEach((n,k)=>{if(wb[k]&&!/^sheet ?\d+$/i.test(wb[k]))rows.push({cells:[{t:wb[k]}],big:true});let id=0;
-    for(const r of deep(xmlDoc(z[n]),'row').slice(0,2000)){const cells=[];let c=r.firstElementChild;for(let i=0;c&&i<60;i++,c=c.nextElementSibling){const ref=(c.getAttribute('r')||'').slice(0,12).replace(/\d/g,'');const at=ref?[...ref].reduce((a,ch)=>a*26+ch.charCodeAt(0)-64,0)-1:cells.length;if(!(at>=0&&at<=60))continue;while(cells.length<at)cells.push({t:''});const v=kids(c,'v')[0],t=c.getAttribute('t');cells[at]={t:(t==='s'?ss[+(v&&v.textContent)]||'':t==='inlineStr'?c.textContent:v?v.textContent:'').slice(0,400)};}
+  Object.keys(z).filter(n=>/worksheets\/sheet\d+\.xml$/.test(n)).sort((a,b)=>num(a)-num(b)).slice(0,20).forEach((n,k)=>{rows.push({cells:[{t:wb[k]&&!/^sheet ?\d+$/i.test(wb[k])?wb[k]:''}],big:true,sheet:true});if(k===19)rows.over=true;let id=0;
+    const all=deep(xmlDoc(z[n]),'row');if(all.length>2000)rows.over=true;for(const r of all.slice(0,2000)){const cells=[];let c=r.firstElementChild;for(let i=0;c&&i<60;i++,c=c.nextElementSibling){const ref=(c.getAttribute('r')||'').slice(0,12).replace(/\d/g,'');const at=ref?[...ref].reduce((a,ch)=>a*26+ch.charCodeAt(0)-64,0)-1:cells.length;if(!(at>=0&&at<=60))continue;while(cells.length<at)cells.push({t:''});const v=kids(c,'v')[0],t=c.getAttribute('t');cells[at]={t:(t==='s'?ss[+(v&&v.textContent)]||'':t==='inlineStr'?c.textContent:v?v.textContent:'').slice(0,400)};}
       const full=cells.filter(c=>c.t.trim());if(!full.length){id++;continue;}rows.push(full.length===1?{cells:full}:{cells,tbl:`x${k}.${id}`});}});return rows;}
 
 /* Pictures: how large it says it is, before the browser unpacks it. */
@@ -6777,16 +6796,17 @@ function picSize(u){const v=new DataView(u.buffer,u.byteOffset,u.length);try{if(
 const breath=()=>new Promise(r=>setTimeout(r));
 const pacer=()=>{let from=performance.now();return ()=>performance.now()-from<30?null:breath().then(()=>{from=performance.now();});};
 /* Make it easy to read: a good size, grey, and with shadows evened out. */
-async function readable(src,turn){const pace=pacer();const w0=src.width,h0=src.height,k=clamp(2800/Math.max(w0,h0),.05,2),side=Math.round(turn/90)%2!==0,w=Math.round(w0*k),h=Math.round(h0*k),c=document.createElement('canvas');c.width=side?h:w;c.height=side?w:h;const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';x.translate(c.width/2,c.height/2);x.rotate(turn*Math.PI/180);x.drawImage(src,-w/2,-h/2,w,h);x.setTransform(1,0,0,1,0,0);
+async function readable(src,turn,crisp){const pace=pacer();const w0=src.width,h0=src.height,k=clamp(2800/Math.max(w0,h0),.05,2),side=Math.round(turn/90)%2!==0,w=Math.round(w0*k),h=Math.round(h0*k),c=document.createElement('canvas');c.width=side?h:w;c.height=side?w:h;const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';x.translate(c.width/2,c.height/2);x.rotate(turn*Math.PI/180);x.drawImage(src,-w/2,-h/2,w,h);x.setTransform(1,0,0,1,0,0);
   const s=document.createElement('canvas');s.width=Math.max(2,Math.round(c.width/40));s.height=Math.max(2,Math.round(c.height/40));const sx=s.getContext('2d',{willReadFrequently:true});sx.imageSmoothingQuality='high';sx.drawImage(c,0,0,s.width,s.height);const B=sx.getImageData(0,0,s.width,s.height).data,im=x.getImageData(0,0,c.width,c.height),D=im.data,W=c.width,H=c.height;let mean=0;const g=new Float32Array(s.width*s.height);for(let i=0;i<g.length;i++){g[i]=.3*B[i*4]+.59*B[i*4+1]+.11*B[i*4+2];mean+=g[i]/g.length;}const dark=mean<105;
-  for(let y=0;y<H;y++){if(y%32===0)await pace();const fy=clamp(y/H*s.height-.5,0,s.height-1.001),y0=fy|0,ty=fy-y0,r=y0*s.width;for(let X=0;X<W;X++){const fx=clamp(X/W*s.width-.5,0,s.width-1.001),x0=fx|0,tx=fx-x0,a=g[r+x0]*(1-tx)+g[r+x0+1]*tx,b=g[r+s.width+x0]*(1-tx)+g[r+s.width+x0+1]*tx;let bg=a*(1-ty)+b*ty;const i=(y*W+X)*4;let v=.3*D[i]+.59*D[i+1]+.11*D[i+2];if(dark){v=255-v;bg=255-bg;}D[i]=D[i+1]=D[i+2]=Math.min(255,v/Math.max(bg,40)*245);}}x.putImageData(im,0,0);return c;}
+  for(let y=0;y<H;y++){if(y%32===0)await pace();const fy=clamp(y/H*s.height-.5,0,s.height-1.001),y0=fy|0,ty=fy-y0,r=y0*s.width;for(let X=0;X<W;X++){const fx=clamp(X/W*s.width-.5,0,s.width-1.001),x0=fx|0,tx=fx-x0,a=g[r+x0]*(1-tx)+g[r+x0+1]*tx,b=g[r+s.width+x0]*(1-tx)+g[r+s.width+x0+1]*tx;let bg=a*(1-ty)+b*ty;const i=(y*W+X)*4;let v=.3*D[i]+.59*D[i+1]+.11*D[i+2];if(dark){v=255-v;bg=255-bg;}v=v/Math.max(bg,40)*245;if(crisp)v=(v-70)*2.1;D[i]=D[i+1]=D[i+2]=clamp(v,0,255);}}x.putImageData(im,0,0);return c;}
 /* How far a page leans, in degrees: turned the right way, its lines of words stand out most from the gaps between them. */
 async function leanOf(c){const pace=pacer();const k=Math.min(1,900/Math.max(c.width,c.height)),s=document.createElement('canvas');s.width=Math.max(2,Math.round(c.width*k));s.height=Math.max(2,Math.round(c.height*k));const x=s.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(c,0,0,s.width,s.height);const D=x.getImageData(0,0,s.width,s.height).data,P=[];
   for(let y=0;y<s.height;y++)for(let X=0;X<s.width;X++){const v=D[(y*s.width+X)*4];if(v<170)P.push(X,y);}if(P.length<200||P.length>s.width*s.height*.8)return 0;const score=a=>{const t=Math.tan(a*Math.PI/180),n=new Float32Array(s.height*2+s.width),o=s.width>>1;for(let i=0;i<P.length;i+=2)n[Math.round(P[i+1]-P[i]*t)+o]++;let q=0;for(let i=1;i<n.length;i++)q+=(n[i]-n[i-1])**2;return q;};
   let best=0,top=score(0)*1.02;for(let a=-10;a<=10;a+=.5){await pace();const v=score(a);if(v>top){top=v;best=a;}}for(let a=best-.4,e=best+.41;a<=e;a+=.1){await pace();const v=score(a);if(v>top){top=v;best=a;}}return best;}
 /* Noise, grass or cloth: light and dark change places far more often than in writing, and reading it would take minutes. */
 function speckled(c){const D=c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,c.width,c.height).data;let flips=0,n=0;for(let y=0;y<c.height;y+=8){let was=D[y*c.width*4]<170;for(let X=1;X<c.width;X++,n++){const is=D[(y*c.width+X)*4]<170;if(is!==was)flips++;was=is;}}return flips/n;}
-const middle=c=>{const p=document.createElement('canvas');p.width=Math.round(c.width/3);p.height=Math.round(c.height/8);p.getContext('2d').drawImage(c,-p.width,-Math.round(c.height*.4));return p;};
+/* The part with the most in it, to try first. */
+function busiest(c){const D=c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,c.width,c.height).data,h=Math.round(c.height/8);let best=0,top=-1;for(let k=0;k<8;k++){let n=0;for(let y=k*h;y<Math.min(c.height,(k+1)*h);y+=8)for(let X=4;X<c.width;X+=4)if((D[(y*c.width+X)*4]<170)!==(D[(y*c.width+X-4)*4]<170))n++;if(n>top){top=n;best=k;}}const p=document.createElement('canvas');p.width=Math.round(c.width*.6);p.height=h;p.getContext('2d').drawImage(c,-Math.round(c.width*.15),-best*h);return p;}
 const clearWords=r=>r.words.filter(w=>w.conf>=60&&w.s.length>2).length;
 /* Rub out the lines of tables, which get read as letters. A line is a dark run much longer than any letter. */
 async function noLines(c){const pace=pacer();const x=c.getContext('2d',{willReadFrequently:true}),W=c.width,H=c.height,im=x.getImageData(0,0,W,H),D=new Uint32Array(im.data.buffer),dark=new Uint8Array(W*H),rub=new Uint8Array(W*H),min=Math.round(Math.max(W,H)*.032);for(let i=0;i<dark.length;i++)dark[i]=(D[i]&255)<190?1:0;
@@ -6796,7 +6816,9 @@ async function noLines(c){const pace=pacer();const x=c.getContext('2d',{willRead
 async function ocrJob(job,say){const lang=partText('ocrLang'),make=await loadPart('ocrRead','ocr/ocr-read.js',()=>window.StageOcr);if(job.stopped)throw bad('stopped');let quiet=0,whole=0,no;const slow=new Promise((_,n)=>{no=n;});slow.catch(()=>{});const calm=()=>{clearTimeout(quiet);quiet=setTimeout(()=>no(bad('slow')),90000);};
   const o=await make({worker:partUrl('ocrWorker','ocr/worker.min.js'),core:lang==null?new URL('ocr/tesseract-core-simd-lstm.wasm.js',location.href).href:'',lang:lang==null?new URL('ocr',location.href).href:'data:;base64,'+lang.trim()+'#'},p=>{calm();say(p);});
   const stop=()=>{clearTimeout(quiet);clearTimeout(whole);no(bad('stopped'));o.stop();};job.stop.push(stop);calm();return {read:c=>{clearTimeout(whole);whole=setTimeout(()=>no(bad('slow')),75000);return Promise.race([o.read(c),slow]);},stop};}
-async function readPicture(ocr,src){let best=null;const from=Date.now();for(const turn of [0,90,270,180]){await breath();let c=await readable(src,turn);await breath();const busy=speckled(c);if(busy>.12)break;if(busy>.045&&clearWords(await ocr.read(middle(c)))<3)continue;/* very busy: try a piece first */const lean=await leanOf(c);if(Math.abs(lean)>.15){await breath();c=await readable(src,turn-lean);}await breath();await noLines(c);const at=Date.now(),r=await ocr.read(c),score=r.conf*Math.min(1,r.words.length/8);if(!best||score>best.score)best={...r,score};if(best.conf>=55&&best.words.length>=4||Date.now()-from>20000||Date.now()-at>6000&&clearWords(r)<3)break;}if(!best)return Object.assign([],{scan:true});const words=best.words.filter(w=>w.conf>=25&&/[\p{L}\p{N}]/u.test(w.s)).map(w=>({...w,s:w.s.replace(/^[|_—–=~‘’“”"'«»•°*.,:;\[\]{}]+(?=.)|(?<=.)[|_—–=~‘’“”«»°*\[\]{}]+$/gu,'')})),hs=words.map(w=>w.h).sort((a,b)=>a-b),k=10/(hs[hs.length>>1]||10);
+/* Grain, and the dots a black-and-white scan makes out of grey, even out when the picture is made smaller. */
+function smooth(src){const k=Math.min(.5,1300/Math.max(src.width,src.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(src.width*k));c.height=Math.max(1,Math.round(src.height*k));const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(src,0,0,c.width,c.height);return c;}
+async function readPicture(ocr,src){let best=null,soft=null;const from=Date.now();for(const turn of [0,90,270,180]){await breath();let c=await readable(src,turn);await breath();let busy=speckled(c);const raw=busy;let calm=null;if(busy>.02){soft=soft||smooth(src);const s=await readable(soft,turn,true);await breath();const b=speckled(s);if(b<busy/2){c=s;busy=b;calm=soft;}}if(busy>.12)break;if(raw>.045){const t=await ocr.read(busiest(c)),n=clearWords(t);if(n<3||n<t.words.length*.35)continue;} /* very busy: try a piece first */const lean=await leanOf(c);if(Math.abs(lean)>.15){await breath();c=await readable(calm||src,turn-lean,!!calm);}await breath();await noLines(c);const at=Date.now(),r=await ocr.read(c),score=r.conf*Math.min(1,r.words.length/8);if(!best||score>best.score)best={...r,score};if(best.conf>=55&&best.words.length>=4||Date.now()-from>20000||Date.now()-at>6000&&clearWords(r)<3)break;}if(!best)return Object.assign([],{scan:true});const words=best.words.filter(w=>w.conf>=25&&/[\p{L}\p{N}]/u.test(w.s)).map(w=>({...w,s:w.s.replace(/^[|_—–=~‘’“”"'«»•°*.,:;\[\]{}]+(?=.)|(?<=.)[|_—–=~‘’“”«»°*\[\]{}]+$/gu,'')})),hs=words.map(w=>w.h).sort((a,b)=>a-b),k=10/(hs[hs.length>>1]||10);
   const page=words.map(w=>({s:w.s,x:w.x*k,y:w.y*k,w:w.w*k,h:w.h*k,conf:w.conf}));page.scan=true;return page;}
 
 async function readRiderFile(file,job,say){const n=file.name.toLowerCase(),sig=String.fromCharCode(...new Uint8Array(await file.slice(0,5).arrayBuffer()));tagsLeft=LIMIT.tags;
@@ -6813,7 +6835,7 @@ async function readRiderFile(file,job,say){const n=file.name.toLowerCase(),sig=S
   throw bad(/\.(doc|rtf|pages|odt|xls|numbers)$/.test(n)?'old':'kind');}
 const WHY={old:'StageM can’t open that kind of file. Save it as a PDF, Word (.docx) or Excel (.xlsx) file and choose it again.',kind:'StageM can’t open that kind of file. Use a PDF, Word (.docx), Excel (.xlsx), CSV or text file, or a photo.',big:'That file is too large to open.',
   part:'The part of StageM that reads this kind of file did not load. Connect to the internet, reload the page and try again.',slow:'That file took too long to read, so StageM stopped. Try a smaller file, or only the pages you need.',password:'That PDF has a password. Save a copy without one and choose it again.',empty:'That PDF has no words in it.',
-  blurry:'StageM couldn’t read the words in that picture. Try a sharper, straighter photo in good light, or fill it in step by step instead.',heic:'This browser can’t open iPhone HEIC photos. Save the photo as a JPEG, or take a screenshot of it, and choose that.'};
+  blurry:'StageM couldn’t read the words in that picture. Try a sharper, straighter photo in good light, a scan in grey or color instead of black and white, or fill it in step by step instead.',heic:'This browser can’t open iPhone HEIC photos. Save the photo as a JPEG, or take a screenshot of it, and choose that.'};
 let rpJob=null;
 function stopRider(){if(!rpJob)return;const j=rpJob;rpJob=null;j.stopped=true;clearInterval(j.watch);for(const f of j.stop)f();}
 async function takeRider(file){stopRider();const msg=$('#rpMsg'),job=rpJob={stop:[],stopped:false},say=(t,no)=>{if(job.stopped||!msg)return;msg.textContent=t;msg.classList.toggle('bad',!!no);};if(file.size>LIMIT.file){say(WHY.big,true);stopRider();return;}say('Reading '+file.name+'…');
@@ -6891,7 +6913,7 @@ function formFromFields(F){const names=Object.keys(F);if(!names.includes('contac
   for(const k in f)if(Array.isArray(f[k]))f[k]=f[k].filter(filled);f.need={on:NEEDS.filter(([,,L])=>L.some(x=>names.some(n=>n.startsWith(x+'_')))).map(n=>n[0]).join(','),ch:String(Math.max(8,names.filter(n=>/^inputs_\d+_source$/.test(n)).length))};return f;}
 
 /* o: {form: the answers, if it came from our own form; own: made from our template; wiz, scan, cut} */
-function foundRider(R,name,o){for(const i of R.items)if(!Object.hasOwn(BUILTIN,i.base))i.base='block';if(R.items.length)return reviewRider(R,name,o);const m=$('#rpMsg'),t=o.own?'That rider is still blank. Fill in some gear, save it and choose it again.':'No gear was found in that. Check it’s a tech rider, or fill in the rider step by step instead.';if(m){m.textContent=t;m.classList.add('bad');}else toast('Add some gear first.');}
+function foundRider(R,name,o){for(const i of R.items)if(!Object.hasOwn(BUILTIN,i.base))i.base='block';if(R.items.length||R.left.length&&!o.own)return reviewRider(R,name,o);const m=$('#rpMsg'),t=o.own?'That rider is still blank. Fill in some gear, save it and choose it again.':'No gear was found in that. Check it’s a tech rider, or fill in the rider step by step instead.';if(m){m.textContent=t;m.classList.add('bad');}else toast('Add some gear first.');}
 
 /* ---------- Start ---------- */
 function openRiderPalette(){const f=loadForm(),used=formUsed(f),N=riderNames().filter(n=>Object.values(gearDb.items).some(g=>g.rider===n));
@@ -6958,8 +6980,8 @@ function reviewRider(R,name,o){const form=o.form;const items=R.items.map(i=>({..
     <select data-f="base" aria-label="Looks like">${n<40?kinds(i.base):selOpts([[i.base,BUILTIN[i.base].name]],i.base)}</select><input type="number" data-f="qty" min="1" max="200" value="${i.qty}" aria-label="How many"></div>`;
   const total=()=>items.filter(i=>i.on).length;
   const draw=()=>{const keepName=$('#rvName')?$('#rvName').value:title,info=$('#rvInfo')?$('#rvInfo').checked:true;let h='';const look=i=>i.state==='check';for(const s of ['look',...Object.keys(RiderRead.SECTS)]){const L=items.map((i,n)=>[i,n]).filter(([i])=>s==='look'?look(i):i.sect===s&&!look(i));if(L.length)h+=`<h4>${s==='look'?'Have a look at these first':RiderRead.SECTS[s]}</h4><div class="flist">${L.map(([i,n])=>row(i,n)).join('')}</div>`;}
-    openModal('Check the gear',`<p class="note">Found ${items.length} item${items.length===1?'':'s'}.${check?` <b>${check} need${check===1?'s':''} a look.</b>`:''}${out?` ${out} ${out===1?'is':'are'} unticked, with the reason below ${out===1?'it':'each'}.`:''} Untick anything you don’t want, and change what it looks like if the icon is wrong.</p>${o.own?'':`<p class="rvwarn">${o.scan?'<b>StageM read this from a picture</b>, so check the spelling, channels and counts.':'<b>This rider wasn’t made with StageM’s form</b>, so some things may be missing or wrong. Check it before you save.'} The step-by-step questions or StageM’s fillable PDF give the cleanest result.</p>`}${o.cut||R.cut?'<p class="rvwarn"><b>This is a very long file</b>, so StageM only read the first part.</p>':''}<div class="field"><label for="rvName">Name of this palette</label><input type="text" id="rvName" maxlength="60" value="${esc(keepName)}"></div>${h}
-      ${left.length?`<details class="rppaste"><summary>${left.length} line${left.length===1?'':'s'} StageM didn’t recognise</summary><div class="flist">${left.map((t,n)=>`<div class="fleft"><span>${esc(t)}</span><button class="btn" type="button" data-left="${n}">Add</button></div>`).join('')}</div></details>`:''}
+    openModal('Check the gear',`<p class="note">Found ${items.length} item${items.length===1?'':'s'}.${check?` <b>${check} need${check===1?'s':''} a look.</b>`:''}${out?` ${out} ${out===1?'is':'are'} unticked, with the reason below ${out===1?'it':'each'}.`:''} Untick anything you don’t want, and change what it looks like if the icon is wrong.${left.length?` StageM didn’t recognise ${left.length} line${left.length===1?'':'s'}: see the bottom of the list.`:''}</p>${o.own?'':`<p class="rvwarn">${o.scan?'<b>StageM read this from a picture</b>, so check the spelling, channels and counts.':'<b>This rider wasn’t made with StageM’s form</b>, so some things may be missing or wrong. Check it before you save.'} The step-by-step questions or StageM’s fillable PDF give the cleanest result.</p>`}${o.cut||R.cut?'<p class="rvwarn"><b>This is a very long file</b>, so StageM only read the first part.</p>':''}<div class="field"><label for="rvName">Name of this palette</label><input type="text" id="rvName" maxlength="60" value="${esc(keepName)}"></div>${h}
+      ${left.length?`<details class="rppaste"${items.length?'':' open'}><summary>${left.length} line${left.length===1?'':'s'} StageM didn’t recognise</summary><div class="flist">${left.map((t,n)=>`<div class="fleft"><span>${esc(t)}</span><button class="btn" type="button" data-left="${n}">Add</button></div>`).join('')}</div></details>`:''}
       ${hasInfo?`<label class="check"><input type="checkbox" id="rvInfo" ${info?'checked':''}> Also put the contacts and notes in this plot’s tech rider, where it’s still empty</label>`:''}
       <div class="wfoot"><button class="btn" type="button" id="rvBack">Back</button>${form&&!o.wiz?'<button class="btn" type="button" id="rvWiz">Edit in the wizard</button>':''}<span class="spacer"></span><button class="btn primary" type="button" id="rvSave"></button></div>`);$('.modal').classList.add('wide');bind();fill();};
   const count=()=>{const n=total(),b=$('#rvSave');b.textContent=`Make palette (${n})`;b.disabled=!n;};
@@ -7528,7 +7550,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='F1')return;e.preventDefault(
 
 /* ---------- Settings, splash and updates ----------
    The web version (renderer/web.js) keeps an offline copy and asks the site which version is newest. */
-const VERSION='1.5.4',BETA='yes'==='yes',WEB=window.mspWeb||null,SITE='https://mastersymp.github.io/msp-stage-m/',LS_PREFS='msp.stagem.prefs.v1';
+const VERSION='1.5.5',BETA='yes'==='yes',WEB=window.mspWeb||null,SITE='https://mastersymp.github.io/msp-stage-m/',LS_PREFS='msp.stagem.prefs.v1';
 const prefs=Object.assign({splash:true,checkUpdates:true,skip:'',installed:false},(()=>{try{return JSON.parse(lsGet(LS_PREFS)||'{}');}catch(e){return {};}})());
 const BETATAG='<span class="betatag">Beta</span>';
 const savePrefs=()=>lsSet(LS_PREFS,JSON.stringify(prefs));
