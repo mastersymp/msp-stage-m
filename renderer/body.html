@@ -39,6 +39,7 @@
         <button type="button" data-v="front" aria-pressed="false">Audience 2D</button>
         <button type="button" data-v="a3" aria-pressed="false">Audience 3D</button>
         <button type="button" data-v="m3" aria-pressed="false">3D model</button>
+        <button type="button" data-v="photo" aria-pressed="false">Photo</button>
         <button type="button" data-v="rider" aria-pressed="false">Tech rider</button>
       </div>
       <div class="viewctl" id="viewCtl"></div>
@@ -46,6 +47,7 @@
     <div class="sheetwrap" id="sheetwrap">
       <svg id="svg" xmlns="http://www.w3.org/2000/svg" role="application" aria-label="Stage plot drawing"></svg>
       <div id="v3host" class="v3host" hidden><p id="v3msg" class="v3msg" hidden>This browser could not start 3D graphics (WebGL). Try Chrome, Edge, Firefox or Safari with hardware acceleration switched on. The 2D views still work.</p></div>
+      <div id="photoHost" class="photohost" hidden><div class="phbox" hidden><img alt="Photo of the stage" draggable="false"><i class="phdim"></i><canvas></canvas><svg xmlns="http://www.w3.org/2000/svg" role="application" aria-label="Lights on the photo"></svg></div><div class="phempty"></div><div class="phloupe" hidden></div><div class="phwalk" hidden></div></div>
       <div id="rider" class="rider" hidden></div>
       <div class="hint" id="hint">Click gear to add it. Drag to move. Drag empty space to pan, scroll to zoom. <span class="kbd">R</span> rotates, <span class="kbd">Del</span> removes.</div>
       <div class="zoom">

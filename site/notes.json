@@ -1,4 +1,13 @@
 {
+  "v1.1.0": {
+    "date": "2026-12-23",
+    "notes": [
+      "Photo view: line your plot up on a photo of the real stage, then place lights and trusses where they really hang",
+      "Place lights one tap at a time, or drag them on the photo",
+      "Bring lights in from MSP StageQ and send their positions back",
+      "Save the photo with your plot drawn on it"
+    ]
+  },
   "v1.0.0": {
     "date": "2026-12-23",
     "notes": [

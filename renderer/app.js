@@ -324,7 +324,7 @@ function afterHist(){if(selId&&!plot.items.find(i=>i.id===selId))selId=null;lsSe
 function updateUndo(){$('#undoBtn').disabled=hist.length<2;$('#redoBtn').disabled=!fut.length;}
 function setPlot(p,keepView){plot=normalize(p);renderPalette();selId=null;hist=[snapshot()];fut=[];renderAll();if(!keepView)fit();lsSet(LS_KEY,snapshot());updateUndo();}
 function normalize(p){const b=blankPlot(p.venue||'indoor');const out=Object.assign(b,p);out.stage=Object.assign(b.stage,p.stage||{});out.env=Object.assign(blankPlot(out.venue).env,p.env||{});out.grid=Object.assign({show:true,size:1,snap:.1},p.grid||{});out.view=Object.assign(blankPlot(out.venue).view,{labelSize:.18},p.view||{});out.look=Object.assign(blankPlot(out.venue).look,p.look||{});out.cam=Object.assign({x:null,y:null,eye:null},p.cam||{});adoptGear(p.gear);
-  out.items=(p.items||[]).filter(i=>TYPES[i.t]).map(i=>safeItem(Object.assign(mk(i.t,0,0),i)));if(!/^[\w-]{1,40}$/.test(out.id||''))out.id=uid();return safePlot(out);}
+  out.items=(p.items||[]).filter(i=>TYPES[i.t]).map(i=>safeItem(Object.assign(mk(i.t,0,0),i)));if(!/^[\w-]{1,40}$/.test(out.id||''))out.id=uid();return cleanPhoto(safePlot(out));}
 function sel(){return plot.items.find(i=>i.id===selId)||null;}
 const U=()=>plot.units==='ft'?3.28084:1;
 const fmtLen=m=>{const v=m*U();return (Math.round(v*10)/10)+' '+plot.units;};
@@ -418,11 +418,11 @@ function selSVG(it){
 /* ---------- Rendering ---------- */
 const svg=$('#svg');
 let raf=0;function renderSheet(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;draw();});}
-function draw(){if(mode==='rider')return;if(mode==='3d'){calcHeights();view3d();return;}svg.setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h}`);svg.innerHTML=mode==='front'?frontSVG(true):worldSVG(true);}
+function draw(){if(mode==='rider')return;if(mode==='photo'){renderPhoto();return;}if(mode==='3d'){calcHeights();view3d();return;}svg.setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h}`);svg.innerHTML=mode==='front'?frontSVG(true):worldSVG(true);}
 function renderAll(){renderSheet();renderHeader();renderLists();renderInspector();syncViewbar();if(mode==='rider')renderRider();}
-function fit(){if(mode==='3d'){V3&&V3.reset();return;}if(mode==='rider')return;const B=mode==='front'?frontBounds():worldBounds();const pad=.6;let w=(B.x1-B.x0+2*pad)*100,h=(B.y1-B.y0+2*pad)*100;const cw=svg.clientWidth||800,chh=svg.clientHeight||500;const ar=cw/chh;
+function fit(){if(mode==='3d'){V3&&V3.reset();return;}if(mode==='photo'){phFitView();return;}if(mode==='rider')return;const B=mode==='front'?frontBounds():worldBounds();const pad=.6;let w=(B.x1-B.x0+2*pad)*100,h=(B.y1-B.y0+2*pad)*100;const cw=svg.clientWidth||800,chh=svg.clientHeight||500;const ar=cw/chh;
   let x=(B.x0-pad)*100,y=(B.y0-pad)*100;if(w/h>ar){const nh=w/ar;y-=(nh-h)/2;h=nh;}else{const nw=h*ar;x-=(nw-w)/2;w=nw;}vb={x,y,w,h};renderSheet();}
-function zoomAt(f,px,py){if(mode==='3d'){V3&&V3.dolly(1/f);return;}const cw=svg.clientWidth,chh=svg.clientHeight;if(px==null){px=cw/2;py=chh/2;}const wx=vb.x+px/cw*vb.w,wy=vb.y+py/chh*vb.h;
+function zoomAt(f,px,py){if(mode==='photo'){phZoom(f,px,py);return;}if(mode==='3d'){V3&&V3.dolly(1/f);return;}const cw=svg.clientWidth,chh=svg.clientHeight;if(px==null){px=cw/2;py=chh/2;}const wx=vb.x+px/cw*vb.w,wy=vb.y+py/chh*vb.h;
   const nw=clamp(vb.w/f,150,40000);const r=nw/vb.w;vb={x:wx-(wx-vb.x)*r,y:wy-(wy-vb.y)*r,w:nw,h:vb.h*r};renderSheet();}
 function toWorld(ev){const r=svg.getBoundingClientRect();return {x:(vb.x+(ev.clientX-r.left)/r.width*vb.w)/100,y:(vb.y+(ev.clientY-r.top)/r.height*vb.h)/100};}
 new ResizeObserver(()=>{const cw=svg.clientWidth,chh=svg.clientHeight;if(!cw||!chh)return;const ar=cw/chh;const cx=vb.x+vb.w/2,cy=vb.y+vb.h/2;const h=vb.w/ar;vb={x:vb.x,y:cy-h/2,w:vb.w,h};renderSheet();}).observe(svg);
@@ -666,8 +666,8 @@ async function composeCanvas(view,withList,plotW){view=view||'plan';plotW=plotW|
   return cv;}
 function exportCSV(){const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';let t='Ch,Source,Type,Stand / mount,48V,Notes\n'+inputRows().map(i=>[i.ch,i.label,TYPES[i.t].name,i.stand,i.p48?'48V':'',i.notes].map(q).join(',')).join('\n');
   const m=monRows();if(m.length)t+='\n\nMix,Monitor,Type,Notes\n'+m.map(i=>[i.mix,i.label,TYPES[i.t].name,i.notes].map(q).join(',')).join('\n');offer(fileBase()+'-inputs.csv','\ufeff'+t);}
-function exportJSON(){offer(fileBase()+'.json',JSON.stringify(plot,null,1));}
-$('#importFile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const p=JSON.parse(r.result);if(!p||!Array.isArray(p.items))throw 0;p.id=p.id||uid();setPlot(p);lastSaved='';dirty=true;updateStatus();toast('Opened '+(p.name||'plot')+'. Save it to add it to the library.');}catch(err){toast('That file is not an MSP StageM plot.');}};r.readAsText(f);e.target.value='';});
+function exportJSON(){const src=plot.photo&&phSrc();offer(fileBase()+'.json',JSON.stringify(src?Object.assign({},plot,{photoData:src}):plot,null,1));}
+$('#importFile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const p=JSON.parse(r.result);if(!p||!Array.isArray(p.items))throw 0;p.id=p.id||uid();const pd=p.photoData;delete p.photoData;if(p.photo&&typeof p.photo==='object'&&phReal(pd)){p.photo.id=uid()+uid();phSave(p.photo.id,pd);}setPlot(p);lastSaved='';dirty=true;updateStatus();toast('Opened '+(p.name||'plot')+'. Save it to add it to the library.');}catch(err){toast('That file is not an MSP StageM plot.');}};r.readAsText(f);e.target.value='';});
 
 /* ---------- Heights, shapes and lighting geometry (metres; z = height above the audience floor) ---------- */
 function parseLen(v,dflt){
@@ -897,7 +897,7 @@ function frontSVG(withSel){
 let V3=null,v3v='seat',v3fail=false;
 const HINTS={plan:'Click gear to add it. Drag to move. Drag empty space to pan, scroll to zoom. <span class="kbd">R</span> rotates, <span class="kbd">Del</span> removes.',
   front:'Seen straight on from the house. Drag sideways to move. Drag hanging gear up or down to set its height.',
-  '3d':'',rider:''};
+  '3d':'',rider:'',photo:''};
 const HINT3={seat:'Drag to look around, scroll to zoom. Arrow keys move your seat, or drag the eye marker in the Top view.',back:'Drag to look around, scroll to zoom.',performer:'What the performers see. Drag to look around.',orbit:'Drag to turn, scroll to zoom, Shift+drag to slide. Click an item to select it, then drag it to move it.'};
 const API3={get plot(){return plot;},TYPES,HZ:()=>HZ,zOf,walkZ,toPlan,seatFlip,isHung,isLight,isRig,lightPos,beamEnd,gel,lum,stagePoly,roomPoly,SB,stageH,ceilH,polyBounds,polyArea,offsetPoly,stepRect,stepZ,audTop,rakeZ,seatPos,eyeH,pip,FLAT};
 function ensure3d(){if(V3||v3fail)return V3;try{V3=window.StageView3D.create($('#v3host'),{
@@ -910,11 +910,12 @@ function ensure3d(){if(V3||v3fail)return V3;try{V3=window.StageView3D.create($('
 function view3d(){if(!ensure3d()){$('#v3msg').hidden=false;return;}V3.update(API3,selId);}
 function setMode(m,v){if(mode==='plan'||mode==='front')vbs[mode]=vb;if(shapeEdit&&m!=='plan'){shapeEdit=null;ptSel=-1;}
   mode=m;if(m==='3d'){v3v=v||v3v;}const two=m==='plan'||m==='front';
-  svg.style.display=two?'':'none';$('#v3host').hidden=m!=='3d';$('#rider').hidden=m!=='rider';$('.zoom').hidden=m==='rider';
+  svg.style.display=two?'':'none';$('#v3host').hidden=m!=='3d';$('#photoHost').hidden=m!=='photo';if(m!=='photo')PH.walk=null;$('#rider').hidden=m!=='rider';$('.zoom').hidden=m==='rider';
   $('#hint').hidden=m==='rider';$('#hint').innerHTML=m==='3d'?(HINT3[v3v]||HINT3.orbit):HINTS[m];$('#hint').classList.toggle('dark',m==='3d');
   if(two){if(vbs[m]){vb=vbs[m];const cw=svg.clientWidth,ch=svg.clientHeight;if(cw&&ch){const h=vb.w/(cw/ch);vb={...vb,y:vb.y+(vb.h-h)/2,h};}renderSheet();}else fit();}
   if(m==='3d'){ensure3d();if(V3){V3.setView(v3v);V3.size();}renderSheet();}
-  syncViewbar();if(m==='rider'){inspTab='plot';renderRider();}showInspTab(inspTab);}
+  if(m==='photo')fit();
+  syncViewbar();$('#tabPlot').textContent=m==='rider'?'Rider details':'Plot settings';if(m==='rider'){inspTab='plot';renderRider();}showInspTab(inspTab);}
 function syncViewbar(){const aud=['seat','back','performer'].includes(v3v);const k=mode==='3d'?(aud?'a3':'m3'):mode;
   document.querySelectorAll('#viewSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===k));
   const V=plot.view;let h='';const c=(id,l,on)=>`<label class="check"><input type="checkbox" data-vk="${id}" ${on?'checked':''}> ${l}</label>`;
@@ -923,6 +924,7 @@ function syncViewbar(){const aud=['seat','back','performer'].includes(v3v);const
     h=`<div class="seg sm" role="group" aria-label="Camera">${vs.map(([a,l])=>`<button type="button" data-cam="${a}" aria-pressed="${v3v===a}">${l}</button>`).join('')}</div>`+
     `<label class="slide">${plot.venue==='outdoor'?'Daylight':'House lights'}<input type="range" data-vr="house" min="0" max="100" value="${V.house}"></label><label class="slide">Haze<input type="range" data-vr="haze" min="0" max="100" value="${V.haze}"></label>`+c('beams','Beams',V.beams)+c('crowd','Audience',V.crowd)+c('tags','Names',V.tags);
     if(!lights().length)h+=`<button class="btn" type="button" id="vbRig">Add example lights</button>`;}
+  else if(mode==='photo')h=photoBar();
   else if(mode==='rider')h=`<div class="group"><button class="btn" type="button" data-rx="pdf">PDF</button><button class="btn" type="button" data-rx="docx">Word</button><button class="btn" type="button" data-rx="print">Print</button><button class="btn" type="button" data-rx="copy">Copy text</button></div>`;
   $('#viewCtl').innerHTML=h;}
 $('#viewSeg').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;const v=b.dataset.v;if(v==='a3')setMode('3d','seat');else if(v==='m3')setMode('3d','orbit');else setMode(v);});
@@ -959,6 +961,7 @@ $('#autoLx').onclick=()=>{const n=patchLights();if(!n){toast('Every light alread
 /* ---------- Plot settings: stage, room, surroundings ---------- */
 function plotSettings(body,f){
   if(mode==='rider'){riderForm(body);return;}
+  if(mode==='photo'){photoForm(body);return;}
   const p=plot,s=p.stage,e=p.env,K=p.look,o=p.venue==='outdoor',b=SB();
   const colr=(k,label,def)=>`<div class="colr"><input type="color" id="k_${k}" value="${esc(K[k]||def)}"><label for="k_${k}">${label}</label>${K[k]?`<button type="button" class="lnk" data-kr="${k}">Reset</button>`:''}</div>`;
   const TX=[['plain','Plain'],['wood','Wood boards'],['carpet','Carpet'],['tiles','Tiles'],['check','Checkered']];
@@ -999,7 +1002,7 @@ function plotSettings(body,f){
   L('eSur','surround',e);L('eBeh','behind',e);L('eAud','audience',e,1);L('eCeil','ceil',e,1);L('eRake','rake',e);B('eAudL',el=>{e.audienceLabel=el.value;});
   B('eCan',el=>{e.canopy=el.checked;},'change');B('eWalls',el=>{e.walls=el.checked;},'change');B('eWind',el=>{e.wind=el.value;},'change');B('eSun',el=>{e.sun=el.value;},'change');B('eLight',el=>{e.light=el.value;},'change');
   for(const k of ['deck','step','wall','back','aud','ground'])B('k_'+k,el=>{K[k]=el.value;});for(const k of ['deckTex','audTex'])B('k_'+k,el=>{K[k]=el.value;},'change');body.querySelectorAll('[data-kr]').forEach(x=>x.onclick=()=>{K[x.dataset.kr]='';commit();renderAll();});
-  $('#tabPlot').textContent='Plot settings';const cam=(id,k)=>B(id,el=>{const v=parseFloat(el.value);if(isNaN(v))return;const q=seatPos();p.cam.x=q.x;p.cam.y=q.y;p.cam[k]=r2(v/f);});cam('cX','x');cam('cY','y');cam('cE','eye');
+  const cam=(id,k)=>B(id,el=>{const v=parseFloat(el.value);if(isNaN(v))return;const q=seatPos();p.cam.x=q.x;p.cam.y=q.y;p.cam[k]=r2(v/f);});cam('cX','x');cam('cY','y');cam('cE','eye');
   $('#pRig').onclick=addRig;
   B('pUnits',el=>{p.units=el.value;},'change');B('vLbl',el=>{const v=parseFloat(el.value);if(v>=4&&v<=200)p.view.labelSize=v/100;});
   L('gSize','size',p.grid);L('gSnap','snap',p.grid);B('gShow',el=>{p.grid.show=el.checked;},'change');B('vDims',el=>{p.view.dims=el.checked;},'change');B('vTitle',el=>{p.view.titleBlock=el.checked;},'change');
@@ -1090,7 +1093,7 @@ function riderForm(body){const r=rider();
   const rows=(key,cols)=>`<div class="rrows" data-list="${key}">${r[key].map((x,i)=>`<div class="rrow ${key}">${cols.map(([k,l])=>`<input type="text" data-i="${i}" data-k="${k}" value="${esc(x[k])}" placeholder="${l}" aria-label="${l}">`).join('')}<button type="button" class="lnk" data-rm="${i}" aria-label="Remove row">✕</button></div>`).join('')}<button type="button" class="lnk" data-ad="1">+ Add row</button></div>`;
   let h=`<div class="form"><p class="note">Lists, counts and drawings come straight from the plot and update with it. Add your own words below; empty parts are left out of the rider.</p>${txt('rAct','Artist, band or production',r.act,plot.name)}<div class="row2">${txt('rVer','Version',r.version,'e.g. v2, March')}<div class="field"><label for="rPaper">Paper</label><select id="rPaper">${selOpts(Object.entries(PAPERS).map(([k,v])=>[k,v[0]]),r.paper)}</select></div></div>${chk('rLogo','Show the MSP logo',r.logo)}`;
   for(const [k,name,ph] of SECT){h+=`<div class="rsec"><label class="check"><input type="checkbox" data-on="${k}" ${r.off[k]?'':'checked'}> <b>${name}</b></label>`;if(!r.off[k]){if(k==='contacts')h+=rows('contacts',[['role','Role'],['name','Name'],['phone','Phone'],['email','Email']]);else if(k==='sched')h+=rows('sched',[['time','Time'],['what','What']]);else if(k==='plot')h+=[['plan','Top (2D)'],['front','Audience (2D)'],['seat','Audience (3D)'],['orbit','3D overview']].map(([a,l])=>`<label class="check"><input type="checkbox" data-view="${a}" ${r.views[a]?'checked':''}> ${l}</label>`).join('');else h+=`<textarea data-txt="${k}" placeholder="${esc(ph||'')}" aria-label="${name} notes">${esc(r.text[k]||'')}</textarea>`;}h+='</div>';}
-  $('#tabPlot').textContent='Rider details';body.innerHTML=h+'</div>';const again=()=>{commit();renderRider();};
+  body.innerHTML=h+'</div>';const again=()=>{commit();renderRider();};
   $('#rAct').oninput=e=>{r.act=e.target.value;soonRider();};$('#rVer').oninput=e=>{r.version=e.target.value;soonRider();};$('#rAct').onchange=$('#rVer').onchange=()=>commit();$('#rPaper').onchange=e=>{r.paper=e.target.value;again();};$('#rLogo').onchange=e=>{r.logo=e.target.checked;again();};
   body.querySelectorAll('[data-on]').forEach(x=>x.onchange=()=>{r.off[x.dataset.on]=!x.checked;again();riderForm(body);});body.querySelectorAll('[data-view]').forEach(x=>x.onchange=()=>{r.views[x.dataset.view]=x.checked;again();});
   body.querySelectorAll('[data-txt]').forEach(x=>{x.oninput=()=>{r.text[x.dataset.txt]=x.value;soonRider();};x.onchange=()=>commit();});
@@ -1098,7 +1101,7 @@ function riderForm(body){const r=rider();
 let riderT=0;const soonRider=()=>{clearTimeout(riderT);riderT=setTimeout(renderRider,250);};
 function riderHTML(imgs){const r=rider(),h=riderHead();let s=`<header>${r.logo?`<img class="rlogo" src="${$('#logoFull').src}" alt="Mastersym Productions">`:''}<div><h1>${esc(h.title)}</h1><p>${esc(h.sub)}</p></div></header><i class="strip"></i>`;
   for(const S of riderDoc()){s+=`<section><h2>${esc(S.name)}</h2>`;for(const B of S.blocks){if(B.t==='p')s+=`<p>${esc(B.text).replace(/\n/g,'<br>')}</p>`;else if(B.t==='kv')s+=`<table class="kv">${B.rows.map(x=>`<tr><th>${esc(x[0])}</th><td>${esc(x[1])}</td></tr>`).join('')}</table>`;else if(B.t==='table')s+=`<table><thead><tr>${B.head.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${B.rows.map(q=>`<tr>${q.map(c=>`<td>${/^#[0-9a-f]{6}$/i.test(c)?`<i class="chip" style="background:${c}"></i>`:''}${esc(colName(c))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;else if(B.t==='img'&&imgs[B.view])s+=`<figure><img src="${imgs[B.view]}" alt="${esc(B.cap)}"><figcaption>${esc(B.cap)}</figcaption></figure>`;}s+='</section>';}return s;}
-async function viewCanvas(v,w){if(v==='plan'||v==='front')return composeCanvas(v,false,w||2000);if(!ensure3d())return null;calcHeights();V3.update(API3,null);const W=w||1800,c=V3.snap(v,W,Math.round(W*9/16));V3.select(selId);return c;}
+async function viewCanvas(v,w){if(v==='photo')return photoCanvas(w);if(v==='plan'||v==='front')return composeCanvas(v,false,w||2000);if(!ensure3d())return null;calcHeights();V3.update(API3,null);const W=w||1800,c=V3.snap(v,W,Math.round(W*9/16));V3.select(selId);return c;}
 async function riderImgs(w){const r=rider(),o={};if(!r.off.plot)for(const k of ['plan','front','seat','orbit'])if(r.views[k]){const c=await viewCanvas(k,w);if(c)o[k]=c;}return o;}
 let riderSeq=0;async function renderRider(){if(mode!=='rider')return;const n=++riderSeq;const el=$('#rider');if(!el.innerHTML)el.innerHTML='<div class="paper"><p>Building the rider…</p></div>';const c=await riderImgs(1200);if(n!==riderSeq)return;const im={};for(const k in c)im[k]=c[k].toDataURL('image/jpeg',.85);el.innerHTML=`<div class="paper">${riderHTML(im)}</div>`;}
 function riderText(){const h=riderHead();let t=h.title+'\n'+h.sub+'\n';for(const S of riderDoc()){t+='\n'+S.name.toUpperCase()+'\n';for(const B of S.blocks){if(B.t==='p')t+=B.text+'\n';else if(B.t==='kv')t+=B.rows.map(x=>x[0]+': '+x[1]).join('\n')+'\n';else if(B.t==='table')t+=B.head.join('\t')+'\n'+B.rows.map(r=>r.map(colName).join('\t')).join('\n')+'\n';else if(B.t==='img')t+='['+B.cap+']\n';}}return t;}
@@ -1144,19 +1147,21 @@ $('#exportBtn').onclick=()=>{const b=(a,l)=>`<button class="btn" type="button" d
   openModal('Export',`<div class="row3"><div class="field"><label for="xPaper">Paper for PDFs</label><select id="xPaper">${selOpts(Object.entries(PAPERS).map(([k,v])=>[k,v[0]]),xo.paper=rider().paper)}</select></div><div class="field"><label for="xPx">Image size</label><select id="xPx">${selOpts([[1600,'Small (1600 px)'],[2400,'Medium (2400 px)'],[4800,'Large (4800 px)']],xo.px)}</select></div><label class="check xl"><input type="checkbox" id="xList" ${xo.lists?'checked':''}> Lists beside the top view</label></div>
   <h4>Everything</h4>${row('Full pack','All four views, then the input, monitor and lighting lists',b('pack','PDF'))}${row('Tech rider','Filled in from the plot',b('r-pdf','PDF')+b('r-docx','Word')+b('r-txt','Text')+b('r-print','Print'))}
   <h4>Views</h4>${[['plan','Top (2D)','Seen from above'],['front','Audience (2D)','Front elevation, to scale'],['seat','Audience (3D)','From the seat you picked'],['orbit','3D model','Overview']].map(([k,n,s])=>row(n,s,b(k+'-png','PNG')+b(k+'-jpg','JPG')+b(k+'-pdf','PDF')+(k==='plan'||k==='front'?b(k+'-svg','SVG'):k==='orbit'?b('glb','3D file (GLB)'):''))).join('')}
+  ${plot.photo&&phSrc()?row('On your photo','Lights drawn on the photo of the real stage',b('photo-png','PNG')+b('photo-jpg','JPG')+b('photo-pdf','PDF')):''}
+  <h4>MSP StageQ</h4>${row('Lights for StageQ','Positions, trusses and DMX addresses',b('sq-out','StageQ file…')+b('sq-in','Bring in lights…'))}
   <h4>Lists</h4>${row('Inputs and monitors','',b('csv','CSV')+b('copy','Copy'))}${row('Lighting and DMX','',b('lxcsv','CSV'))}${row('Gear count','Everything on the plot, counted',b('count','CSV'))}
   <h4>Files</h4>${row('Plot file','To reopen or send to someone',b('json','JSON')+b('import','Open a plot file…'))}`);$('.modal').classList.add('wide');
   $('#xPaper').onchange=e=>{xo.paper=rider().paper=e.target.value;commit();if(mode==='rider')renderInspector();};$('#xPx').onchange=e=>xo.px=+e.target.value;$('#xList').onchange=e=>xo.lists=e.target.checked;
   $('#mBody').addEventListener('click',e=>{const t=e.target.closest('[data-x]');if(t)doExport(t.dataset.x,t);});};
 async function doExport(k,btn){const f=fileBase();if(btn)btn.disabled=true;
-  try{if(k.startsWith('r-'))return await riderOut(k.slice(2));if(k==='csv')return exportCSV();if(k==='json')return exportJSON();if(k==='import'){$('#importFile').click();return;}if(k==='copy')return copyText(listText(),'Lists copied. Paste them into a message or sheet.');
+  try{if(k==='sq-out')return await sqSend();if(k==='sq-in')return sqOpen();if(k.startsWith('r-'))return await riderOut(k.slice(2));if(k==='csv')return exportCSV();if(k==='json')return exportJSON();if(k==='import'){$('#importFile').click();return;}if(k==='copy')return copyText(listText(),'Lists copied. Paste them into a message or sheet.');
     if(k==='lxcsv')return offer(f+'-lighting.csv','\ufeff'+[LXH,...lxRows().map(lxCells)].map(r=>r.map(csvq).join(',')).join('\n'));
     if(k==='count')return offer(f+'-gear.csv','\ufeff'+[['Qty','Item','Section'],...CATS.flatMap(c=>tally(d=>d.cat===c).map(x=>[...x,c]))].map(r=>r.map(csvq).join(',')).join('\n'));
     toast('Preparing…');await new Promise(r=>setTimeout(r,30));
     if(k==='glb'){if(!ensure3d())throw 0;calcHeights();V3.update(API3,null);const g=await V3.glb();V3.select(selId);return offer(f+'.glb',g);}
     if(k==='pack')return await exportPack();
     const [v,fmt]=k.split('-');if(fmt==='svg')return offer(f+(v==='front'?'-audience':'')+'.svg',new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n'+exportSVGString(xo.px,v).s],{type:'image/svg+xml'}));
-    const c=v==='plan'?await composeCanvas('plan',xo.lists,xo.px):await viewCanvas(v,xo.px);if(!c)throw 0;const nm=f+(v==='plan'?'':v==='front'?'-audience':v==='seat'?'-audience-3d':'-3d');
+    const c=v==='plan'?await composeCanvas('plan',xo.lists,xo.px):await viewCanvas(v,xo.px);if(!c)throw 0;const nm=f+(v==='plan'?'':v==='front'?'-audience':v==='seat'?'-audience-3d':v==='photo'?'-photo':'-3d');
     if(fmt==='pdf'){const d=pdfOf();page(d,c,true);return offer(nm+'.pdf',d.output('arraybuffer'));}
     return offer(nm+'.'+fmt,await new Promise(r=>c.toBlob(r,fmt==='png'?'image/png':'image/jpeg',.93)));}
   catch(e){console.error(e);toast('Could not build that export.');}finally{if(btn&&btn.isConnected)btn.disabled=false;renderSheet();}}
@@ -1166,6 +1171,10 @@ async function exportPack(){xo.paper=rider().paper;const d=pdfOf(),n=plot.name||
   const L=lxRows();if(L.length){const per=30;for(let i=0;i<L.length;i+=per)page(d,listCanvas('LIGHTING',LXH,L.slice(i,i+per).map(lxCells),[60,190,190,90,90,110,70,90,60,90,70,240]),false);}
   d.setProperties({title:n});return offer(fileBase()+'-pack.pdf',d.output('arraybuffer'));}
 function listCanvas(title,head,rows,w){const S=1.6,c=document.createElement('canvas');const W=w.reduce((a,b)=>a+b)+60;c.width=W*S;c.height=Math.max(700,(rows.length+3)*32)*S;const x=c.getContext('2d');x.scale(S,S);x.fillStyle='#fff';x.fillRect(0,0,W,c.height);x.fillStyle='#2e5000';x.font='700 26px "Barlow Condensed",Arial,sans-serif';x.fillText(title,30,34);let y=66;const line=(r,b)=>{let X=30;r.forEach((t,i)=>{x.font=b?'600 16px "Barlow Condensed",Arial':'500 15px Figtree,Arial';x.fillStyle=b?'#5d5d52':'#151510';let s=String(t),dx=0;if(!b&&/^#[0-9a-f]{6}$/i.test(s)){x.fillStyle=s;x.fillRect(X,y-13,15,15);x.strokeStyle='#666';x.strokeRect(X,y-13,15,15);x.fillStyle='#151510';dx=21;}s=colName(s);while(s.length>1&&x.measureText(s).width>w[i]-12-dx)s=s.slice(0,-1);x.fillText(s,X+dx,y);X+=w[i];});x.fillStyle='#dcdcd0';x.fillRect(30,y+9,W-60,1);y+=32;};line(head,true);rows.forEach(r=>line(r));return c;}
+
+/*@include photo-match.js*/
+/*@include stageq.js*/
+/*@include photo.js*/
 
 /* ---------- Settings, splash and updates ----------
    The web version (renderer/web.js) keeps an offline copy and asks the site which version is newest. */
@@ -1196,7 +1205,7 @@ window.addEventListener('beforeunload',()=>lsSet(LS_KEY,snapshot()));
 let start=null;const d=lsGet(LS_KEY);if(d){try{start=JSON.parse(d);}catch(e){}}
 loadGear();renderPalette();setPlot(start||TEMPLATES.church.make());if(start){dirty=true;}updateStatus();
 requestAnimationFrame(fit);
-setMode(mode);
+setMode(mode);setTimeout(phTidy,8000);
 startSplash();
 if(prefs.checkUpdates&&WEB)setTimeout(()=>checkForUpdates(false),4000);
 })();

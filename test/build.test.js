@@ -13,7 +13,7 @@ const site = path.join(root, 'dist-site');
 const html = build();
 
 test('the page has everything inside it', () => {
-  assert.doesNotMatch(html, /\{\{[A-Z]+\}\}|__STAGEM_(VERSION|BETA)__/);
+  assert.doesNotMatch(html, /\{\{[A-Z]+\}\}|__STAGEM_(VERSION|BETA)__|\/\*@include/);
   // The page's own tags (inside the scripts there is text that only looks like tags).
   const tags = html.replace(/<script>[\s\S]*?<\/script>/g, '');
   assert.doesNotMatch(tags, /<(script|img|link)[^>]*\s(src|href)=["'](?!data:)/i);

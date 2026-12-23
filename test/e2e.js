@@ -33,7 +33,7 @@ const ok = (t) => console.log(`ok  ${t}`);
     await page.locator('#splash').waitFor({ state: 'detached' });
     ok('splash shows the version, and a click skips it');
 
-    for (const v of ['front', 'a3', 'm3', 'rider', 'plan']) { await page.click(`#viewSeg [data-v="${v}"]`); await page.waitForTimeout(250); }
+    for (const v of ['front', 'a3', 'm3', 'photo', 'rider', 'plan']) { await page.click(`#viewSeg [data-v="${v}"]`); await page.waitForTimeout(250); }
     assert.ok(await page.locator('#v3msg').isHidden());
     ok('every view opens');
 
@@ -54,6 +54,48 @@ const ok = (t) => console.log(`ok  ${t}`);
     }
     ok('PNG, PDF, Word and plot file exports download');
 
+    // A StageQ rig comes in, one light is placed on a stage photo, and the positions go back.
+    const rig = { format: 'stageq-lighting', version: 1, name: 'E2E rig', scenes: [{ id: 'sc-1', name: 'Look' }], fixtures: [
+      { id: 'fx-a', name: 'Par A', profile: 'rgbw', universe: 1, address: 1, stage: { x: 0.3, y: 0.2, z: 0.3, shape: 'par', mount: 'hang', truss: 'tr-a' } },
+      { id: 'fx-b', name: 'Par B', profile: 'rgbw', universe: 2, address: 9, notes: 'keep me', stage: { x: 0.7, y: 0.2, z: 0.3, shape: 'par', mount: 'hang', truss: 'tr-a' } },
+    ], stage: { size: { w: 10, d: 6, h: 5 }, floor: 0.86, trusses: [{ id: 'tr-a', type: 'box', x: 0.5, y: 0.15, z: 0.3, len: 8, rot: 0, size: 0.3 }] } };
+    const choose = async (click, file) => { const [fc] = await Promise.all([page.waitForEvent('filechooser'), click()]); await fc.setFiles(file); };
+    const sendToStageQ = async () => {
+      await page.click('#exportBtn'); await page.click('[data-x="sq-out"]');
+      const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#sqGo')]);
+      assert.ok(dl.suggestedFilename().endsWith('.stageqlights'));
+      return JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+    };
+    await page.click('#exportBtn');
+    await choose(() => page.click('[data-x="sq-in"]'), { name: 'rig.stageqlights', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(rig)) });
+    await page.click('[data-sq="new"]');
+    const back = await sendToStageQ();
+    assert.deepEqual(back.fixtures.map((f) => [f.id, f.universe, f.address, f.notes]), [['fx-a', 1, 1, undefined], ['fx-b', 2, 9, 'keep me']]);
+    back.fixtures.forEach((f, i) => { assert.ok(Math.abs(f.stage.x - rig.fixtures[i].stage.x) < 0.002); assert.equal(f.stage.truss, 'tr-a'); });
+    ok('StageQ lights come in and go back unchanged');
+
+    await page.click('#exportBtn');
+    const [seat] = await Promise.all([page.waitForEvent('download'), page.click('[data-x="seat-jpg"]')]);
+    if (await page.locator('#mClose').count()) await page.click('#mClose');
+    await page.click('#viewSeg [data-v="photo"]');
+    await choose(() => page.click('.phempty [data-ph="pick"]'), { name: 'stage.jpg', mimeType: 'image/jpeg', buffer: fs.readFileSync(await seat.path()) });
+    await page.locator('.phbox').waitFor();
+    // The markers start on a believable stage, which is enough to place against.
+    await page.click('[data-ph="place"]');
+    await page.click('[data-ph="walk"]');
+    assert.match(await page.locator('.phwalk b').textContent(), /Par A/);
+    const box = await page.locator('.phbox').boundingBox();
+    await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * 0.4);
+    await page.locator('.phwalk b', { hasText: 'Par B' }).waitFor();
+    await page.click('[data-ph="stop"]');
+    assert.equal(await page.locator('#tabPlot').textContent(), 'Plot settings');
+    const moved = (await sendToStageQ()).fixtures;
+    assert.notEqual(moved[0].stage.x, back.fixtures[0].stage.x);
+    assert.ok(Math.abs(moved[1].stage.x - back.fixtures[1].stage.x) < 0.002);
+    ok('a light tapped into place on a photo moves in the StageQ file');
+
+    await page.fill('#plotName', 'E2E plot');
+    await page.locator('#plotName').blur();
     await page.evaluate(() => navigator.serviceWorker.ready);
     await ctx.setOffline(true);
     await page.reload();

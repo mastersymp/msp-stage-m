@@ -35,7 +35,8 @@ function build() {
   const view3d = esbuild.buildSync({
     entryPoints: [path.join(root, 'renderer/view3d.js')], bundle: true, minify: true, format: 'iife', legalComments: 'inline', write: false,
   }).outputFiles[0].text.replace(/<\/script/g, '<\\/script');
-  const app = read('renderer/app.js').split('__STAGEM_VERSION__').join(version).split('__STAGEM_BETA__').join(beta ? 'yes' : 'no');
+  const app = read('renderer/app.js').replace(/\/\*@include ([\w-]+\.js)\*\//g, (_, f) => read(`renderer/${f}`))
+    .split('__STAGEM_VERSION__').join(version).split('__STAGEM_BETA__').join(beta ? 'yes' : 'no');
   const body = read('renderer/body.html').split('{{SHORT}}').join(b64('renderer/brand/msp-short.png')).split('{{FULL}}').join(b64('renderer/brand/msp-logo.png'));
   return `<!doctype html>
 <html lang="en">

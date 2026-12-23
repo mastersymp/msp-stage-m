@@ -6,7 +6,7 @@ import {GLTFExporter} from 'three/examples/jsm/exporters/GLTFExporter.js';
 const UB=new BoxGeometry(1,1,1),UC=new CylinderGeometry(.5,.5,1,18),US=new SphereGeometry(.5,18,12);UB.userData.keep=UC.userData.keep=US.userData.keep=true;
 export function create(host,hooks){
   const canvas=document.createElement('canvas');host.appendChild(canvas);
-  const R=new WebGLRenderer({canvas,antialias:true});R.setPixelRatio(Math.min(devicePixelRatio||1,2));R.toneMapping=ACESFilmicToneMapping;R.shadowMap.enabled=true;R.shadowMap.type=PCFShadowMap;R.shadowMap.autoUpdate=false;
+  const R=new WebGLRenderer({canvas,antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio||1,2));R.toneMapping=ACESFilmicToneMapping;R.shadowMap.enabled=true;R.shadowMap.type=PCFShadowMap;R.shadowMap.autoUpdate=false;
   const scene=new Scene(),cam=new PerspectiveCamera(50,1.6,.05,400);let world=null,A=null,sel=null,itemsG=null,dirty=false;
   const mats=new Map(),texs=new Map();
   const mat=(c,o)=>{const k=c+JSON.stringify(o||0);if(!mats.has(k))mats.set(k,new MeshLambertMaterial(Object.assign({color:c},o||{})));return mats.get(k);};
@@ -117,7 +117,7 @@ export function create(host,hooks){
     return {it,p,e,k,c,dir};}
   let glows=[];
   function dispose(){if(!world)return;world.traverse(o=>{if(o.geometry&&!o.geometry.userData.keep)o.geometry.dispose();if(o.isInstancedMesh)o.dispose();if(o.isLight&&o.shadow)o.dispose();for(const m of [].concat(o.material||[]))if(m.isShaderMaterial||m.isSpriteMaterial||(m.isMeshBasicMaterial&&m.map)||m.userData.own)m.dispose();});scene.remove(world);world=null;}
-  function rebuild(api){A=api;dispose();glows=[];world=new Group();itemsG=new Group();const beams=new Group();world.add(itemsG,beams);const P=A.plot,o=P.venue==='outdoor',e=P.env,K=P.look,H=A.stageH(),room=A.roomPoly(),st=A.stagePoly(),b=A.SB(),Rb=A.polyBounds(room),top=A.ceilH();
+  function rebuild(api){A=api;dispose();glows=[];world=new Group();itemsG=new Group();const beams=new Group();beams.userData.keep=true;world.add(itemsG,beams);const P=A.plot,o=P.venue==='outdoor',e=P.env,K=P.look,H=A.stageH(),room=A.roomPoly(),st=A.stagePoly(),b=A.SB(),Rb=A.polyBounds(room),top=A.ceilH();
     const house=P.view.house/100,night=o&&e.light==='night',dusk=o&&e.light==='dusk';
     const sky=o?(night?'#070a14':dusk?'#54466b':'#a9cbe6'):'#0b0b0a';const skyC=new Color(sky);if(o)skyC.multiplyScalar(.25+.75*house);scene.background=skyC;scene.fog=o?new Fog(skyC,60,190):null;
     const hemi=new HemisphereLight(o?(night?'#6c7fb8':dusk?'#d7b6c9':'#ffffff'):'#fff4e2',o?'#8d9a72':'#6b6358',.3+house*(o?(night?.9:dusk?1.6:2.3):3.4));world.add(hemi);
@@ -164,7 +164,8 @@ export function create(host,hooks){
     cam.updateProjectionMatrix();}
   let placed=false;function setView(v){view=v;yaw=0;pitch=0;fov=null;if(!A)return;placed=true;const b=A.SB(),H=A.stageH(),Rb=A.polyBounds(A.roomPoly()),big=Math.max(b.w*1.15,b.h*1.6,6)/Math.min(1,cam.aspect);orb={t:V(b.x0+b.w/2,b.y0+b.h*.6,H+.8),r:big*1.45,a:.55,p:.42};if(v==='top')Object.assign(orb,{a:0,p:1.553,r:Math.max(b.w/cam.aspect,(A.audTop()-b.y0)+2)*1.75});if(v==='side')Object.assign(orb,{a:Math.PI/2-.12,p:.16,r:big*1.25});ask();}
   let raf=0;function ask(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;paint();});}
-  function paint(){if(!A||!world)return;place();for(const g of glows){const d=cam.position.clone().sub(g.position).normalize(),f=Math.max(0,d.dot(g.userData.dir));const s=(.25+1.5*Math.pow(f,3))*(.5+g.userData.k*.5);g.scale.set(s,s,1);g.material.opacity=Math.min(1,.25+f)*g.userData.k;}R.render(scene,cam);}
+  function paint(){if(!A||!world)return;place();shine();R.render(scene,cam);}
+  function shine(){for(const g of glows){const d=cam.position.clone().sub(g.position).normalize(),f=Math.max(0,d.dot(g.userData.dir));const s=(.25+1.5*Math.pow(f,3))*(.5+g.userData.k*.5);g.scale.set(s,s,1);g.material.opacity=Math.min(1,.25+f)*g.userData.k;}}
   function size(){const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;R.setSize(w,h,false);const was=cam.aspect;cam.aspect=w/h;if(Math.abs(was-cam.aspect)>.01&&isLook()&&!yaw&&!pitch)fov=null;ask();}
   new ResizeObserver(size).observe(host);
   /* pointer */
@@ -180,7 +181,14 @@ export function create(host,hooks){
   canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('wheel',e=>{e.preventDefault();dolly(Math.exp(e.deltaY*.0012));},{passive:false});
   function pan(dx,dy){const k=orb.r*.0011;const rt=new Vector3().setFromMatrixColumn(cam.matrix,0),u=new Vector3().setFromMatrixColumn(cam.matrix,1);orb.t.addScaledVector(rt,-dx*k).addScaledVector(u,dy*k);}
   function dolly(f){if(isLook())fov=Math.min(95,Math.max(8,(fov||50)*f));else orb.r=Math.min(150,Math.max(1.2,orb.r*f));ask();}
-  return {canvas,update(api,id){sel=id;rebuild(api);},select(id){sel=id;mark();ask();},setView,view:()=>view,isLook,reset(){setView(view);},dolly,ask,size,
+  /* only the gear, on a clear background, from the point of view a photo was taken from (see photo-match.js) */
+  function overlay(c,w,h,gear){const hid=[],off=o=>{if(o.visible){o.visible=false;hid.push(o);}},bg=scene.background,fg=scene.fog,near=cam.near,a=cam.aspect,pr=R.getPixelRatio(),glow=[];
+    for(const o of world.children)if(o!==itemsG&&!o.userData.keep&&!o.isLight&&(o.isMesh||o.isGroup||o.isInstancedMesh))off(o);if(marker)off(marker);
+    if(!gear)for(const o of itemsG.children){const it=A.plot.items.find(i=>i.id===o.userData.id);if(it&&!A.isLight(it)&&!A.isRig(it)&&it.t!=='tower'&&it.t!=='lstand')off(o);}
+    scene.background=null;scene.fog=null;R.setClearColor(0,0);R.setPixelRatio(1);R.setSize(w,h,false);cam.near=.05;cam.fov=2*Math.atan(c.h/2/c.f)*180/Math.PI;cam.aspect=c.w/c.h;cam.position.copy(V(...c.C));cam.up.copy(V(...c.U));cam.lookAt(cam.position.clone().add(V(...c.F)));cam.updateProjectionMatrix();
+    shine();R.render(scene,cam);const o=document.createElement('canvas');o.width=w;o.height=h;o.getContext('2d').drawImage(canvas,0,0,w,h);
+    hid.forEach(x=>x.visible=true);scene.background=bg;scene.fog=fg;cam.up.set(0,1,0);cam.near=near;cam.aspect=a;R.setPixelRatio(pr);size();return o;}
+  return {canvas,overlay,update(api,id){sel=id;rebuild(api);},select(id){sel=id;mark();ask();},setView,view:()=>view,isLook,reset(){setView(view);},dolly,ask,size,
     key(ev){const m={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[ev.key];if(!m)return false;if(view==='seat'){hooks.seat(m[0]*.5,m[1]*.5);return true;}if(!isLook()){orb.a+=m[0]*.08;orb.p-=m[1]*.06;ask();return true;}yaw+=m[0]*.06;pitch-=m[1]*.05;ask();return true;},
     snap(v,w,h){const keep={view,yaw,pitch,fov,orb:{...orb,t:orb.t.clone()},a:cam.aspect};const pr=R.getPixelRatio();R.setPixelRatio(1);R.setSize(w,h,false);cam.aspect=w/h;const s=sel;sel=null;mark();if(v){setView(v);}paint();const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(canvas,0,0,w,h);({view,yaw,pitch,fov,orb}=keep);cam.aspect=keep.a;R.setPixelRatio(pr);sel=s;mark();size();ask();return c;},
     async glb(){const hid=[];world.traverse(o=>{if(o.visible&&(o.userData.noExport||o.isLight)){o.visible=false;hid.push(o);}});try{return await new GLTFExporter().parseAsync(world,{binary:true,onlyVisible:true});}finally{hid.forEach(o=>o.visible=true);}},stats:()=>({calls:R.info.render.calls,tris:R.info.render.triangles})};

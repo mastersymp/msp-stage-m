@@ -9,10 +9,12 @@ Stage plots, lighting, 2D and 3D audience views, and tech riders in a web app th
 ## What it does
 
 - **Views.** Top 2D, Audience 2D, Audience 3D from any seat, and a 3D model you can move gear in.
+- **Photo.** Line the plot up on a photo of the real stage, then place lights and trusses where they really hang.
 - **Lights.** Fixtures, trusses, LED walls and drapes, with aim, colour, height and a DMX list.
 - **Your space.** Stage and room shapes, heights, steps, colours and surroundings, indoors or out.
 - **Libraries.** Add, edit, import and export gear and fixtures.
 - **Tech rider.** Filled in from the plot, with sections you can edit.
+- **MSP StageQ.** Bring in the lights from a StageQ show or lighting template, place them, and send the positions back as a lighting template (in StageQ, **File → Load Lighting Template…**).
 - **Exports.** PDF, Word, PNG, JPG, SVG, CSV, 3D model (GLB) and plot files (JSON).
 
 ## Install
@@ -42,6 +44,8 @@ Every push to `main` runs the tests, then publishes the front page and the app t
 
 - `renderer/app.js`: the app (gear, drawing, lists, rider, exports, updates)
 - `renderer/view3d.js`: the 3D views (three.js)
+- `renderer/photo.js`, `renderer/photo-match.js`: the Photo view, and the maths that works out where a photo was taken from
+- `renderer/stageq.js`: reads and writes StageQ lighting files (`.stageqlights`)
 - `renderer/body.html`, `renderer/style.css`: layout and look, with the splash screen
 - `renderer/web.js`: offline copy and update check, only in the web version
 - `renderer/vendor/jspdf.js`: jsPDF 2.5.1
@@ -49,6 +53,6 @@ Every push to `main` runs the tests, then publishes the front page and the app t
 - `tools/build-web.js`, `tools/build-site.js`: the web version, and the whole GitHub Pages site
 - `site/`: the front page and the version notes
 
-Keep the browser storage names `stageplotter.draft.v1`, `stageplotter.lib.v1` and `msp.stagep.gear.v1`. Changing them would hide plots and gear people have already saved.
+Keep the browser storage names `stageplotter.draft.v1`, `stageplotter.lib.v1` and `msp.stagep.gear.v1`. Changing them would hide plots and gear people have already saved. Stage photos are kept in the browser database `msp-stagem`.
 
 Fixture watts and DMX channel counts are typical figures. Check them against the fixture's manual.
