@@ -87,3 +87,11 @@ test('a very long rider is cut short, not read for minutes', () => {
   const from = Date.now(), o = read('2 x SM58 microphones for the singers\n'.repeat(2e5));
   assert.ok(o.cut); assert.ok(Date.now() - from < 6000);
 });
+
+test('counts in a picture survive an x that was read twice, and a lost one is flagged', () => {
+  const line = (y, ...L) => L.map(([x, s]) => ({ s, x, y, w: s.length * 5, h: 10, conf: 95 }));
+  const page = [...line(20, [10, 'Lighting:']), ...line(40, [10, '8'], [18, 'Xx'], [32, 'LED'], [52, 'par']), ...line(60, [10, '6'], [18, 'X'], [60, 'Strobe']), ...line(80, [10, '2'], [18, 'x'], [28, 'Blinder']), ...line(100, [28, 'Hazer'])];
+  page.scan = true; const o = R.fromRows(R.pdfRows([page]));
+  assert.deepEqual(o.items.map((i) => `${i.qty} ${i.name}`).sort(), ['1 Hazer', '2 Blinder', '6 Strobe', '8 LED par']);
+  assert.match(o.items.find((i) => i.name === 'Hazer').why, /count was hard to read/);
+});
