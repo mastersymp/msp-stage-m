@@ -171,8 +171,8 @@ const sqModelList=()=>'<datalist id="sqModels">'+[...SQ_BY_NAME.values()].map(o=
 // A light's model: what was typed for it, or for its gear in the Gear library. A light from StageQ has the one StageQ gave it.
 function sqGiven(it){const f=it.sq&&plot.sq&&(plot.sq.fixtures||[]).find(q=>String(q.id)===it.sq);return f&&f.profile==='library'&&f.model?[f.model.manufacturer,f.model.name,f.model.mode&&'('+f.model.mode+')'].filter(Boolean).join(' '):'';}
 function modelField(it){const d=TYPES[it.t],has=sqGiven(it);if(has)return `<div class="field"><label for="iModel">Make and model</label><input type="text" id="iModel" value="${esc(has)}" disabled><p class="note">Set in StageQ.</p></div>`;
-  const t=it.model||d.make||'',k=sqModel(t),n=lights().filter(i=>i.t===it.t&&i!==it&&!sqGiven(i)).length;
+  const t=it.model||d.make||'',k=sqModel(t),own=it.sq&&plot.sq&&(plot.sq.fixtures||[]).some(q=>String(q.id)===it.sq),n=lights().filter(i=>i.t===it.t&&i!==it&&!sqGiven(i)).length;
   return `<div class="field"><label for="iModel">Make and model</label><input type="text" id="iModel" list="sqModels" maxlength="120" value="${esc(t)}" placeholder="e.g. Martin MAC Aura">${sqModelList()}`+
-    (t?`<p class="note" id="iModelNote">${!k?'StageQ will ask which light this is when you open the plot there.':k.ch.length>1?`Its modes use ${k.ch.slice(0,-1).join(', ')} or ${k.ch[k.ch.length-1]} channels. Set DMX channels to the mode your light is in.`:`It uses ${k.ch[0]} channel${k.ch[0]===1?'':'s'}.`}</p>`:'')+
+    (t?`<p class="note" id="iModelNote">${own?'This light came from StageQ, which keeps the channels it has there.':!k?'StageQ will ask which light this is when you open the plot there.':k.ch.length>1?`Its modes use ${k.ch.slice(0,-1).join(', ')} or ${k.ch[k.ch.length-1]} channels. Set DMX channels to the mode your light is in.`:`It uses ${k.ch[0]} channel${k.ch[0]===1?'':'s'}.`}</p>`:'')+
     (it.model&&n?`<button type="button" class="btn" id="iModelAll">Use for every ${esc(d.name)} (${n} more)</button>`:'')+'</div>';}
 const setModel=(it,t)=>{const k=sqModel(t);it.model=k?k.name:t.trim().slice(0,120);if(k&&k.ch.length===1)it.dmx=k.ch[0];};

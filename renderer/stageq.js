@@ -1,4 +1,4 @@
-/* MSP StageQ link (lights and trusses; stageq-set.js adds the rest of the stage). StageQ saves and loads its rig (patch, stage, trusses) as a "lighting template" (.stageqlights).
+/* MSP StageQ link (lights and trusses; stageq-set.js adds the rest of the stage). StageQ saves and loads its rig (patch, stage, trusses) as a "lighting template" (.stageqlx, or .stageqlights before StageQ 1.13.1).
    This reads one (or a whole .stageq show) and writes one back with the lights where they are in the plot.
    Everything StageQ knows about a light that StageM does not is carried through untouched.
    StageQ measures: x from the middle of the stage, height from the stage floor, depth from the back of the stage. */
@@ -22,7 +22,7 @@ function makeStageQ(A){
     const Z=onFloor(s,st)?Math.min(1,(s.y-fl)/(1-fl)):s.z!=null?s.z:mountOf(s,st)==='hang'?.45:.2;return {X,Y:high(s.y,st),Z:Z*S.d};}
   const lean=(s,up)=>{const a=(+s.angle||0)*R,p=(+s.pitch||0)*R;return [Math.sin(a)*Math.cos(p),up*Math.cos(a)*Math.cos(p),Math.sin(p)];};
 
-  function read(data){if(!data||typeof data!=='object'||!Array.isArray(data.fixtures)||!(data.format==='stageq-lighting'||data.format==='msp-show'))throw new Error('That file is not from MSP StageQ. Use a lighting template (.stageqlights) or a show (.stageq).');
+  function read(data){if(!data||typeof data!=='object'||!Array.isArray(data.fixtures)||!(data.format==='stageq-lighting'||data.format==='msp-show'))throw new Error('That file is not from MSP StageQ. Use a lighting template (.stageqlx or .stageqlights) or a show (.stageq).');
     const fixtures=data.fixtures.filter(f=>f&&typeof f==='object'&&f.id!=null).map(copy);if(!fixtures.length)throw new Error('That StageQ file has no lights in its patch yet.');const st=copy(data.stage&&typeof data.stage==='object'?data.stage:{});delete st.set;st.trusses=Array.isArray(st.trusses)?st.trusses.filter(t=>t&&t.id!=null):[];return {fixtures,stage:st,name:String(data.name||'')};}
   const sqKey=it=>it.sq||((A.isLight(it)?'fx-sm-':'tr-sm-')+it.id); // the id a light made here gets when it goes to StageQ
 

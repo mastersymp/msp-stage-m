@@ -50,7 +50,7 @@ Every push to `main` runs the tests, then publishes the front page and the app t
 - `renderer/layout.js`: panel sizes, showing and hiding, and the phone and tablet layouts
 - `renderer/view3d.js`: the 3D views (three.js)
 - `renderer/photo.js`, `renderer/photo-match.js`: the Photo view, and the maths that works out where a photo was taken from
-- `renderer/stageq.js`: reads and writes StageQ lighting files (`.stageqlights`)
+- `renderer/stageq.js`: reads StageQ lighting templates (`.stageqlx`, or `.stageqlights` before StageQ 1.13.1) and writes `.stageqlights`, which older versions can also open
 - `renderer/stageq-set.js`: the gear, deck and room in that file, in metres
 - `renderer/stageq-models.js`: the names of the lights StageQ knows, for a light's Make and model
 - `renderer/body.html`, `renderer/style.css`: layout and look, with the splash screen

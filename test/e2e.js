@@ -223,7 +223,7 @@ const ok = (t) => console.log(`ok  ${t}`);
       return JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
     };
     await page.click('#exportBtn');
-    await choose(() => page.click('[data-x="sq-in"]'), { name: 'rig.stageqlights', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(rig)) });
+    await choose(() => page.click('[data-x="sq-in"]'), { name: 'rig.stageqlx', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(rig)) });
     await page.click('[data-sq="new"]');
     const back = await sendToStageQ();
     assert.deepEqual(back.fixtures.map((f) => [f.id, f.universe, f.address, f.notes]), [['fx-a', 1, 1, undefined], ['fx-b', 2, 9, 'keep me']]);
