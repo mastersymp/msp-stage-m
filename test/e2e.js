@@ -156,10 +156,12 @@ const ok = (t) => console.log(`ok  ${t}`);
     await paper.setContent('<body style="font:22px Arial;margin:50px;transform:rotate(1.5deg)"><h2>Input list</h2><style>td{border:1px solid #555;padding:6px 14px}</style><table style="border-collapse:collapse"><tr><td>Ch<td>Source<td>Mic<td>Stand<tr><td>1<td>Kick<td>Beta 52<td>Short boom<tr><td>2<td>Snare<td>SM57<td>Short boom<tr><td>3<td>Lead Vocal<td>SM58<td>Tall boom</table>');
     fs.writeFileSync(path.join(dir, 'photo.jpg'), await paper.screenshot({ type: 'jpeg', quality: 80 }));
     await paper.setContent(`<body style="margin:0"><img style="width:100%" src="data:image/jpeg;base64,${fs.readFileSync(path.join(dir, 'photo.jpg')).toString('base64')}">`);
-    await paper.pdf({ path: path.join(dir, 'scan.pdf') }); await paper.close();
+    await paper.pdf({ path: path.join(dir, 'scan.pdf') }); 
+    await paper.setContent(`<body style="margin:0;height:700px;background:repeating-conic-gradient(#a11 0 25%,#eee 0 50%) 0 0/16px 16px"><img style="width:760px;margin:80px 120px" src="data:image/jpeg;base64,${fs.readFileSync(path.join(dir, 'photo.jpg')).toString('base64')}">`);
+    fs.writeFileSync(path.join(dir, 'cloth.jpg'), await paper.screenshot({ type: 'jpeg', quality: 80 })); await paper.close();
     const readsIt = async (f) => { await upload(path.join(dir, f)); assert.deepEqual((await found()).map((t) => t.toLowerCase()).sort(), ['1 kick inst', '1 lead vocal vox', '1 snare inst'], f); assert.match(await page.textContent('.rvwarn'), /from a picture/); await page.click('#mClose'); };
     await readsIt('scan.pdf'); assert.ok(asked.some((u) => u.includes('/ocr/eng.traineddata.gz')));
-    await ctx.setOffline(true); await readsIt('photo.jpg'); await ctx.setOffline(false);
+    await ctx.setOffline(true); await readsIt('photo.jpg'); await readsIt('cloth.jpg'); await ctx.setOffline(false);
     assert.deepEqual(asked.filter((u) => !/^(data|blob):/.test(u) && !u.startsWith(url)), []);
     ok('a scan and a photo are read on the device, and offline after the first time');
 

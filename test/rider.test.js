@@ -111,3 +111,10 @@ test('gear under a heading StageM does not know, or a wrong one, is never lost',
 test('a backing vocal is a singer, and backing tracks are playback', () => {
   for (const [source, mic, kind] of [['Backing vocal', 'SM58', 'vox'], ['Backing vox 2', '', 'vox'], ['Backing singers', '', 'vox'], ['Backing tracks', 'DI', 'playback'], ['Backing', '', 'playback'], ['Vocal tracks', '', 'playback']]) assert.equal(R.guessInput(source, mic, ''), kind, source);
 });
+
+test('a count read as a letter is a guess to check, and a tab does not name the rider', () => {
+  const page = [['Monitors:'], ['Ax', 'Wedge'], ['2', 'x', 'Side', 'fill'], ['1', 'x', 'Drum', 'fill']].flatMap((l, n) => { let x = 10; return l.map((s) => { const w = { s, x, y: 20 + n * 20, w: s.length * 5, h: 10, conf: 95 }; x += w.w + 3; return w; }); });
+  page.scan = true; const o = R.fromRows(R.pdfRows([page])), wedge = o.items.find((i) => /wedge/i.test(i.name));
+  assert.deepEqual([wedge.qty, wedge.name, wedge.state], [4, 'Wedge', 'check']); assert.match(wedge.why, /count was hard to read/);
+  assert.equal(R.fromRows([{ cells: [{ t: 'Gear' }], big: true, sheet: true }, { cells: [{ t: '4' }, { t: 'Wedge' }], tbl: 'x' }]).act, '');
+});

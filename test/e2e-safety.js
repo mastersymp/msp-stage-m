@@ -184,6 +184,19 @@ const LIB = 'stageplotter.lib.v1', DRAFT = 'stageplotter.draft.v1';
     ok('each tab keeps its own work, and a closed tab’s work is offered back once');
 
     await fresh(async (page) => {
+      await rename(page, 'Left behind'); await page.waitForTimeout(700);
+      await page.evaluate(([pre, draft]) => {
+        localStorage.setItem(`${pre}gone`, localStorage.getItem(draft));
+        for (const n of [100000, 1000, 50, 1]) { const s = 'x'.repeat(n); let i = 0; try { for (;;) localStorage.setItem(`fill${n}-${i++}`, s); } catch { /* full */ } }
+      }, ['msp.stagem.draft.v1.', DRAFT]);
+      await rename(page, 'Something else'); await page.waitForTimeout(700); await page.click('#libBtn');
+      // Straight after the click, before anything else can run, the work is still stored.
+      const kept = await page.evaluate((pre) => { document.querySelector('[data-left]').click(); return Object.keys(localStorage).filter((k) => k.startsWith(pre) && localStorage.getItem(k).includes('Left behind')).length; }, 'msp.stagem.draft.v1.');
+      assert.ok(kept >= 1); assert.equal(await page.inputValue('#plotName'), 'Left behind');
+    });
+    ok('unsaved work stays stored while it is opened, even with storage full');
+
+    await fresh(async (page) => {
       const base = await current(page);
       const at = base.items.findIndex((i) => i.t === 'vox' || i.t === 'clip');
       base.items[at] = { ...base.items[at], label: '=HYPERLINK("http://x","y")', notes: '-3 dB' };
