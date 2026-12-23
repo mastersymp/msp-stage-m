@@ -161,12 +161,19 @@ const ok = (t) => console.log(`ok  ${t}`);
     fs.writeFileSync(path.join(dir, 'cloth.jpg'), await paper.screenshot({ type: 'jpeg', quality: 80 }));
     const sheet = (at, bg, ...L) => `<div style="position:absolute;${at};width:420px;background:${bg};padding:30px 40px;font:26px/54px Arial">${L.join('<br>')}</div>`;
     await paper.setContent(`<body style="margin:0;height:700px;background:repeating-conic-gradient(#a11 0 25%,#eee 0 50%) 0 0/16px 16px">${sheet('left:60px;top:40px', 'linear-gradient(#fafafa 0 50%,#8ab4e8 50% 100%)', '4 x Wedge', '8 x LED par', '2 x Blinder', '1 x Hazer')}${sheet('left:420px;top:400px', '#999', '1 x Drum kit', '2 x Guitar amp', '6 x Strobe')}`);
-    fs.writeFileSync(path.join(dir, 'sheets.jpg'), await paper.screenshot({ type: 'jpeg', quality: 80 })); await paper.close();
+    fs.writeFileSync(path.join(dir, 'sheets.jpg'), await paper.screenshot({ type: 'jpeg', quality: 80 }));
+    // On grey carpet: an input list with its headings in white on dark, next to a second sheet.
+    const chans = [['Ch', 'Source', 'Mic'], ['1', 'Kick', 'Beta 52'], ['2', 'Snare', 'SM57'], ['3', 'Lead vocal', 'SM58'], ['4', 'Bass', 'DI']].map((r, n) => `<tr style="${n ? '' : 'background:#223;color:#fff'}">${r.map((c) => `<td style="border:1px solid #777;padding:0 14px">${c}</td>`).join('')}</tr>`).join('');
+    await paper.setContent(`<body style="margin:0"><canvas width="1000" height="700"></canvas>${sheet('left:30px;top:80px;height:480px', '#fafafa', `<b>Input list</b><table style="border-collapse:collapse;font:inherit">${chans}</table>`)}${sheet('left:560px;top:100px;width:320px;height:460px', '#eee', '<b>Monitors</b>', '4 x Wedge', '1 x Drum fill', '<b>Lighting</b>', '8 x LED par')}`);
+    await paper.evaluate(() => { const c = document.querySelector('canvas'), x = c.getContext('2d'), im = x.createImageData(c.width, c.height); let s = 7; for (let i = 0; i < im.data.length; i += 4) { s = (s * 16807) % 2147483647; im.data[i] = im.data[i + 1] = im.data[i + 2] = 60 + s % 110; im.data[i + 3] = 255; } x.putImageData(im, 0, 0); });
+    fs.writeFileSync(path.join(dir, 'carpet.jpg'), await paper.screenshot({ type: 'jpeg', quality: 80 })); await paper.close();
     const readsIt = async (f) => { await upload(path.join(dir, f)); assert.deepEqual((await found()).map((t) => t.toLowerCase()).sort(), ['1 kick inst', '1 lead vocal vox', '1 snare inst'], f); assert.match(await page.textContent('.rvwarn'), /from a picture/); await page.click('#mClose'); };
     await readsIt('scan.pdf'); assert.ok(asked.some((u) => u.includes('/ocr/eng.traineddata.gz')));
     await ctx.setOffline(true); await readsIt('photo.jpg'); await readsIt('cloth.jpg');
     await upload(path.join(dir, 'sheets.jpg')); assert.deepEqual((await found()).map((t) => t.split(' ').slice(0, 2).join(' ')).sort(), ['1 Drum', '1 Hazer', '2 Blinder', '2 Guitar', '4 Wedge', '6 Strobe', '8 LED']); // two sheets, a coloured part and a darker one
-    assert.match(await page.textContent('#mBody'), /skipped the pattern around the paper/); await page.click('#mClose'); await ctx.setOffline(false);
+    assert.match(await page.textContent('#mBody'), /skipped the pattern around the paper/); await page.click('#mClose');
+    await upload(path.join(dir, 'carpet.jpg')); await found();
+    assert.deepEqual((await page.$$eval('.frow', (L) => L.map((r) => `${(r.querySelector('.meta').textContent.match(/^Ch (\d+)/) || [])[1] || ''}|${r.querySelector('[data-f=qty]').value}|${r.querySelector('[data-f=name]').value}`))).sort(), ['1|1|Kick', '2|1|Snare', '3|1|Lead vocal', '4|1|Bass', '|1|Drum fill', '|4|Wedge', '|8|LED par']); await page.click('#mClose'); await ctx.setOffline(false);
     assert.deepEqual(asked.filter((u) => !/^(data|blob):/.test(u) && !u.startsWith(url)), []);
     ok('a scan and a photo are read on the device, and offline after the first time');
 

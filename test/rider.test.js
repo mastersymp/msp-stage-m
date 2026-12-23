@@ -121,7 +121,19 @@ test('a count read as a letter is a guess to check, and a tab does not name the 
 
 test('a channel that is out of order in a picture is marked, and gaps are fine', () => {
   const list = (...ch) => { const page = [['Ch', 'Source', 'Mic'], ...ch.map((c, n) => [c, `Thing${n}`, 'SM57'])].flatMap((l, n) => l.map((s, k) => ({ s, x: 10 + k * 80, y: 20 + n * 20, w: s.length * 5, h: 10, conf: 95 }))); page.scan = true; return R.fromRows(R.pdfRows([page])).items.filter((i) => i.state === 'check').map((i) => i.ch); };
-  assert.deepEqual(list('8', '9', '10', '1', '12'), ['1']);
+  assert.deepEqual(list('8', '9', '10', '1', '12'), ['11']); // only 11 fits, and it stays marked
+  assert.deepEqual(list('8', '9', '10', '4', '12'), ['4']);
   assert.deepEqual(list('1', '2', '33', '4', '5'), ['33']);
   assert.deepEqual(list('1', '3', '7-8', '9', '20', '21'), []);
+});
+const scanOf = (...cells) => { const page = cells.map(([s, x, y]) => ({ s, x, y, w: s.length * 5, h: 10, conf: 95 })); page.scan = true; return R.fromRows(R.pdfRows([page])).items; };
+test('two lists side by side in a picture are read one after the other, and channels do not become counts', () => {
+  const L = ['Input list', '1 Kick Beta 52', '2 Snare SM57', '3 Lead vocal SM58', '4 Bass DI'], M = ['Monitors', '4 x Wedge', '1 x Drum fill', 'Lighting', '8 x LED par'];
+  const items = scanOf(...L.map((s, n) => [s, 10, 20 + n * 20]), ...M.map((s, n) => [s, 300, 20 + n * 20]));
+  assert.deepEqual(items.map((i) => `${i.ch || ''}|${i.qty}|${i.name}`), ['1|1|Kick', '2|1|Snare', '3|1|Lead vocal', '4|1|Bass', '|4|Wedge', '|1|Drum fill', '|8|LED par']);
+});
+test('in a picture, a number that may be a channel is never taken as a count without a mark', () => {
+  const items = scanOf(['10 Keys L', 10, 20], ['3 Lead vocal mic', 10, 40], ['4 x Wedge', 10, 60]);
+  for (const i of items) if (i.qty > 1 && !/wedge/i.test(i.name)) assert.equal(i.state, 'check', i.name);
+  assert.equal(items.find((i) => /wedge/i.test(i.name)).qty, 4);
 });
