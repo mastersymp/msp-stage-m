@@ -110,12 +110,12 @@ const HELP_SECTIONS=[
 <p>The photo stays in this browser and isn't sent anywhere. A plot file from <b>Export</b> carries the photo with it. In Export, <b>On your photo</b> saves the picture with your lights drawn on it.</p>`],
 
 ['stageq','Working with MSP StageQ',`
-<p>MSP StageQ runs the show, and StageM places the lights for it. They swap a StageQ lighting template, a <code>.stageqlights</code> file.</p>
+<p>MSP StageQ runs the show, and StageM places the lights for it. They swap a StageQ lighting template: a <code>.stageqlx</code> file from StageQ 1.13.1 or newer, or <code>.stageqlights</code> from older versions. StageM opens both.</p>
 <ol>
 <li><b>In StageQ,</b> choose <b>File → Save Lighting Template…</b></li>
 <li><b>In StageM,</b> choose <b>Export → Bring in lights…</b> (it is also in the Photo view's panel) and pick that file. A whole StageQ show (<code>.stageq</code>) works too. Add the lights to the plot you have open, or start a new plot with a stage the size StageQ has.</li>
 <li><b>Place the lights</b> in any view.</li>
-<li>Choose <b>Export → StageQ file…</b>, read the summary and download the file.</li>
+<li>Choose <b>Export → StageQ file…</b>, read the summary and download the file. It is a <code>.stageqlights</code> file, which every version of StageQ with lighting templates can load.</li>
 <li><b>In StageQ,</b> open your show and choose <b>File → Load Lighting Template…</b></li>
 </ol>
 <p>Loading it replaces the lights and stage layout in that show. Your cues, songs, looks and Live page stay as they are, and Undo in StageQ puts the old layout back.</p>
