@@ -32,6 +32,8 @@ const ok = (t) => console.log(`ok  ${t}`);
     await page.locator('#splash').click();
     await page.locator('#splash').waitFor({ state: 'detached' });
     ok('splash shows the version, and a click skips it');
+    await page.locator('#notice .newhere').waitFor(); // a first visit offers the guide
+    await page.click('#notice .primary'); assert.ok(await page.locator('#guide').isVisible() && await page.locator('#notice').isHidden()); await page.click('#mClose');
 
     // Installing: Chrome finds nothing missing, and the button works with and without the browser's own question.
     const cdp = await ctx.newCDPSession(page);
@@ -50,6 +52,15 @@ const ok = (t) => console.log(`ok  ${t}`);
     await offer();
     assert.ok(await page.locator('#installBtn').isVisible());
     ok('can be installed, from the button or the front page');
+
+    await page.keyboard.press('F1');
+    assert.ok(await page.locator('#guide').isVisible() && await page.locator('#notice').isHidden());
+    await page.click('[data-g="rider"]');
+    assert.equal(await page.locator('#guideToc [aria-current=true]').textContent(), 'Tech rider');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#guide').count(), 0);
+    await page.click('#helpBtn'); await page.click('#mClose');
+    ok('the guide opens from Help and F1');
 
     const width = (sel) => page.locator(sel).evaluate((e) => e.getBoundingClientRect().width);
     const height = (sel) => page.locator(sel).evaluate((e) => e.getBoundingClientRect().height);

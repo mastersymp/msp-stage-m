@@ -1,13 +1,14 @@
 {
   "name": "msp-stagem",
   "productName": "MSP StageM",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "description": "Stage plots, lighting, 3D audience views and tech riders in a web app that works offline",
   "type": "commonjs",
   "scripts": {
     "build": "node tools/build-renderer.js",
     "build:web": "node tools/build-web.js",
+    "manual": "node tools/build-manual.js",
     "start": "node tools/serve.js",
     "test": "node --test test/*.test.js",
     "test:e2e": "node test/e2e.js && node test/e2e-safety.js"
