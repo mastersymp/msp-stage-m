@@ -101,6 +101,27 @@ async function shots(browser, url) {
   S.fit = await p.locator('#phFit').textContent();
   await p.click('[data-ph="place"]'); await p.waitForTimeout(1200); await snap(p, 'photo2', '#sheetwrap');
 
+  // Rider Palette: a small band filled in step by step, with some of it placed
+  await view(p, 'plan'); await p.click('#rpOpen'); await p.click('#rpWiz'); await snap(p, 'rpask', '.modal'); await p.click('#askGo');
+  await p.fill('#wz_show_act', 'The Example Band'); await p.click('#wzNext');
+  for (const k of ['kit', 'bassamp', 'gtramp', 'gtramp']) await p.click(`[data-q="${k}"]`);
+  await p.click('#wzNext'); for (const t of ['Drum kit', 'Bass', 'Guitar amp']) await p.click(`[data-qin] >> text=${t}`);
+  for (let i = 0; i < 2; i++) await p.click('[data-qin] [data-q="0"]');
+  await p.locator('#mBody').evaluate((e) => { e.scrollTop = 0; }); await snap(p, 'rpstep', '.modal'); await p.click('#wzNext');
+  for (let i = 0; i < 3; i++) await p.click('[data-qmon] [data-q="wedge"]');
+  await p.click('#wzNext'); for (const k of ['par', 'par', 'par', 'par', 'wash', 'wash']) await p.click(`[data-q="${k}"]`);
+  await p.click('.wsteps button:last-child'); await p.click('#wzNext'); await snap(p, 'rpcheck', '.modal'); await p.click('#rvSave');
+  await fresh(p, 'indoor');
+  await p.click('[data-pane="insp"]'); await p.click('[data-pane="lists"]'); await p.waitForTimeout(300);
+  for (const [t, keys] of [['Drum kit', { ArrowUp: 9 }], ['Bass amp', { ArrowUp: 9, ArrowLeft: 5 }], ['Guitar amp', { ArrowUp: 9, ArrowRight: 5 }], ['Vocal', { ArrowUp: 4 }]]) {
+    await p.locator('#palCats .pal', { hasText: t }).first().click(); await p.evaluate(() => document.activeElement.blur());
+    for (const [k, n] of Object.entries(keys)) for (let i = 0; i < n; i++) await p.keyboard.press(`Shift+${k}`);
+  }
+  await p.keyboard.press('Escape'); const mid = await p.locator('#svg').boundingBox(); await p.mouse.move(mid.x + mid.width / 2, mid.y + mid.height * 0.2); for (let i = 0; i < 4; i++) await p.mouse.wheel(0, -120);
+  await p.locator('#palCats').evaluate((e) => { for (; e; e = e.parentElement) e.scrollTop = 0; });
+  await snap(p, 'palette'); await p.selectOption('#palPick', '');
+  await p.click('[data-pane="insp"]'); await p.click('[data-pane="lists"]');
+
   // Saved plots
   await view(p, 'plan'); await fresh(p, 'lit'); await p.click('#saveBtn'); await fresh(p, 'band'); await p.click('#saveBtn');
   await p.click('#libBtn'); await snap(p, 'plots', '.modal'); await p.click('#mClose');
@@ -151,8 +172,8 @@ const TOUR = [
   [['#lists', 0.55, 0.07], 'Lists', 'Inputs, monitor mixes and lighting, filled in from the plot.'],
   [['#inspector', 0.93, 0.03], 'Settings', 'The item you selected, or the stage and the room.'],
 ];
-const GROUPS = { welcome: 'Getting started', install: 'Getting started', quick: 'Getting started', window: 'Getting started', views: 'Plotting', gear: 'Plotting', lists: 'Plotting', lights: 'Plotting', stage: 'Plotting', library: 'Plotting', photo: 'On the real stage', stageq: 'On the real stage', rider: 'Sending it out', export: 'Sending it out', files: 'Sending it out', tips: 'Reference', keys: 'Reference' };
-const BLURB = { welcome: 'What it does, and a tour of the window', install: 'On a phone, tablet or computer, and with no internet', quick: 'Five steps from nothing to a finished rider', window: 'Panels, zoom, undo, and phones and tablets', views: '2D, 3D and the view from any seat', gear: 'Placing, turning, sizing and locking items', lists: 'Channels, stands, phantom power and mixes', lights: 'Trusses, aim, colour, beams and DMX addresses', stage: 'Shapes, steps, heights, walls and outdoors', library: 'Your own gear, and lists from a spreadsheet', photo: 'Put lights where they really hang', stageq: 'Swap lights with your StageQ show', rider: 'Contacts, schedule, lists and drawings in one file', export: 'PDF, Word, pictures, spreadsheets and 3D', files: 'Where plots are kept, and how to move them', tips: 'Good habits, and what to do when something is off', keys: 'Every shortcut' };
+const GROUPS = { welcome: 'Getting started', install: 'Getting started', quick: 'Getting started', window: 'Getting started', views: 'Plotting', gear: 'Plotting', lists: 'Plotting', lights: 'Plotting', stage: 'Plotting', library: 'Plotting', palette: 'Plotting', photo: 'On the real stage', stageq: 'On the real stage', rider: 'Sending it out', export: 'Sending it out', files: 'Sending it out', tips: 'Reference', keys: 'Reference' };
+const BLURB = { welcome: 'What it does, and a tour of the window', install: 'On a phone, tablet or computer, and with no internet', quick: 'Five steps from nothing to a finished rider', window: 'Panels, zoom, undo, and phones and tablets', views: '2D, 3D and the view from any seat', gear: 'Placing, turning, sizing and locking items', lists: 'Channels, stands, phantom power and mixes', lights: 'Trusses, aim, colour, beams and DMX addresses', stage: 'Shapes, steps, heights, walls and outdoors', library: 'Your own gear, and lists from a spreadsheet', palette: 'Turn a tech rider into gear to place', photo: 'Put lights where they really hang', stageq: 'Swap lights with your StageQ show', rider: 'Contacts, schedule, lists and drawings in one file', export: 'PDF, Word, pictures, spreadsheets and 3D', files: 'Where plots are kept, and how to move them', tips: 'Good habits, and what to do when something is off', keys: 'Every shortcut' };
 
 function documentHTML(S) {
   const fig = (k, cap, cls) => `<figure class="${cls || ''}"><img src="${S[k]}" alt=""><figcaption>${cap}</figcaption></figure>`;
@@ -168,6 +189,7 @@ function documentHTML(S) {
     lights: [fig('light', 'A moving wash on the back truss. Drag the target at the end of the dashed line to aim it.'), ''],
     stage: [fig('shape', 'Dragging the stage corners. The green squares are corners, and the small dots add new ones.'), ''],
     library: ['', fig('library', 'The gear library, searching for “light”.', 'w80')],
+    palette: [fig('palette', 'A band’s rider as a palette. The numbers show how many are placed and how many it asks for.'), row([['rpask', 'About the show'], ['rpstep', 'One of the steps'], ['rpcheck', 'Check the gear']], 'From a few questions to a checked list.', 'three')],
     photo: [fig('photo1', 'Step 1: the markers sit on the corners of the deck. The “photo” in these two pictures was made in StageM, to show the steps.'), fig('photo2', 'Step 2: the lights and trusses drawn where they hang.', 'w80')],
     stageq: ['', fig('stageq', 'The summary before you download the StageQ file. Read it, because it tells you what will change.', 'w80')],
     rider: [fig('rider', 'The rider in the middle, and the parts you fill in on the right.'), ''],
@@ -206,7 +228,7 @@ h3{font:800 13pt Figtree;color:#2e5000;margin:6mm 0 2mm;break-after:avoid}h4{fon
 section{break-before:page}p{margin:0 0 2.6mm;orphans:3;widows:3}.lead{font-size:12.5pt;color:#5d5d52}ul,ol{margin:0 0 3mm;padding-left:5.5mm}li{margin:1.1mm 0;break-inside:avoid}li::marker{color:#a07f00;font-weight:700}a{color:#3f7300;text-decoration:none}
 kbd,code{font:600 8pt Plex;background:#f4f4ee;border:1px solid #dcdcd0;border-radius:1mm;padding:0 1.2mm;white-space:nowrap}
 figure{margin:0 0 4.5mm;break-inside:avoid}figure img{display:block;width:100%;border-radius:2mm;border:1px solid #cfcfc2}figcaption{font-size:8.5pt;color:#5d5d52;margin-top:1.6mm}p+figure,ul+figure,ol+figure{margin-top:4mm}
-.w60{width:60%}.w70{width:70%}.w80{width:80%}.row>div{display:grid;gap:4mm}.row b{display:block;font-size:8.5pt;font-weight:700;margin-top:1mm}.four>div{grid-template-columns:1fr 1fr}.phones>div{grid-template-columns:repeat(3,44mm);gap:8mm}
+.w60{width:60%}.w70{width:70%}.w80{width:80%}.row>div{display:grid;gap:4mm}.row b{display:block;font-size:8.5pt;font-weight:700;margin-top:1mm}.four>div{grid-template-columns:1fr 1fr}.three>div{grid-template-columns:repeat(3,1fr);align-items:start}.phones>div{grid-template-columns:repeat(3,44mm);gap:8mm}
 .tour{break-before:page}.marked{position:relative}.marked i{position:absolute;transform:translate(-50%,-50%);box-shadow:0 0 0 .5mm #12120d}.marked i,.tourlist i{display:inline-block;min-width:5.2mm;height:5.2mm;border-radius:3mm;background:#d4a800;color:#151510;font:600 7.5pt/5.2mm Plex;text-align:center}
 table{width:100%;border-collapse:collapse}td,th{text-align:left;vertical-align:top;padding:1.5mm 2mm;border-bottom:1px solid #dcdcd0}tr{break-inside:avoid}.tourlist :is(td,th){padding:1.15mm 2mm}.tourlist td:first-child{width:9mm}.tourlist th{width:38mm;font-weight:700}.keys td+td{text-align:right;white-space:nowrap}
 .toc{display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:column;grid-template-rows:repeat(${Math.ceil(order.length / 2)},auto);column-gap:9mm}.toc a{display:grid;grid-template-columns:10mm 1fr;padding:2.1mm 0;border-bottom:1px solid #dcdcd0;color:#151510}.toc span{font:600 10pt Plex;color:#d4a800}.toc b{display:block;font-weight:700}.toc small{display:block;font-size:8.3pt;color:#5d5d52}
