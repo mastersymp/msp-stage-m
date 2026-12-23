@@ -173,7 +173,19 @@ const ok = (t) => console.log(`ok  ${t}`);
     fs.writeFileSync(path.join(dir, 'long.txt'), '1 x wedge monitor for the singer, and '.repeat(8e5));
     await upload(path.join(dir, 'ok.docx')); assert.equal((await found()).length, 1); await page.click('#mClose');
     for (const f of ['huge.docx', 'tags.xlsx', 'long.txt']) { const t = Date.now(); await upload(path.join(dir, f)); if (f !== 'long.txt') assert.match(await page.textContent('#rpMsg'), /too large/); assert.ok(Date.now() - t < 6000, `${f} took ${Date.now() - t} ms`); await page.click('#mClose'); }
-    ok('harmful files are turned away quickly');
+    // Someone else's PDF can use the names of our boxes, with anything in them.
+    const { jsPDF } = require('jspdf'), form = new jsPDF();
+    Object.entries({ show_act: 'Odd', contacts_1_role: 'x', inputs_1_source: 'Kick', inputs_1_base: 'nope', inputs_2_source: 'Snare', inputs_2_base: 'constructor', inputs_999_source: 'Far' }).forEach(([n, v], i) => { const t = new form.AcroForm.TextField(); t.fieldName = n; t.value = v; t.Rect = [20, 20 + i * 15, 60, 8]; form.addField(t); });
+    fs.writeFileSync(path.join(dir, 'odd.pdf'), Buffer.from(form.output('arraybuffer')));
+    await upload(path.join(dir, 'odd.pdf')); assert.deepEqual(await found(), ['1 Kick inst', '1 Snare inst']); await page.click('#mClose');
+    // Whatever goes wrong while showing what was found, it says so.
+    await page.evaluate(() => { window.hasOwn = Object.hasOwn; Object.hasOwn = () => { throw Error('test'); }; });
+    await upload(path.join(dir, 'ok.docx')); assert.match(await page.textContent('#rpMsg.bad'), /could not be read/); await page.click('#mClose');
+    await page.evaluate(() => { Object.hasOwn = window.hasOwn; });
+    const noise = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 1200; c.height = 1600; const x = c.getContext('2d'), d = x.createImageData(1200, 1600); let n = 1; for (let i = 0; i < d.data.length; i += 4) { n = n * 16807 % 2147483647; d.data[i] = d.data[i + 1] = d.data[i + 2] = n & 255; d.data[i + 3] = 255; } x.putImageData(d, 0, 0); return c.toDataURL('image/png').split(',')[1]; });
+    fs.writeFileSync(path.join(dir, 'noise.png'), Buffer.from(noise, 'base64'));
+    { const t = Date.now(); await upload(path.join(dir, 'noise.png')); assert.match(await page.textContent('#rpMsg'), /couldn’t read the words/); assert.ok(Date.now() - t < 15000, `noise took ${Date.now() - t} ms`); await page.click('#mClose'); }
+    ok('harmful files are turned away quickly, and it always says what happened');
 
     // A StageQ rig comes in, one light is placed on a stage photo, and the positions go back.
     const backdrop = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 64; c.height = 32; c.getContext('2d').fillRect(0, 0, 64, 32); return c.toDataURL('image/jpeg'); });
