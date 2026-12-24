@@ -1,4 +1,11 @@
 {
+  "v1.7.6": {
+    "date": "2026-12-24",
+    "notes": [
+      "Dragging gear is as quick as before 1.7.4 again, also on crowded plots. Names keep their places while you drag, and find a free spot when you let go",
+      "Import/Export stays in view on an upright tablet"
+    ]
+  },
   "v1.7.5": {
     "date": "2026-12-24",
     "notes": [

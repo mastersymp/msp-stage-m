@@ -88,12 +88,13 @@ const ok = (t) => console.log(`ok  ${t}`);
     await page.keyboard.press('f');
     assert.ok(await page.locator('#palette').isVisible() && await page.locator('#inspector').isHidden());
     await page.click('[data-pane="insp"]');
-    for (const [w, h] of [[390, 844], [844, 390], [820, 1180]]) {
+    for (const [w, h] of [[390, 844], [844, 390], [700, 1000], [768, 1024], [820, 1180]]) {
       await page.setViewportSize({ width: w, height: h });
       await filled();
       for (const k of ['lists', 'insp', 'pal']) { await page.click(`[data-pane="${k}"]`); assert.equal(await page.locator('.palette:visible, .lists:visible, .inspector:visible').count(), 1); }
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight));
       assert.ok(await height('#sheetwrap') >= 130);
+      if (h > w) { const b = await page.locator('#exportBtn').boundingBox(); assert.ok(b.x >= 0 && b.x + b.width <= w, `Import/Export is in view at ${w}`); }
     }
     await page.setViewportSize({ width: 1400, height: 850 });
     await page.locator('#splitLists').dblclick();
@@ -102,6 +103,23 @@ const ok = (t) => console.log(`ok  ${t}`);
     for (const v of ['front', 'a3', 'm3', 'photo', 'rider', 'plan']) { await page.click(`#viewSeg [data-v="${v}"]`); await page.waitForTimeout(250); }
     assert.ok(await page.locator('#v3msg').isHidden());
     ok('every view opens');
+
+    // Dragging keeps every other name still. Letting go finds the best places again.
+    await page.click('#newBtn'); await page.click('[data-tpl="lit"]');
+    const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const names = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#svg g.it > text[paint-order]')].map((t) => [`${t.parentNode.dataset.id} ${t.textContent}`, `${t.getAttribute('x')} ${t.getAttribute('y')}`])));
+    await frames();
+    const spot = await page.evaluate(() => { const t = [...document.querySelectorAll('#svg g.it > text[paint-order]')].find((e) => e.textContent === 'Pulpit'), r = document.querySelector(`#svg [data-id="${t.parentNode.dataset.id}"]`).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    await page.mouse.move(spot.x, spot.y); await page.mouse.down();
+    const before = await names();
+    await page.mouse.move(spot.x - 130, spot.y - 40, { steps: 6 }); await frames();
+    const during = await names();
+    assert.deepEqual(Object.keys(before).filter((k) => before[k] !== during[k]).map((k) => k.replace(/^\S+ /, '')), ['Pulpit']);
+    await page.mouse.up(); await frames();
+    const after = await names();
+    await page.click('[data-vk="lx"]'); await frames(); await page.click('[data-vk="lx"]'); await frames();
+    assert.deepEqual(await names(), after);
+    ok('names stay put during a drag, and find their places after it');
 
     await page.fill('#plotName', 'E2E plot');
     await page.locator('#plotName').blur();
