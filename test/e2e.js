@@ -120,6 +120,28 @@ const ok = (t) => console.log(`ok  ${t}`);
     }
     ok('PNG, PDF, Word and plot file exports download');
 
+    // The full pack prints every word of the lists, on both the stage plot page and the lighting page.
+    const long = 'Tape on the head is dampening, keep it on for the whole service and bring a spare';
+    await page.click('#newBtn'); await page.click('[data-tpl="lit"]');
+    await page.evaluate(() => { window.drawn = []; const f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { window.drawn.push(String(t)); return f.call(this, t, ...a); }; });
+    {
+      await page.click('#exportBtn');
+      const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-x="json"]')]);
+      const plot = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+      plot.items.find((i) => i.label === 'Snare' && i.stand).notes = long;
+      Object.assign(plot.items.find((i) => i.fixture || i.gel || i.beam), { notes: long.toUpperCase() });
+      if (await page.locator('#mClose').count()) await page.click('#mClose');
+      await page.setInputFiles('#importFile', { name: 'long.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(plot)) });
+      await page.waitForTimeout(500);
+      await page.click('#exportBtn');
+      await Promise.all([page.waitForEvent('download'), page.click('[data-x="pack"]')]);
+      if (await page.locator('#mClose').count()) await page.click('#mClose');
+      const text = (await page.evaluate(() => window.drawn)).join(' ');
+      assert.ok(text.includes(long), 'input notes'); assert.ok(text.includes(long.toUpperCase()), 'lighting notes');
+      assert.ok(text.includes('Warm white')); assert.doesNotMatch(text, /…/);
+    }
+    ok('the full pack prints long notes and colours in full');
+
     // A rider becomes a palette: the blank PDF comes back blank, the wizard's own PDF comes back whole, and text works too.
     const upload = async (file) => { await page.click('#rpOpen'); await page.setInputFiles('#rpFile', file); await page.waitForFunction(() => document.querySelector('#rvSave, #rpMsg.bad')); };
     const download = async (sel) => { const [d] = await Promise.all([page.waitForEvent('download'), page.click(sel)]); const to = path.join(fs.mkdtempSync(path.join(require('os').tmpdir(), 'stagem-')), d.suggestedFilename()); await d.saveAs(to); return to; };

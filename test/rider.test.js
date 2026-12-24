@@ -215,6 +215,10 @@ test('tables split by tabs, commas or semicolons', () => {
   const src = app.slice(app.indexOf('function parseCSV('), app.indexOf('\n', app.indexOf('function parseCSV('))), csv = new Function(`${src};return parseCSV`)();
   for (const s of ['\t', ',', ';']) assert.deepEqual(csv(`Ch${s}Source${s}Mic\n1${s}Kick${s}D6`), [['Ch', 'Source', 'Mic'], ['1', 'Kick', 'D6']]);
   assert.deepEqual(csv('Northline\nCh\tSource\n1\tKick, in')[2], ['1', 'Kick, in']);
+  // Only the heading row says what splits the columns: notes can hold any of them.
+  assert.deepEqual(csv('Name,Looks like,Notes\nPar A,LED par,"a\tb\tc\td\te"')[1], ['Par A', 'LED par', 'a\tb\tc\td\te']);
+  assert.deepEqual(csv('Name\tLooks like\tNotes\nPar A\tLED par\tone, two, three, four')[1], ['Par A', 'LED par', 'one, two, three, four']);
+  assert.deepEqual(csv('"Name, full";Width\r\nPar A;1')[1], ['Par A', '1']);
   assert.deepEqual(csv('Name;Width\nRiser;2,5'), [['Name', 'Width'], ['Riser', '2,5']]);
 });
 
@@ -222,4 +226,31 @@ test('in a picture, one half of a pair that lost its L or R is flagged', () => {
   const at = (...L) => R.fromRows(R.pdfRows([pic(['Input list', ...L], .6)])).items.filter((i) => i.state === 'check').map((i) => `${i.name}: ${i.why}`);
   assert.deepEqual(at('1 Kick D112', '2 Overhead C414', '3 Overhead R C414', '4 Bass DI'), ['Overhead: This may be Overhead L']);
   assert.deepEqual(at('1 Guitar e906', '2 Guitar L SM57', '3 Guitar R SM57', '4 Bass DI'), []);
+});
+
+const TYPED = ['1 Kick D6', '2 Snare SM57', '3 Bass DI', '4 Lead vocal SM58'];
+const all = (o) => o.items.map((i) => `${i.ch ? `ch ${i.ch}` : `${i.qty} x`} ${i.name}`).sort();
+const both = (L) => [read(L.join('\n')), R.fromRows(R.pdfRows([pic(L, .6)]))]; // typed, and in a picture
+
+test('gear under a list without headings keeps its counts, and guessed channels are marked', () => {
+  const o = read([...TYPED, '6 Wedges', '2 Hazers', '12 LED par'].join('\n'));
+  assert.deepEqual(all(o), ['12 x LED par', '2 x Hazers', '6 x Wedges', 'ch 1 Kick', 'ch 2 Snare', 'ch 3 Bass', 'ch 4 Lead vocal']);
+  assert.deepEqual(o.items.map((i) => i.state === 'check'), o.items.map((i) => !!i.ch));
+  // 5 can be either here, so it's marked. With a mic further down it's a channel.
+  assert.equal(read([...TYPED, '5 Wedges'].join('\n')).items.find((i) => i.name === 'Wedges').state, 'check');
+  assert.ok(all(read([...TYPED, '5 Projector L', '6 Guitar e906'].join('\n'))).includes('ch 5 Projector L'));
+  assert.equal(read(['Input list', ...TYPED, '6 Wedges'].join('\n')).items.find((i) => i.name === 'Wedges').state, 'check');
+});
+
+test('numbered headings are headings, not items', () => {
+  for (const o of both(['1. Input list', ...TYPED, '5 Keys DI', '2. Monitors', '4 x Wedge', '1 x Drum fill', '3. Lighting', '8 x LED par', '2 x Hazer'])) {
+    assert.deepEqual(all(o), ['1 x Drum fill', '2 x Hazer', '4 x Wedge', '8 x LED par', 'ch 1 Kick', 'ch 2 Snare', 'ch 3 Bass', 'ch 4 Lead vocal', 'ch 5 Keys']);
+    assert.ok(o.items.every((i) => i.state === 'sure'));
+  }
+  assert.ok(all(read('Input list\n4. Keys DI\n5. Video\n6. Vocal SM58')).includes('ch 5 Video'));
+});
+
+test('a list under another heading stays a list of counts', () => {
+  for (const o of both(['Backline', '1 Drum kit', '2 Guitar amp', '3 active DI', '4 passive DI', '5 stereo DI', 'Lighting', '8 LED par'])) assert.deepEqual(all(o).map((t) => t.toLowerCase()), ['1 x drum kit', '2 x guitar amp', '3 x active di', '4 x passive di', '5 x stereo di', '8 x led par']);
+  assert.ok(read(['Backline', ...TYPED].join('\n')).items.every((i) => !i.ch));
 });

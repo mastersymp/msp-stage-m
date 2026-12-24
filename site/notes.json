@@ -1,4 +1,19 @@
 {
+  "v1.6.9": {
+    "date": "2026-12-24",
+    "notes": [
+      "Full pack and the lists beside the top view print names, notes and colours in full. Long ones go on to a second line instead of being cut off"
+    ]
+  },
+  "v1.6.8": {
+    "date": "2026-12-24",
+    "notes": [
+      "Rider Palette keeps counts as counts below an input list and under other headings. In 1.6.7, 6 Wedges could become channel 6",
+      "Numbered headings, such as 2. Monitors, are headings and no longer come in as items",
+      "When a typed list has no heading and StageM takes its numbers for channels, unclear rows are marked for you to check",
+      "The gear library opens lists with commas or tabs in their notes, whichever of the two splits the columns"
+    ]
+  },
   "v1.6.7": {
     "date": "2026-12-24",
     "notes": [
