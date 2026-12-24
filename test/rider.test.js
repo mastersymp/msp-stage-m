@@ -181,11 +181,12 @@ test('only an L or R in front of a mic goes with the name, so RE20 and R121 stay
   assert.deepEqual(inputs(read('Input list\nCh\tSource\tMic\n1\tChoir\tR KM184\n2\tKeys\tL DI\n3\tOverhead\tRC414')), ['1 Choir R / KM184', '2 Keys L / DI', '3 Overhead R / C414']);
 });
 
-test('in a picture, a channel with a line of the table read as a digit is put right and flagged', () => {
+test('in a picture, a channel with a line of the table read as a digit is flagged, and put right where only one fits', () => {
   const at = (L) => R.fromRows(R.pdfRows([pic(['Input list', ...L], .6)])).items.map((i) => `${i.ch} ${i.state}`);
   // A list that goes on elsewhere, such as 33 and 34 after 3, is left alone.
   assert.deepEqual(at(['1 Bass DI', '2 Snare SM57', '3 Tom e604', '33 Kick D112', '34 Hat SM81']).slice(3).map((t) => t.split(' ')[0]), ['33', '34']);
-  assert.deepEqual(at(['1 Bass DI', '2 Snare SM57', '3 Tom e604', '4 Tom e604', '5 Keys DI', '6 Vocal SM58', '74 Kick D112']).pop(), '7 check');
+  assert.deepEqual(at(['1 Bass DI', '2 Snare SM57', '3 Tom e604', '4 Tom e604', '5 Keys DI', '6 Vocal SM58', '74 Kick D112']).pop(), '74 check'); // it can be a real jump
+  assert.deepEqual(at(['1 Bass DI', '2 Snare SM57', '3 Tom e604', '44 Tom e604', '5 Keys DI'])[3], '4 check');
 });
 
 test('two readings of a picture: the one that saw the whole word wins, and what only an unclear one saw is unclear', () => {
@@ -193,4 +194,32 @@ test('two readings of a picture: the one that saw the whole word wins, and what 
   const w = (s, x, conf) => ({ s, x, y: 20, w: s.length * 10, h: 14, conf }), brief2 = (L) => L.map((i) => `${i.s} ${i.conf}`);
   assert.deepEqual(brief2(both([w('Caj', 0, 90)], [w('Cajon', 0, 96)])), ['Cajon 96']);
   assert.deepEqual(brief2(both([w('Cajon', 0, 96)], [w('Caj', 0, 90), w('Bass', 200, 92)], 59)), ['Cajon 96', 'Bass 59']);
+});
+
+test('in a picture, a row in taller letters stays in its list', () => {
+  const L = pic(['Input list', '1 Kick D112', '2 Snare SM57', '3 Strings L LCT 440', '4 Strings R R121', '5 Bass Radial J48', '6 Hat NTS', '7 Vocal €935'], .6);
+  for (const w of L) if (w.y === 50 + 3 * 19 || w.y === 50 + 4 * 19) w.h = 14;
+  const o = R.fromRows(R.pdfRows([L])); assert.deepEqual(o.left, []);
+  assert.deepEqual(inputs(o), ['1 Kick / D112', '2 Snare / SM57', '3 Strings L / LCT 440', '4 Strings R / R121', '5 Bass / Radial J48', '6 Hat / NT5', '7 Vocal / e935']);
+});
+
+test('a typed list with numbers and mics is an input list, also without a heading', () => {
+  assert.deepEqual(inputs(read('1 Kick D6\n2 Snare SM57\n3 Bass DI\n4 Lead vocal SM58')), ['1 Kick / D6', '2 Snare / SM57', '3 Bass / DI', '4 Lead vocal / SM58']);
+  const counts = (t) => read(t).items.map((i) => `${i.ch || ''}|${i.qty}`).sort();
+  assert.deepEqual(counts('4 SM58\n5 SM57\n6 DI boxes\n7 wedges'), ['|4', '|5', '|6', '|7']);
+  assert.deepEqual(counts('1 x Drum kit\n2 x Guitar amp\n3 x Wedge\n4 x SM58'), ['|1', '|2', '|3', '|4']);
+  assert.deepEqual(counts('1 AKG D112\n2 Shure SM58\n3 Shure SM57\n4 Radial DI'), ['|1', '|2', '|3', '|4']);
+});
+
+test('tables split by tabs, commas or semicolons', () => {
+  const src = app.slice(app.indexOf('function parseCSV('), app.indexOf('\n', app.indexOf('function parseCSV('))), csv = new Function(`${src};return parseCSV`)();
+  for (const s of ['\t', ',', ';']) assert.deepEqual(csv(`Ch${s}Source${s}Mic\n1${s}Kick${s}D6`), [['Ch', 'Source', 'Mic'], ['1', 'Kick', 'D6']]);
+  assert.deepEqual(csv('Northline\nCh\tSource\n1\tKick, in')[2], ['1', 'Kick, in']);
+  assert.deepEqual(csv('Name;Width\nRiser;2,5'), [['Name', 'Width'], ['Riser', '2,5']]);
+});
+
+test('in a picture, one half of a pair that lost its L or R is flagged', () => {
+  const at = (...L) => R.fromRows(R.pdfRows([pic(['Input list', ...L], .6)])).items.filter((i) => i.state === 'check').map((i) => `${i.name}: ${i.why}`);
+  assert.deepEqual(at('1 Kick D112', '2 Overhead C414', '3 Overhead R C414', '4 Bass DI'), ['Overhead: This may be Overhead L']);
+  assert.deepEqual(at('1 Guitar e906', '2 Guitar L SM57', '3 Guitar R SM57', '4 Bass DI'), []);
 });
