@@ -143,6 +143,8 @@ async function readPicture(ocr,src0){let best=null;const from=Date.now();await b
   const closer=best.took<8000||clearWords(best)<best.words.length*.6?await ocr.read(near,true):null,again=closer?back(closer.words):[],clear=best.conf<78&&closer&&closer.conf>=86,
     // A cloth or a logo around the page can spoil the first reading. If the closer one is clear, go by that, and what only the first one saw is unclear.
     words=clear?bothWords(onlyWords(again),onlyWords(best.words),59):bothWords(onlyWords(best.words),onlyWords(again)),hs=words.map(w=>w.h).sort((a,b)=>a-b),k=10/(hs[hs.length>>1]||10);
+  // A faint L or R right behind a name: it's kept, and its row is marked, because "Overhead" for "Overhead L" would look right.
+  for(const w of [...best.words,...(closer?back(closer.words):[])])if(/^[LR]$/.test(w.s)&&w.conf>=10&&!words.some(a=>Math.abs(a.y-w.y)<Math.max(a.h,w.h)*.7&&Math.min(a.x+a.w,w.x+w.w)>Math.max(a.x,w.x)-1)&&words.some(a=>/\p{Ll}{2}$/u.test(a.s)&&Math.abs(a.y-w.y)<a.h*.5&&w.x-a.x-a.w>0&&w.x-a.x-a.w<a.h))words.push({...w,conf:40});
   // Scraps of cloth beside the paper, read as "kd" or "1h": short, unsure, and further out than anything that is clear.
   const left=sure.length>=8?edge(w=>w.x,Math.min)-mid*2:0,right=sure.length>=8?edge(w=>w.x+w.w,Math.max)+mid*2:Infinity,scrap=w=>w.s.length<5&&w.conf<(/^\d+$/.test(w.s)?60:75)&&(w.x+w.w<left||w.x>right);
   const page=words.filter(w=>w.h*k>3&&!scrap(w)).map(w=>({s:w.s,x:w.x*k,y:w.y*k,w:w.w*k,h:w.h*k,conf:w.conf}));page.scan=true;page.noisy=best.noisy;
