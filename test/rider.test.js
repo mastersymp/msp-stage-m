@@ -293,3 +293,13 @@ test('huge cells in a table are read quickly', () => {
     assert.ok(Date.now() - t < 2500, `${Date.now() - t} ms`);
   }
 });
+
+test('a printed copy of the form: empty notes stay empty, and makes stay with their gear', () => {
+  const row = (y, ...c) => ({ y, h: 10, cells: c.map(([x, t]) => ({ x, t, w: t.length * 5 })) });
+  const L = [['Band and backline'], ['Qty', 'Item', 'Make', 'model', 'Notes'], ['2', 'Guitar amp', 'Fender Twin']], X = [40, 73, 239, 266, 455];
+  const rows = L.map((c, i) => row(i * 19, ...c.map((t, k) => [X[k], t])));
+  rows.push({ ...row(80, [36, 'Notes']), big: true }, row(94, [40, 'Topic'], [202, 'Details']), row(105, [202, 'Side door']), row(109, [40, 'Stage and access']), row(154, [40, 'Lighting']), row(200, [40, 'Crew'], [202, 'Two loaders at 3 pm']), row(211, [202, 'One more at 5 pm']), row(246, [40, 'Hospitality']), row(292, [40, 'Other']));
+  const o = R.fromRows(rows);
+  assert.deepEqual(o.items.map((i) => [i.qty, i.name, i.make, i.state]), [[2, 'Guitar amp', 'Fender Twin', 'sure']]);
+  assert.deepEqual(o.text, { stage: 'Side door', crew: 'Two loaders at 3 pm\nOne more at 5 pm' });
+});

@@ -147,7 +147,9 @@ const RiderRead = (() => {
     if (low) cells = cells.map((c) => { const s = tidy(c.t).toLowerCase(), w = s.length > 3 && s.length < 14 && PLAIN.find((x) => near(s, x)); return w ? { ...c, t: w } : c; });
     if (cells.filter((c) => c.t).length < 2) return null;
     const used = new Set(), cols = [];
-    cells.forEach((c, i) => { const s = tidy(c.t).toLowerCase().replace(/\s*\((m|ft|x|y\/n|w x d.*)\)$/, ''); const f = s && COLS.find(([k, re]) => !used.has(k) && re.test(s)); if (f) { used.add(f[0]); cols.push({ k: f[0], i, x: c.x, w: c.w }); } else if (s) cols.push({ k: '', i, x: c.x, w: c.w }); });
+    // "Make / model" and "Size (W x D x H)" in pieces, as pictures often give them, or a Model column beside Make: both belong to the same column.
+    const part = (s) => used.has('make') && /^\W*model\W*$/.test(s) ? 'make' : used.has('mic') && /^\W*d[il1]\W*$/.test(s) ? 'mic' : used.has('size') && /^[(wxdh×\s)]+$/.test(s) ? 'size' : '';
+    cells.forEach((c, i) => { const s = tidy(c.t).toLowerCase().replace(/\s*\((m|ft|x|y\/n|w x d.*)\)$/, ''); const f = s && COLS.find(([k, re]) => !used.has(k) && re.test(s)); if (f) { used.add(f[0]); cols.push({ k: f[0], i, x: c.x, w: c.w }); } else if (s) cols.push({ k: part(s), i, x: c.x, w: c.w }); });
     const named = cols.filter((c) => c.k), has = (...k) => k.some((x) => used.has(x)); if (named.length < 2 || named.length < cols.length / 2) return null;
     const num = cols.find((c) => c.k === 'num'); if (num) { num.k = has('mic', 'source', 'stand') ? 'ch' : 'qty'; used.add(num.k); }
     let kind = '';
@@ -156,7 +158,7 @@ const RiderRead = (() => {
     // A column with a heading of its own kind, or one that was hard to read: fill the gap that matters, from the left.
     const gap = (k) => { const c = !has(k) && cols.find((x) => !x.k); if (c) { c.k = k; used.add(k); } };
     if (kind === 'inputs' && !has('item', 'name')) { gap('source'); gap('mic'); } else if (kind === 'mons' && !has('source', 'item', 'name')) gap('who');
-    return kind ? { kind, cols, sect: '' } : null;
+    return kind ? { kind, cols, sect: '', notes: kind === 'topic' && /^topic$/i.test(tidy(cells[cols[0].i].t)) } : null;
   }
   function byColumn(row, T, tbl) {
     const o = {};
@@ -199,6 +201,8 @@ const RiderRead = (() => {
     return { out, put, input, mon, gear };
   }
 
+  // The rows of the Notes table in StageM's own form. Without anything beside them they look like headings.
+  const LABEL = /^(stage and access|sound|lighting|crew|hospitality|other)$/i;
   const TOPICS = [['stage', /stage|venue|access/], ['pa', /sound|\bpa\b|front of house/], ['lighting', /light/], ['crew', /crew/], ['hosp', /hosp|food|meal/], ['other', /other|anything/]];
   function topic(out, k, v) {
     k = tidy(k).toLowerCase(); v = String(v || '').trim(); if (!v) return;
@@ -219,7 +223,7 @@ const RiderRead = (() => {
 
   /* Any rider: follow the headings, use tables where there are some, and read lists and sentences for gear. */
   const isGear = (t) => { const g = guess(t, ''); return !!g && ['monitors', 'lighting', 'video', 'pa', 'staging', 'power'].includes(g.sect); };
-  const KNOWN = /^(input list|channel list|monitors?|monitor (?:mix(?:es)?|list|requirements)|backline|lighting|staging|power|hospitality|catering|video|schedule|contacts?|crew and access|pa and front of house|video and set|stage and venue|stage plot)$/i;
+  const KNOWN = /^(input list|channel list|monitors?|monitor (?:mix(?:es)?|list|requirements)|backline|band and backline|lighting|staging|power|hospitality|catering|video|schedule|contacts?|crew and access|pa and front of house|video and set|stage and venue|stage plot)$/i;
   /* Rows numbered 1, 2, 3 with a mic behind most of them are an input list, also when its heading couldn't be read. */
   function numbered(rows, isHead) {
     const mic = (t) => MIC.test(`Vocal ${tidy(t)}`);
@@ -278,6 +282,12 @@ const RiderRead = (() => {
         else if (T && T.kind === 'inputs' && say.length && /^\W*\d{1,3}\s*[x×]\s+[a-z]/i.test(say[0].t)) { r = { ...r, cells: say }; full.splice(0, full.length, ...say); }
       }
       if (r.scan && T && T.kind === 'inputs' && /^\W*\d{1,3}\s*[x×]\s+[a-z]/i.test(full[0].t)) { T = null; sect = ''; }
+      if (T && T.notes && !r.tbl && !(r.big && !r.scan)) {
+        // What's typed can be a little higher than the label beside it, and go on for more lines.
+        const o = byColumn(r, T), near = (a) => a && a.y != null && Math.abs(r.y - a.y) < (r.h || 10) * 1.3;
+        if (LABEL.test(o.topic || '')) { out.rows++; const high = !o.detail && near(T.high) ? T.high.t : ''; if (T.high && !high) topic(out, T.on, T.high.t); T.high = null; T.on = o.topic; topic(out, T.on, o.detail || high); continue; }
+        if (!o.topic && o.detail) { if (T.high) topic(out, T.on, T.high.t); T.high = { t: o.detail, y: r.y }; continue; }
+      }
       const h = header(r.cells, r.scan); if (h) { T = h; T.tbl = r.tbl; T.sect = sect; last = null; continue; }
       if (!r.tbl && /^\W*[•●▪■◦·*–-]\W*$/.test(full[0].t) && full.length > 1) { r = { ...r, bullet: true, big: false, cells: r.cells.slice(1) }; full.shift(); }
       if (full.length === 1) {
@@ -329,7 +339,7 @@ const RiderRead = (() => {
       for (const c of full) for (const part of split(c.t)) one(part, real, r);
       lost();
     }
-    unsure(before); out.cut = !!rows.cut;
+    if (T && T.high) topic(out, T.on, T.high.t); unsure(before); out.cut = !!rows.cut;
     // Channels in a picture that don't follow on, such as 9, 10, 1, 12: one of them was misread.
     if (rows.some((r) => r.scan)) {
       const L = out.items.filter((i) => i.sect === 'inputs' && /^\d/.test(i.ch)).map((it) => { const n = it.ch.match(/\d+/g).map(Number); return { it, a: n[0], b: n[n.length - 1] }; }); let top = 0;

@@ -1,4 +1,11 @@
 {
+  "v1.7.1": {
+    "date": "2026-12-24",
+    "notes": [
+      "Rider Palette: a printed or flattened copy of the fillable PDF keeps its notes under the right headings. An empty Hospitality note stays empty",
+      "Makes and models stay with their gear when the form was printed as an image"
+    ]
+  },
   "v1.7.0": {
     "date": "2026-12-24",
     "notes": [
