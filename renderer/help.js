@@ -119,7 +119,8 @@ const HELP_SECTIONS=[
 <li><b>In StageQ,</b> open your show and choose <b>File → Open StageM Plot…</b></li>
 </ol>
 <p>Your lights move to where they are on the plot, and the gear and room show in StageQ's 2D and 3D views. Cues, songs, looks and the Live page stay as they are, and Undo in StageQ puts the old layout back.</p>
-<p><b>Bring the lights in from StageQ before you send them back.</b> That is how StageQ knows they are the same lights. Lights made only in StageM are matched by DMX address, then by name. Any that don't match arrive as new ones.</p>
+<p><b>Bring the lights in from StageQ before you send them back.</b> That is how StageQ knows they are the same lights. Lights made only in StageM are matched by DMX address, then by name. Any that don't match arrive as new ones. If a new light would run into another light's DMX channels, StageQ offers a free address. Type that address here too, so both apps agree.</p>
+<p><b>After the plot opens,</b> StageQ lists what came in correctly, what to check and what didn't come in right.</p>
 <p><b>Pick a light's model in either app.</b> Patch it in StageQ first and bring it in, and it keeps its model, mode and channels. Or select the light here and type its <b>Make and model</b>, choosing from the list where you can. For a light that is new to your show, StageQ looks it up when you open the plot, shows you what it found, and asks for the mode. It never picks one without showing you. A light with no model arrives with plain channel names. A light already in your show keeps the model and channels it has there.</p>
 <p>Text, areas and arrows drawn on the plan stay in StageM. A StageQ without <b>Open StageM Plot…</b> can load only the lights and trusses from the file, with <b>File → Load Lighting Template…</b>, and that replaces the lights in the show.</p>`],
 
