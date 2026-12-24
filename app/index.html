@@ -6588,9 +6588,9 @@ const RiderRead = (() => {
     if (low) cells = cells.map((c) => { const s = tidy(c.t).toLowerCase(), w = s.length > 3 && s.length < 14 && PLAIN.find((x) => near(s, x)); return w ? { ...c, t: w } : c; });
     if (cells.filter((c) => c.t).length < 2) return null;
     const used = new Set(), cols = [];
-    // "Make / model" and "Size (W x D x H)" in pieces, as pictures often give them, or a Model column beside Make: both belong to the same column.
-    const part = (s) => used.has('make') && /^\W*model\W*$/.test(s) ? 'make' : used.has('mic') && /^\W*d[il1]\W*$/.test(s) ? 'mic' : used.has('size') && /^[(wxdh×\s)]+$/.test(s) ? 'size' : '';
-    cells.forEach((c, i) => { const s = tidy(c.t).toLowerCase().replace(/\s*\((m|ft|x|y\/n|w x d.*)\)$/, ''); const f = s && COLS.find(([k, re]) => !used.has(k) && re.test(s)); if (f) { used.add(f[0]); cols.push({ k: f[0], i, x: c.x, w: c.w }); } else if (s) cols.push({ k: part(s), i, x: c.x, w: c.w }); });
+    // A Model column goes with Make. In a picture, "Mic / DI" and "Size (W x D x H)" can come in pieces, right behind each other. Further away, DI is a column of its own, with Yes and No in it.
+    const part = (s, c, was) => used.has('make') && /^\W*model\W*$/.test(s) ? 'make' : !low || !was || !(c.x - was.x - was.w < 16) ? '' : used.has('mic') && /^\W*d[il1]\W*$/.test(s) ? 'mic' : used.has('size') && /^[(wxdh×\s)]+$/.test(s) ? 'size' : '';
+    cells.forEach((c, i) => { const s = tidy(c.t).toLowerCase().replace(/\s*\((m|ft|x|y\/n|w x d.*)\)$/, ''); const f = s && COLS.find(([k, re]) => !used.has(k) && re.test(s)); if (f) { used.add(f[0]); cols.push({ k: f[0], i, x: c.x, w: c.w }); } else if (s) cols.push({ k: part(s, c, cells[i - 1]), i, x: c.x, w: c.w }); });
     const named = cols.filter((c) => c.k), has = (...k) => k.some((x) => used.has(x)); if (named.length < 2 || named.length < cols.length / 2) return null;
     const num = cols.find((c) => c.k === 'num'); if (num) { num.k = has('mic', 'source', 'stand') ? 'ch' : 'qty'; used.add(num.k); }
     let kind = '';
@@ -6599,7 +6599,7 @@ const RiderRead = (() => {
     // A column with a heading of its own kind, or one that was hard to read: fill the gap that matters, from the left.
     const gap = (k) => { const c = !has(k) && cols.find((x) => !x.k); if (c) { c.k = k; used.add(k); } };
     if (kind === 'inputs' && !has('item', 'name')) { gap('source'); gap('mic'); } else if (kind === 'mons' && !has('source', 'item', 'name')) gap('who');
-    return kind ? { kind, cols, sect: '', notes: kind === 'topic' && /^topic$/i.test(tidy(cells[cols[0].i].t)) } : null;
+    return kind ? { kind, cols, sect: '' } : null;
   }
   function byColumn(row, T, tbl) {
     const o = {};
@@ -6642,8 +6642,9 @@ const RiderRead = (() => {
     return { out, put, input, mon, gear };
   }
 
-  // The rows of the Notes table in StageM's own form. Without anything beside them they look like headings.
+  // The rows of the Notes table in StageM's own form. Without anything beside them they look like headings. Another rider's table hasn't got these six in a row.
   const LABEL = /^(stage and access|sound|lighting|crew|hospitality|other)$/i;
+  const ownNotes = (rows, k) => { const L = rows.slice(k + 1, k + 60).filter((r) => r.cells.length && LABEL.test(tidy(r.cells[0].t))).slice(0, 6).map((r) => tidy(r.cells[0].t).toLowerCase()), all = ['stage and access', 'sound', 'lighting', 'crew', 'hospitality', 'other']; return all.filter((t) => L.includes(t)).length > 4 && L.every((t, i) => !i || all.indexOf(t) > all.indexOf(L[i - 1])); };
   const TOPICS = [['stage', /stage|venue|access/], ['pa', /sound|\bpa\b|front of house/], ['lighting', /light/], ['crew', /crew/], ['hosp', /hosp|food|meal/], ['other', /other|anything/]];
   function topic(out, k, v) {
     k = tidy(k).toLowerCase(); v = String(v || '').trim(); if (!v) return;
@@ -6654,11 +6655,11 @@ const RiderRead = (() => {
   // Long paragraphs are read a sentence or so at a time, and nothing is searched that's longer than that.
   function* shorten(rows) {
     let n = 0, left = 250000; const till = Date.now() + 4000; rows.cut = !!rows.over;
-    for (const r of rows) {
+    for (const [at, r] of rows.entries()) {
       if (++n > 5000 || left < 0 || Date.now() > till) { rows.cut = true; return; }
       const cells = r.cells.slice(0, 60); for (const c of cells) left -= Math.min(400, String(c.t || '').length) + 4;
       if (cells.length === 1 && String(cells[0].t).length > 400) for (const t of (String(cells[0].t).slice(0, 40000).match(/[^.!?\n]{1,300}[.!?\n]*/g) || [])) { if (++n > 5000) { rows.cut = true; return; } yield { ...r, big: false, cells: [{ ...cells[0], t }] }; }
-      else yield { ...r, cells: cells.map((c) => ({ ...c, t: String(c.t == null ? '' : c.t).slice(0, 400) })) };
+      else yield { ...r, at, cells: cells.map((c) => ({ ...c, t: String(c.t == null ? '' : c.t).slice(0, 400) })) };
     }
   }
 
@@ -6706,7 +6707,7 @@ const RiderRead = (() => {
       if (r && r.guess && i.state === 'sure') { i.state = 'check'; i.why = i.ch ? `No heading says so, but ${i.ch} looks like a channel` : `${i.qty} may be a channel number, not a count`; i.src = r.cells.map((c) => c.t).join('  '); } } };
     let before = null, live = false, was = ''; numbered(rows, isHead);
     for (const r0 of shorten(rows)) {
-      unsure(before);
+            unsure(before);
       // Typed lists only get this without a heading of their own. A picture's headings can be misread or lost.
       if (before && before.ends && live) { sect = was; T = null; }
       if (r0.starts) { live = false; if (sect !== 'inputs' && !(T && T.kind === 'inputs') && (r0.scan || !T && (!sect || sect === 'new'))) { live = !r0.scan; was = sect; sect = 'inputs'; T = null; } }
@@ -6726,10 +6727,10 @@ const RiderRead = (() => {
       if (T && T.notes && !r.tbl && !(r.big && !r.scan)) {
         // What's typed can be a little higher than the label beside it, and go on for more lines.
         const o = byColumn(r, T), near = (a) => a && a.y != null && Math.abs(r.y - a.y) < (r.h || 10) * 1.3;
-        if (LABEL.test(o.topic || '')) { out.rows++; const high = !o.detail && near(T.high) ? T.high.t : ''; if (T.high && !high) topic(out, T.on, T.high.t); T.high = null; T.on = o.topic; topic(out, T.on, o.detail || high); continue; }
+        if (!T.last && LABEL.test(o.topic || '')) { out.rows++; const high = !o.detail && near(T.high) ? T.high.t : ''; if (T.high && !high) topic(out, T.on, T.high.t); T.high = null; T.on = o.topic; topic(out, T.on, o.detail || high); if (/^other$/i.test(T.on)) T.last = true; continue; }
         if (!o.topic && o.detail) { if (T.high) topic(out, T.on, T.high.t); T.high = { t: o.detail, y: r.y }; continue; }
       }
-      const h = header(r.cells, r.scan); if (h) { T = h; T.tbl = r.tbl; T.sect = sect; last = null; continue; }
+      const h = header(r.cells, r.scan); if (h) { T = h; T.tbl = r.tbl; T.sect = sect; T.notes = h.kind === 'topic' && ownNotes(rows, r0.at); last = null; continue; }
       if (!r.tbl && /^\W*[•●▪■◦·*–-]\W*$/.test(full[0].t) && full.length > 1) { r = { ...r, bullet: true, big: false, cells: r.cells.slice(1) }; full.shift(); }
       if (full.length === 1) {
         const own = full[0].t; if (!title && !r.sheet && (r.big || !out.items.length && !/[a-z]/.test(own) && /[A-Z]{3}/.test(own)) && !headSect(own) && !/^(technical|tech)?\s*rider\b/i.test(own)) title = own;
@@ -7077,19 +7078,22 @@ async function readPicture(ocr,src0){let best=null;const from=Date.now();await b
   // Handwriting and worn type: many words are only half sure, and the sure ones can be wrong too. Then every row is marked.
   const long=page.filter(w=>w.s.length>2),weak=v=>long.filter(w=>w.conf<v).length/Math.max(15,long.length);page.faint=best.conf<78&&!clear||weak(85)>.17||weak(70)>.065;page.skipped=best.skipped;return page;}
 
+/* The part that reads pictures is only saved once it has been used. Without internet it can't be fetched. */
+const readerSaved=async()=>partText('ocrLang')!=null||!!(window.caches&&await caches.match(new URL('ocr/eng.traineddata.gz',location.href).href).catch(()=>null));
+const pictureReader=(job,say)=>ocrJob(job,say).catch(async e=>{throw !job.stopped&&!await readerSaved()&&(!navigator.onLine||e.message==='part'||/fetch|network/i.test(e.message))?bad('ocr'):e;});
 async function readRiderFile(file,job,say){const n=file.name.toLowerCase(),sig=String.fromCharCode(...new Uint8Array(await file.slice(0,5).arrayBuffer()));tagsLeft=LIMIT.tags;
   const scan=(i,of)=>p=>say(p?`Reading the words in the picture${of>1?` (${i} of ${of})`:''}: ${Math.round(p*100)}%`:'Getting ready to read the picture. The first time, this loads about 7 MB. After that it also works offline.');
   if(sig.startsWith('%PDF')){const pdf=pdfJob(job),buf=await file.arrayBuffer(),r=await pdf.ask({open:buf},[buf]),f=formFromFields(r.fields);if(f){pdf.end();return {form:f};}
-    const todo=r.bare.slice(0,LIMIT.scans);let ocr=null;if(todo.length){let i=0;ocr=await ocrJob(job,p=>scan(i,todo.length)(p));for(const no of todo){i++;scan(i,todo.length)(0);const {bitmap}=await pdf.ask({page:no});r.pages[no-1]=await readPicture(ocr,bitmap);bitmap.close();}ocr.stop();}pdf.end();
+    const todo=r.bare.slice(0,LIMIT.scans);let ocr=null;if(todo.length){let i=0;ocr=await pictureReader(job,p=>scan(i,todo.length)(p));for(const no of todo){i++;scan(i,todo.length)(0);const {bitmap}=await pdf.ask({page:no});r.pages[no-1]=await readPicture(ocr,bitmap);bitmap.close();}ocr.stop();}pdf.end();
     if(r.pages.flat().length<4)throw bad(todo.length?'blurry':'empty');const extra=Object.values(r.fields).filter(v=>v&&!/^off$/i.test(v)).join('\n').slice(0,2e5);return {rows:[...RiderRead.pdfRows(r.pages),...RiderRead.textRows(extra)],scan:todo.length>0,skipped:r.pages.some(p=>p.skipped),cut:r.more||r.bare.length>todo.length};}
   if(sig.startsWith('PK')){const z=await unzip(await file.arrayBuffer(),/^(word\/document|xl\/(sharedStrings|workbook|worksheets\/sheet\d+))\.xml$/);if(z['word/document.xml'])return {rows:docxRows(z['word/document.xml'])};if(Object.keys(z).some(k=>k.startsWith('xl/')))return {rows:xlsxRows(z)};throw bad('kind');}
   if(/^image\//.test(file.type)||/\.(jpe?g|png|webp|heic|heif|gif|bmp)$/.test(n)){const size=picSize(new Uint8Array(await file.slice(0,1e6).arrayBuffer()));if(size?size[0]*size[1]>LIMIT.pixels:!/\.(heic|heif|gif|bmp)$/.test(n)&&!/hei[cf]|gif|bmp/.test(file.type))throw bad(size?'big':'damaged');
-    let bmp;try{bmp=await createImageBitmap(file,{imageOrientation:'from-image'});}catch(e){throw bad(/hei[cf]/.test(n+file.type)?'heic':'damaged');}if(bmp.width*bmp.height>LIMIT.pixels){bmp.close();throw bad('big');}const ocr=await ocrJob(job,scan(1,1)),page=await readPicture(ocr,bmp);bmp.close();ocr.stop();if(page.length<4)throw bad('blurry');return {rows:RiderRead.pdfRows([page]),scan:true,skipped:page.skipped};}
+    let bmp;try{bmp=await createImageBitmap(file,{imageOrientation:'from-image'});}catch(e){throw bad(/hei[cf]/.test(n+file.type)?'heic':'damaged');}if(bmp.width*bmp.height>LIMIT.pixels){bmp.close();throw bad('big');}const ocr=await pictureReader(job,scan(1,1)),page=await readPicture(ocr,bmp);bmp.close();ocr.stop();if(page.length<4)throw bad('blurry');return {rows:RiderRead.pdfRows([page]),scan:true,skipped:page.skipped};}
   const text=async()=>new TextDecoder().decode(await file.slice(0,LIMIT.text).arrayBuffer()),cut=file.size>LIMIT.text;
   if(/\.(csv|tsv)$/.test(n))return {cut,rows:parseCSV((await text()).split('\n').slice(0,LIMIT.rows).join('\n')).map(r=>r.slice(0,60)).map(r=>r.filter(x=>x.trim()).length>1?{cells:r.map(t=>({t})),tbl:'c'}:{cells:r.filter(x=>x.trim()).map(t=>({t}))})};
   if(/\.(txt|md|text)$/.test(n)||/^text\//.test(file.type))return {cut,rows:RiderRead.textRows(await text())};
   throw bad(/\.(doc|rtf|pages|odt|xls|numbers)$/.test(n)?'old':'kind');}
-const WHY={old:'StageM can’t open that kind of file. Save it as a PDF, Word (.docx) or Excel (.xlsx) file and choose it again.',kind:'StageM can’t open that kind of file. Use a PDF, Word (.docx), Excel (.xlsx), CSV or text file, or a photo.',big:'That file is too large to open.',
+const WHY={ocr:'Reading photos and scans needs the internet the first time, to load about 7 MB. Connect and choose the file again. After that it works offline. Only pictures need this: Word, Excel, text files and most PDFs work offline already.',old:'StageM can’t open that kind of file. Save it as a PDF, Word (.docx) or Excel (.xlsx) file and choose it again.',kind:'StageM can’t open that kind of file. Use a PDF, Word (.docx), Excel (.xlsx), CSV or text file, or a photo.',big:'That file is too large to open.',
   part:'The part of StageM that reads this kind of file did not load. Connect to the internet, reload the page and try again.',slow:'That file took too long to read, so StageM stopped. Try a smaller file, or only the pages you need.',password:'That PDF has a password. Save a copy without one and choose it again.',empty:'That PDF has no words in it.',
   blurry:'StageM couldn’t read the gear in that picture. Try a sharper, straighter photo in good light, with dark words on light paper if you can, a scan in grey or color instead of black and white, or fill it in step by step instead.',heic:'This browser can’t open iPhone HEIC photos. Save the photo as a JPEG, or take a screenshot of it, and choose that.'};
 let rpJob=null;
@@ -7151,7 +7155,7 @@ function formPDF(f){const {jsPDF}=window.jspdf,[,pw,ph]=PAPERS[rider().paper],do
   const more=(o,L)=>{const base=o.getKeyValueListForStream;o.getKeyValueListForStream=function(){return [...base.call(this),...L];};};
   const field=(name,label,x,yy,w,h,v,multi)=>{const t=new jsPDF.AcroForm.TextField();t.fieldName=name;t.Rect=[x+1.5,yy+1.5,w-3,h-3];t.fontName='helvetica';t.fontSize=multi?9:Math.min(9,h-8);t.multiline=!!multi;t.color='#151510';if(v)t.value=pdfSafe(v);more(t,[{key:'DA',value:`(/Helv ${t.fontSize} Tf 0.08 0.08 0.06 rg)`},{key:'TU',value:`(${label.replace(/[()\\]/g,'')})`}]);doc.addField(t);};
   strip(doc,0,0,pw,5);const L=$('#logoFull'),lw=104,lh=lw*L.naturalHeight/L.naturalWidth;doc.addImage(L.src,'PNG',m,y,lw,lh);doc.setFont('helvetica','bold');doc.setFontSize(20);doc.setTextColor(21,21,16);doc.text('Tech rider',m+lw+16,y+22);
-  doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(93,93,82);doc.text(doc.splitTextToSize('How to use: type in the boxes and save the file. Leave out what you don\u2019t need. Then open MSP StageM, press Make a palette from a rider and choose this file to get all of this gear as icons, ready to place on the stage.',W-lw-16),m+lw+16,y+37);y+=Math.max(lh,60)+10;
+  doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(93,93,82);doc.text(doc.splitTextToSize('How to use: type in the boxes and save the file. If Chrome asks, pick \u201cWith your changes\u201d. Leave out what you don\u2019t need. Then open MSP StageM, press Make a palette from a rider and choose this file to get all of this gear as icons, ready to place on the stage.',W-lw-16),m+lw+16,y+37);y+=Math.max(lh,60)+10;
   for(const S of FORM.filter(S=>inForm(S,f))){const rows=S.kv||formRows(S,f),rowH=S.long?46:rh;need(17+(S.hint?12:0)+16+rowH*3);y+=6;doc.setFont('helvetica','bold');doc.setFontSize(12.5);doc.setTextColor(46,80,0);doc.text(S.name,m,y+10);y+=15;
     if(S.hint){doc.setFont('helvetica','italic');doc.setFontSize(8.5);doc.setTextColor(93,93,82);doc.text(S.hint,m,y+7);y+=12;}
     const cols=S.kv?[['topic',S.k==='show'?'Show':'Topic',3],['detail','Details',7]]:S.cols,sum=cols.reduce((a,c)=>a+c[2],0),cw=cols.map(c=>c[2]/sum*W);
@@ -7176,9 +7180,10 @@ function openRiderPalette(){const f=loadForm(),used=formUsed(f),N=riderNames().f
   openModal(RP,`<p class="note">Give StageM a tech rider and it makes a palette of just that gear. Each icon keeps its channel, mic, mix and count, ready to place on the stage.</p>
   <div class="rpways"><div class="rpway best"><div><b>Fill it in step by step <span class="pill mine">Smoothest</span></b><span>StageM asks about your show, then only what that show needs. Everything lands in the right place.</span></div><div class="group"><button class="btn primary" type="button" id="rpWiz">${used?'Continue':'Start'}</button>${used?'<button class="btn" type="button" id="rpFresh">Start over</button>':''}</div></div>
   <div class="rpway"><div><b>Use StageM’s fillable PDF <span class="pill mine">Next best</span></b><span>Good for sending to a band or a venue. They fill it in and save it, then you upload it here.</span></div><div class="group"><button class="btn" type="button" id="rpBlank">Get the PDF</button></div></div></div>
-  <button type="button" class="rpdrop" id="rpDrop"><b>Upload a tech rider</b><span>StageM’s own PDF comes in cleanly. Any other PDF, Word, Excel or text file, scan or photo works too, but may come with mistakes for you to fix.</span></button><input type="file" id="rpFile" accept=".pdf,.docx,.xlsx,.csv,.tsv,.txt,.md,application/pdf,text/plain,image/*" hidden><p class="note" id="rpMsg" role="status"></p>
+  <button type="button" class="rpdrop" id="rpDrop"><b>Upload a tech rider</b><span>StageM’s own PDF comes in cleanly. Any other PDF, Word, Excel or text file, scan or photo works too, but may come with mistakes for you to fix.</span></button><p class="note" id="rpNet" hidden>Photos and scans need the internet the first time, about 7 MB. After that they work offline.</p><input type="file" id="rpFile" accept=".pdf,.docx,.xlsx,.csv,.tsv,.txt,.md,application/pdf,text/plain,image/*" hidden><p class="note" id="rpMsg" role="status"></p>
   <details class="rppaste"><summary>Paste the text instead</summary><textarea id="rpText" class="copyarea" aria-label="Rider text" placeholder="Paste a rider or an input list"></textarea><button class="btn" type="button" id="rpGo">Find the gear</button></details>
   ${N.length?`<h4>Your riders</h4><div class="lib">${N.map(n=>{const L=Object.values(gearDb.items).filter(g=>g.rider===n);return `<div class="libitem"><div style="min-width:0"><div class="name">${esc(n)}</div><div class="meta">${L.length} item${L.length===1?'':'s'}</div></div><div class="group"><button class="btn" type="button" data-rshow="${esc(n)}">Show</button><button class="btn danger" type="button" data-rdel="${esc(n)}">Delete</button></div></div>`;}).join('')}</div>`:''}`);
+  const net=$('#rpNet');readerSaved().then(y=>{net.hidden=y;});
   $('.modal').classList.add('wide');const drop=$('#rpDrop'),box=$('.modal');drop.onclick=()=>$('#rpFile').click();$('#rpFile').onchange=e=>{const x=e.target.files[0];e.target.value='';if(x)takeRider(x);};
   box.ondragover=e=>{e.preventDefault();drop.classList.add('over');};box.ondragleave=e=>{if(!box.contains(e.relatedTarget))drop.classList.remove('over');};box.ondrop=e=>{e.preventDefault();drop.classList.remove('over');const x=e.dataTransfer.files[0];if(x)takeRider(x);};
   $('#rpWiz').onclick=()=>used?riderWizard(0):askShow('wiz');$('#rpBlank').onclick=()=>askShow('blank');if(used)$('#rpFresh').onclick=e=>{const b=e.target;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Clear my answers';return;}lsDel(LS_FORM);askShow('wiz');};
@@ -7942,7 +7947,7 @@ const HELP_SECTIONS=[
 <ul>
 <li><b>Riders that weren't made with StageM</b> can come in with mistakes or gaps, so check them against the original.</li>
 <li><b>Scans and photos</b> need the most checking, above all the channels and counts. Use a sharp, straight photo in good light. StageM reads printed English best.</li>
-<li><b>Reading pictures offline:</b> the first scan or photo loads about 7 MB, so open one while you have internet. After that it works without.</li>
+<li><b>Reading pictures offline:</b> the first scan or photo loads about 7 MB, so open one while you have internet. After that it works without. Word, Excel and text files, and most PDFs, work offline from the start.</li>
 <li><b>A newer version of a rider:</b> give the palette the same name and it takes the place of the old one.</li>
 <li><b>Delete a rider</b> under <b>Your riders</b> in the same window. Its gear stays on the plot you have open.</li>
 </ul>
@@ -8044,7 +8049,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='F1')return;e.preventDefault(
 
 /* ---------- Settings, splash and updates ----------
    The web version (renderer/web.js) keeps an offline copy and asks the site which version is newest. */
-const VERSION='1.7.2',BETA='yes'==='yes',WEB=window.mspWeb||null,SITE='https://mastersymp.github.io/msp-stage-m/',LS_PREFS='msp.stagem.prefs.v1';
+const VERSION='1.7.3',BETA='yes'==='yes',WEB=window.mspWeb||null,SITE='https://mastersymp.github.io/msp-stage-m/',LS_PREFS='msp.stagem.prefs.v1';
 const prefs=Object.assign({splash:true,checkUpdates:true,skip:'',installed:false},(()=>{try{return JSON.parse(lsGet(LS_PREFS)||'{}');}catch(e){return {};}})());
 const BETATAG='<span class="betatag">Beta</span>';
 const savePrefs=()=>lsSet(LS_PREFS,JSON.stringify(prefs));
