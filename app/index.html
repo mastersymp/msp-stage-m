@@ -7260,7 +7260,7 @@ function openRiderPalette(){const f=loadForm(),used=formUsed(f),N=riderNames().f
   openModal(RP,`<p class="note">Give StageM a tech rider and it makes a palette of just that gear. Each icon keeps its channel, mic, mix and count, ready to place on the stage.</p>
   <div class="rpways"><div class="rpway best"><div><b>Fill it in step by step <span class="pill mine">Smoothest</span></b><span>StageM asks about your show, then only what that show needs. Everything lands in the right place.</span></div><div class="group"><button class="btn primary" type="button" id="rpWiz">${used?'Continue':'Start'}</button>${used?'<button class="btn" type="button" id="rpFresh">Start over</button>':''}</div></div>
   <div class="rpway"><div><b>Use StageM’s fillable PDF <span class="pill mine">Next best</span></b><span>Good for sending to a band or a venue. They fill it in and save it, then you upload it here.</span></div><div class="group"><button class="btn" type="button" id="rpBlank">Get the PDF</button></div></div></div>
-  <button type="button" class="rpdrop" id="rpDrop"><b>Upload a tech rider</b><span>StageM’s own PDF comes in cleanly. Any other PDF, Word, Excel or text file, scan or photo works too, but may come with mistakes for you to fix.</span></button><p class="note" id="rpNet" hidden>Photos and scans need the internet the first time, about 7 MB. After that they work offline.</p><input type="file" id="rpFile" accept=".pdf,.docx,.xlsx,.csv,.tsv,.txt,.md,application/pdf,text/plain,image/*" hidden><p class="note" id="rpMsg" role="status"></p>
+  <button type="button" class="rpdrop" id="rpDrop"><b>Upload a tech rider</b><span>StageM’s own PDF comes in cleanly. Any other PDF, Word, Excel or text file, scan or photo works too, but may come with mistakes for you to fix. Handwritten riders may need editing.</span></button><p class="note" id="rpNet" hidden>Photos and scans need the internet the first time, about 7 MB. After that they work offline.</p><input type="file" id="rpFile" accept=".pdf,.docx,.xlsx,.csv,.tsv,.txt,.md,application/pdf,text/plain,image/*" hidden><p class="note" id="rpMsg" role="status"></p>
   <details class="rppaste"><summary>Paste the text instead</summary><textarea id="rpText" class="copyarea" aria-label="Rider text" placeholder="Paste a rider or an input list"></textarea><button class="btn" type="button" id="rpGo">Find the gear</button></details>
   ${N.length?`<h4>Your riders</h4><div class="lib">${N.map(n=>{const L=Object.values(gearDb.items).filter(g=>g.rider===n);return `<div class="libitem"><div style="min-width:0"><div class="name">${esc(n)}</div><div class="meta">${L.length} item${L.length===1?'':'s'}</div></div><div class="group"><button class="btn" type="button" data-rshow="${esc(n)}">Show</button><button class="btn danger" type="button" data-rdel="${esc(n)}">Delete</button></div></div>`;}).join('')}</div>`:''}`);
   const net=$('#rpNet');readerSaved().then(y=>{net.hidden=y;});
@@ -8027,6 +8027,7 @@ const HELP_SECTIONS=[
 <ul>
 <li><b>Riders that weren't made with StageM</b> can come in with mistakes or gaps, so check them against the original.</li>
 <li><b>Scans and photos</b> need the most checking, above all the channels and counts. Use a sharp, straight photo in good light. StageM reads printed English best.</li>
+<li><b>Handwritten riders may need editing.</b> Handwriting is often misread, so check every line against the original.</li>
 <li><b>Reading pictures offline:</b> the first scan or photo loads about 7 MB, so open one while you have internet. After that it works without. Word, Excel and text files, and most PDFs, work offline from the start.</li>
 <li><b>A newer version of a rider:</b> give the palette the same name and it takes the place of the old one.</li>
 <li><b>Delete a rider</b> under <b>Your riders</b> in the same window. Its gear stays on the plot you have open.</li>
@@ -8077,7 +8078,7 @@ const HELP_SECTIONS=[
 <p>The Install button goes away once StageM is installed. Open the app once at home before you go to a venue with no signal.</p>
 <p><b>On an iPhone or iPad, and in Safari on a Mac,</b> the installed app starts empty, because Apple keeps it separate from the browser. To bring a plot over, choose <b>Import/Export → Plot file (JSON)</b> in the browser, then <b>Import/Export → Open a plot file…</b> in the app.</p>
 <p><b>Updates.</b> When there is a new version, a bar offers it. Click <b>Update now</b>: the app reloads and your plots stay. To check by hand, open <b>Settings → About</b> on the right and click <b>Check for updates now</b>. You can turn off the update message and the splash screen there too. Clicking the StageM logo at the top left opens the same settings.</p>
-<p><b>Beta.</b> A version marked Beta has the newest features but has had less testing, so check your exports before a show.</p>`],
+<p><b>Beta.</b> A new version can come out as a beta first, and is then marked Beta. It has the newest features but has had less testing, so check your exports before a show.</p>`],
 
 ['tips','Tips and fixing problems',`
 <ul>
@@ -8130,7 +8131,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='F1')return;e.preventDefault(
 
 /* ---------- Settings, splash and updates ----------
    The web version (renderer/web.js) keeps an offline copy and asks the site which version is newest. */
-const VERSION='1.7.6',BETA='yes'==='yes',WEB=window.mspWeb||null,SITE='https://mastersymp.github.io/msp-stage-m/',LS_PREFS='msp.stagem.prefs.v1';
+const VERSION='1.8.0',BETA='no'==='yes',WEB=window.mspWeb||null,SITE='https://mastersymp.github.io/msp-stage-m/',LS_PREFS='msp.stagem.prefs.v1';
 const prefs=Object.assign({splash:true,checkUpdates:true,skip:'',installed:false},(()=>{try{return JSON.parse(lsGet(LS_PREFS)||'{}');}catch(e){return {};}})());
 const BETATAG='<span class="betatag">Beta</span>';
 const savePrefs=()=>lsSet(LS_PREFS,JSON.stringify(prefs));
