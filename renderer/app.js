@@ -689,21 +689,32 @@ async function offer(filename,data){try{const blob=data instanceof Blob?data:new
 function exportSVGString(pxW,view){const B=view==='front'?frontBounds():worldBounds();const pad=.4;const x=(B.x0-pad)*100,y=(B.y0-pad)*100,w=(B.x1-B.x0+2*pad)*100,h=(B.y1-B.y0+2*pad)*100;const pxH=Math.round(pxW*h/w);
   return {s:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${w} ${h}" width="${pxW}" height="${pxH}"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fbfbf8"/><style>${FONT_CSS}</style>${view==='front'?frontSVG(false):worldSVG(false)}</svg>`,w:pxW,h:pxH};}
 function svgToImage(str){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>res(img);img.onerror=rej;img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(str);});}
+// Text as lines that fit in max pixels, so a list never loses the end of a name or note. A word wider than that is split.
+function wrapLines(ctx,t,max){const out=[];for(const para of String(t).split(/\r?\n/)){let line='';
+  for(let w of para.split(/\s+/).filter(Boolean)){if(line&&ctx.measureText(line+' '+w).width<=max){line+=' '+w;continue;}if(line)out.push(line);
+    while(ctx.measureText(w).width>max&&[...w].length>1){const c=[...w];let n=c.length-1;while(n>1&&ctx.measureText(c.slice(0,n).join('')).width>max)n--;out.push(c.slice(0,n).join(''));w=c.slice(n).join('');}line=w;}
+  if(line)out.push(line);}return out.length?out:[''];}
 async function composeCanvas(view,withList,plotW){view=view||'plan';plotW=plotW||2400;const {s,w,h}=exportSVGString(plotW,view);const img=await svgToImage(s);
-  const ins=inputRows(),mons=monRows(),lx=plot.view.lx?lxRows():[];const lw=withList&&(ins.length||mons.length||lx.length)?980:0;const rowH=40,pad=48;
-  const listH=lw?pad*2+(ins.length?90+ins.length*rowH:0)+(mons.length?110+mons.length*rowH:0)+(lx.length?110+lx.length*rowH:0):0;
-  const cv=document.createElement('canvas');cv.width=w+lw;cv.height=Math.max(h,listH);const ctx=cv.getContext('2d');
-  ctx.fillStyle='#fbfbf8';ctx.fillRect(0,0,cv.width,cv.height);ctx.drawImage(img,0,0,w,h);
-  if(lw){try{await document.fonts.ready;}catch(e){}const x0=w+pad;let y=pad;ctx.strokeStyle='#c9cfd6';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(w+4,24);ctx.lineTo(w+4,cv.height-24);ctx.stroke();
-    const head=(t)=>{ctx.fillStyle='#1d2433';ctx.font='700 34px "Barlow Condensed", Arial Narrow, Arial, sans-serif';ctx.fillText(t,x0,y+30);y+=58;};
-    const cols=(c,bold)=>{ctx.fillStyle=bold?'#56616e':'#1d2433';c.forEach(([t,x,font])=>{ctx.font=font||(bold?'600 22px "Barlow Condensed", Arial, sans-serif':'500 24px "Figtree", Arial, sans-serif');let s=String(t);const max=(c.find(q=>q[1]>x)||[0,lw-pad*2])[1]-x-12;while(s.length>1&&ctx.measureText(s).width>max)s=s.slice(0,-1);if(s!==String(t))s=s.slice(0,-1)+'…';ctx.fillText(s,x0+x,y+26);});
-      y+=rowH;ctx.strokeStyle='#e1e5ea';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x0,y-8);ctx.lineTo(w+lw-pad,y-8);ctx.stroke();};
+  const ins=inputRows(),mons=monRows(),lx=plot.view.lx?lxRows():[];const lw=withList&&(ins.length||mons.length||lx.length)?1180:0;const rowH=40,lineH=29,pad=48;
+  const cv=document.createElement('canvas'),ctx=cv.getContext('2d');cv.width=w+lw;cv.height=h;
+  if(lw){try{await document.fonts.ready;}catch(e){}}
+  // Runs twice: first to see how tall the lists get with their long notes, then to draw them.
+  const lists=draw=>{const x0=w+pad;let y=pad;
+    const head=(t)=>{if(draw){ctx.fillStyle='#1d2433';ctx.font='700 34px "Barlow Condensed", Arial Narrow, Arial, sans-serif';ctx.fillText(t,x0,y+30);}y+=58;};
+    const cols=(c,bold)=>{let n=1;ctx.fillStyle=bold?'#56616e':'#1d2433';c.forEach(([t,x,font],i)=>{ctx.font=font||(bold?'600 22px "Barlow Condensed", Arial, sans-serif':'500 24px "Figtree", Arial, sans-serif');
+        const L=wrapLines(ctx,t,(c[i+1]?c[i+1][1]-12:lw-pad*2)-x);n=Math.max(n,L.length);if(draw)L.forEach((s,k)=>ctx.fillText(s,x0+x,y+26+k*lineH));});
+      y+=rowH+(n-1)*lineH;if(draw){ctx.strokeStyle='#e1e5ea';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x0,y-5);ctx.lineTo(w+lw-pad,y-5);ctx.stroke();}};
+    const mono='700 24px "IBM Plex Mono", Menlo, monospace';
     if(ins.length){head('INPUT LIST');cols([['CH',0],['SOURCE',110],['STAND / MOUNT',420],['48V',640],['NOTES',720]],true);
-      ins.forEach(i=>cols([[i.ch||'—',0,'700 24px "IBM Plex Mono", Menlo, monospace'],[i.label,110],[i.stand||'',420],[i.p48?'48V':'',640],[i.notes||'',720]]));y+=30;}
+      ins.forEach(i=>cols([[i.ch||'—',0,mono],[i.label,110],[i.stand||'',420],[i.p48?'48V':'',640],[i.notes||'',720]]));y+=30;}
     if(mons.length){head('MONITOR MIXES');cols([['MIX',0],['MONITOR',110],['TYPE',420],['NOTES',640]],true);
-      mons.forEach(i=>cols([[i.mix||'—',0,'700 24px "IBM Plex Mono", Menlo, monospace'],[i.label,110],[TYPES[i.t].name,420],[i.notes||'',640]]));y+=30;}
-    if(lx.length){head('LIGHTING');cols([['UNIT',0],['FIXTURE',110],['TYPE',340],['HEIGHT',560],['COLOUR',680],['DMX',810]],true);
-      lx.forEach(i=>cols([[i.unit||'—',0,'700 24px "IBM Plex Mono", Menlo, monospace'],[i.label,110],[TYPES[i.t].name,340],[i.mount==='Floor'?'Floor':fmtLen(+i.z||0),560],[colName(gel(i)),680],[i.addr?(i.uni||1)+'.'+i.addr:'—',810]]));}}
+      mons.forEach(i=>cols([[i.mix||'—',0,mono],[i.label,110],[TYPES[i.t].name,420],[i.notes||'',640]]));y+=30;}
+    if(lx.length){head('LIGHTING');cols([['UNIT',0],['FIXTURE',110],['TYPE',380],['HEIGHT',650],['COLOUR',780],['DMX',970]],true);
+      lx.forEach(i=>cols([[i.unit||'—',0,mono],[i.label,110],[TYPES[i.t].name,380],[i.mount==='Floor'?'Floor':fmtLen(+i.z||0),650],[colName(gel(i)),780],[i.addr?(i.uni||1)+'.'+i.addr:'—',970]]));}
+    return y+pad;};
+  if(lw)cv.height=Math.max(h,Math.ceil(lists(false)));
+  ctx.fillStyle='#fbfbf8';ctx.fillRect(0,0,cv.width,cv.height);ctx.drawImage(img,0,0,w,h);
+  if(lw){ctx.strokeStyle='#c9cfd6';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(w+4,24);ctx.lineTo(w+4,cv.height-24);ctx.stroke();lists(true);}
   return cv;}
 function exportCSV(){const q=csvq;let t='Ch,Source,Type,Stand / mount,48V,Notes\n'+inputRows().map(i=>[i.ch,i.label,typeName(TYPES[i.t]),i.stand,i.p48?'48V':'',i.notes].map(q).join(',')).join('\n');
   const m=monRows();if(m.length)t+='\n\nMix,Monitor,Type,Notes\n'+m.map(i=>[i.mix,i.label,typeName(TYPES[i.t]),i.notes].map(q).join(',')).join('\n');offer(fileBase()+'-inputs.csv','\ufeff'+t);}
@@ -1218,9 +1229,15 @@ async function doExport(k,btn){const f=fileBase();if(btn)btn.disabled=true;
 const pdfOf=()=>{const {jsPDF}=window.jspdf;return new jsPDF({unit:'pt',format:[10,10]});};
 function page(doc,c,first,cap){const [,a,b]=PAPERS[xo.paper],land=c.width>=c.height,pw=land?b:a,ph=land?a:b,m=26,t=cap?22:0;doc.addPage([pw,ph],land?'landscape':'portrait');if(first)doc.deletePage(1);strip(doc,0,0,pw,5);const k=Math.min((pw-2*m)/c.width,(ph-2*m-t)/c.height);if(cap){doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(46,80,0);doc.text(pdfSafe(cap),m,m+8);}doc.addImage(c.toDataURL('image/jpeg',.92),'JPEG',(pw-c.width*k)/2,m+t+(ph-2*m-t-c.height*k)/2,c.width*k,c.height*k);}
 async function exportPack(){xo.paper=rider().paper;const d=pdfOf(),n=plot.name||'Stage plot';page(d,await composeCanvas('plan',xo.lists,2800),true);for(const [v,c] of [['front','Audience view (2D)'],['seat','Audience view (3D)'],['orbit','3D overview']]){const q=await viewCanvas(v,2200);if(q)page(d,q,false,n+'  ·  '+c);}
-  const L=lxRows();if(L.length){const per=30;for(let i=0;i<L.length;i+=per)page(d,listCanvas('LIGHTING',LXH,L.slice(i,i+per).map(lxCells),[60,190,190,90,90,110,70,90,60,90,70,240]),false);}
+  const L=lxRows();if(L.length){for(const c of listCanvases('LIGHTING',LXH,L.map(lxCells),[60,190,190,90,90,130,70,90,60,90,70,240]))page(d,c,false);}
   d.setProperties({title:n});return offer(fileBase()+'-pack.pdf',d.output('arraybuffer'));}
-function listCanvas(title,head,rows,w){const S=1.6,c=document.createElement('canvas');const W=w.reduce((a,b)=>a+b)+60;c.width=W*S;c.height=Math.max(700,(rows.length+3)*32)*S;const x=c.getContext('2d');x.scale(S,S);x.fillStyle='#fff';x.fillRect(0,0,W,c.height);x.fillStyle='#2e5000';x.font='700 26px "Barlow Condensed",Arial,sans-serif';x.fillText(title,30,34);let y=66;const line=(r,b)=>{let X=30;r.forEach((t,i)=>{x.font=b?'600 16px "Barlow Condensed",Arial':'500 15px Figtree,Arial';x.fillStyle=b?'#5d5d52':'#151510';let s=String(t),dx=0;if(!b&&/^#[0-9a-f]{6}$/i.test(s)){x.fillStyle=s;x.fillRect(X,y-13,15,15);x.strokeStyle='#666';x.strokeRect(X,y-13,15,15);x.fillStyle='#151510';dx=21;}s=colName(s);while(s.length>1&&x.measureText(s).width>w[i]-12-dx)s=s.slice(0,-1);x.fillText(s,X+dx,y);X+=w[i];});x.fillStyle='#dcdcd0';x.fillRect(30,y+9,W-60,1);y+=32;};line(head,true);rows.forEach(r=>line(r));return c;}
+// A list as pages of about 30 lines. Long cells go on to more lines, and a row stays on one page.
+function listCanvases(title,head,rows,w){const S=1.6,W=w.reduce((a,b)=>a+b)+60,lh=19,m=document.createElement('canvas').getContext('2d'),bold='600 16px "Barlow Condensed",Arial',plain='500 15px Figtree,Arial';
+  const wrap=(r,b)=>{m.font=b?bold:plain;const cells=r.map((t,i)=>{const hex=!b&&/^#[0-9a-f]{6}$/i.test(String(t))?String(t):'',dx=hex?21:0;return {hex,dx,L:wrapLines(m,colName(String(t)),w[i]-12-dx)};});return {b,cells,h:32+(Math.max(...cells.map(c=>c.L.length))-1)*lh};};
+  const H=wrap(head,true),pages=[[]];let used=0;for(const r of rows.map(r=>wrap(r))){if(used&&used+r.h>30*32){pages.push([]);used=0;}pages[pages.length-1].push(r);used+=r.h;}
+  return pages.map(P=>{const c=document.createElement('canvas'),x=c.getContext('2d');c.width=W*S;c.height=Math.max(700,66+[H,...P].reduce((a,r)=>a+r.h,0))*S;x.scale(S,S);x.fillStyle='#fff';x.fillRect(0,0,W,c.height);x.fillStyle='#2e5000';x.font='700 26px "Barlow Condensed",Arial,sans-serif';x.fillText(title,30,34);let y=66;
+    for(const r of [H,...P]){let X=30;x.font=r.b?bold:plain;r.cells.forEach((t,i)=>{if(t.hex){x.fillStyle=t.hex;x.fillRect(X,y-13,15,15);x.strokeStyle='#666';x.strokeRect(X,y-13,15,15);}x.fillStyle=r.b?'#5d5d52':'#151510';t.L.forEach((s,k)=>x.fillText(s,X+t.dx,y+k*lh));X+=w[i];});y+=r.h;x.fillStyle='#dcdcd0';x.fillRect(30,y-23,W-60,1);}
+    return c;});}
 
 /*@include rider-read.js*/
 /*@include rider-files.js*/
