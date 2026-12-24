@@ -169,6 +169,12 @@ const ok = (t) => console.log(`ok  ${t}`);
     assert.equal(await page.inputValue('#palPick'), 'E2E Band');
     await page.click('#rpOpen'); await page.click('[data-rdel]'); await page.click('[data-rdel]'); await page.click('#mClose');
     assert.ok(await page.locator('#listBody tr', { hasText: 'Beta 52' }).count()); // gear already placed stays
+    // Its gear goes when another plot opens, and comes back with the plot that has it.
+    const old = await page.evaluate(() => localStorage.getItem('stageplotter.draft.v1')), bare = JSON.stringify({ ...JSON.parse(old), id: 'bare', items: [], gear: {} });
+    const show = async (json) => { await page.setInputFiles('#importFile', { name: 'p.json', mimeType: 'application/json', buffer: Buffer.from(json) }); await page.waitForTimeout(300); };
+    await show(bare); assert.equal(await page.locator('#palPick').count(), 0);
+    await show('{"items":[{"t":"person","x":{}}],"stage":7,"gear":7}');
+    await show(old); assert.ok(await page.locator('#listBody tr', { hasText: 'Beta 52' }).count()); assert.equal(await page.locator('#palPick').count(), 1);
     await page.selectOption('#palPick', '');
     ok('a rider, from the wizard or a file, becomes a palette');
 

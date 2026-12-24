@@ -211,11 +211,11 @@ test('a typed list with numbers and mics is an input list, also without a headin
   assert.deepEqual(counts('1 AKG D112\n2 Shure SM58\n3 Shure SM57\n4 Radial DI'), ['|1', '|2', '|3', '|4']);
 });
 
+const csv = new Function(`${app.slice(app.indexOf('function parseCSV('), app.indexOf('\nfunction importGear('))};return parseCSV`)();
 test('tables split by tabs, commas or semicolons', () => {
-  const src = app.slice(app.indexOf('function parseCSV('), app.indexOf('\n', app.indexOf('function parseCSV('))), csv = new Function(`${src};return parseCSV`)();
   for (const s of ['\t', ',', ';']) assert.deepEqual(csv(`Ch${s}Source${s}Mic\n1${s}Kick${s}D6`), [['Ch', 'Source', 'Mic'], ['1', 'Kick', 'D6']]);
   assert.deepEqual(csv('Northline\nCh\tSource\n1\tKick, in')[2], ['1', 'Kick, in']);
-  // Only the heading row says what splits the columns: notes can hold any of them.
+  // What splits the columns splits every row alike: notes can hold any of them.
   assert.deepEqual(csv('Name,Looks like,Notes\nPar A,LED par,"a\tb\tc\td\te"')[1], ['Par A', 'LED par', 'a\tb\tc\td\te']);
   assert.deepEqual(csv('Name\tLooks like\tNotes\nPar A\tLED par\tone, two, three, four')[1], ['Par A', 'LED par', 'one, two, three, four']);
   assert.deepEqual(csv('"Name, full";Width\r\nPar A;1')[1], ['Par A', '1']);
@@ -253,4 +253,35 @@ test('numbered headings are headings, not items', () => {
 test('a list under another heading stays a list of counts', () => {
   for (const o of both(['Backline', '1 Drum kit', '2 Guitar amp', '3 active DI', '4 passive DI', '5 stereo DI', 'Lighting', '8 LED par'])) assert.deepEqual(all(o).map((t) => t.toLowerCase()), ['1 x drum kit', '2 x guitar amp', '3 x active di', '4 x passive di', '5 x stereo di', '8 x led par']);
   assert.ok(read(['Backline', ...TYPED].join('\n')).items.every((i) => !i.ch));
+});
+
+const table = (t) => R.fromRows(csv(t).map((r) => (r.filter((x) => x.trim()).length > 1 ? { cells: r.map((x) => ({ t: x })), tbl: 'c' } : { cells: r.filter((x) => x.trim()).map((x) => ({ t: x })) })));
+
+test('a spreadsheet without a heading row is still an input list, and a title can hold any separator', () => {
+  const o = table('1,Kick,D6,Short boom\n2,Snare,SM57,\n3,Bass,DI,\n4,Keys,,\n5,Lead vocal,SM58,Tall boom\nMonitors\n4,Wedge');
+  assert.deepEqual(all(o), ['4 x Wedge', 'ch 1 Kick', 'ch 2 Snare', 'ch 3 Bass', 'ch 4 Keys', 'ch 5 Lead vocal']);
+  assert.deepEqual([o.items[0].make, o.items[0].stand], ['D6', 'Short boom']);
+  assert.deepEqual(all(table('2,Wedge\n4,LED par\n1,Hazer')), ['1 x Hazer', '2 x Wedge', '4 x LED par']);
+  assert.ok(table('1,Drum kit\n2,Guitar amp\n3,DI box\n4,SM58').items.every((i) => !i.ch));
+  const t = table('The Band, tour 2026\nCh\tSource\tMic\n1\tKick\tD6\n2\tSnare\tSM57\n3\tBass\tDI');
+  assert.deepEqual(t.items.map((i) => [i.ch, i.name, i.make, i.state]), [['1', 'Kick', 'D6', 'sure'], ['2', 'Snare', 'SM57', 'sure'], ['3', 'Bass', 'DI', 'sure']]);
+  assert.equal(table('The Band; live\nCh,Source,Mic\n1,Kick,D6\n2,Snare,SM57').items.length, 2);
+});
+
+test('a typed list without a heading can skip channels, and a short one is marked', () => {
+  const o = read('1 Kick D6\n2 Snare SM57\n4 Bass DI\n5 Lead vocal SM58');
+  assert.deepEqual(all(o), ['ch 1 Kick', 'ch 2 Snare', 'ch 4 Bass', 'ch 5 Lead vocal']); assert.ok(o.items.every((i) => i.state === 'check'));
+  for (const t of ['1 Kick D6\n2 Snare SM57', '9 Keys DI\n10 Guitar SM57\n11 Choir SM58']) assert.ok(read(t).items.every((i) => i.state === 'check'));
+  assert.ok(read('1 Drum kit\n2 Guitar amp\n4 DI box\n8 SM58').items.every((i) => !i.ch && i.state === 'sure'));
+});
+
+test('numbered headings without a dot', () => {
+  assert.deepEqual(all(read(['1 Input list', ...TYPED, '2 Monitors', '4 x Wedge', '3 Lighting', '8 LED par'].join('\n'))), ['4 x Wedge', '8 x LED par', 'ch 1 Kick', 'ch 2 Snare', 'ch 3 Bass', 'ch 4 Lead vocal']);
+  assert.equal(read([...TYPED, '2 Monitors', '4 x Wedge'].join('\n')).items.find((i) => i.name === 'Monitors').state, 'check'); // a heading or a count
+  assert.deepEqual(read('2 Monitors\n4 DI box\n8 LED par').items.map((i) => `${i.qty} ${i.state}`).sort(), ['2 sure', '4 sure', '8 sure']);
+});
+
+test('a mic with a stray sign in a picture is marked', () => {
+  const o = R.fromRows(R.pdfRows([pic(['Input list', '1 Kick D6', '2 Snare SM&7', '3 Bass DI', '4 Lead vocal SM58'], .6)]));
+  assert.deepEqual(o.items.map((i) => i.state), ['sure', 'check', 'sure', 'sure']);
 });
