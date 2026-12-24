@@ -185,6 +185,7 @@ tr.sel td{background:var(--accent-soft)}
 @media (max-width:640px){.app[data-lay=bottom] .bar{flex-wrap:wrap;gap:6px 8px;padding:6px 10px}.app[data-lay=bottom] .bar .plotname{flex:1 1 90px;width:0}
   .app[data-lay=bottom] .bar .btn{padding:5px 6px;font-size:12px}.app[data-lay=bottom] .bar .group{gap:4px}.app[data-lay=bottom] .bar .status{display:none}.app[data-lay=bottom] .bar [aria-label="Venue type"] button{padding:5px 7px;font-size:12.5px}.app[data-lay=bottom] .bar .brand{padding:0}
   .app[data-lay=bottom] .bar>:is(.brand,.plotname,.seg){order:-2}.app[data-lay=bottom] #installBtn{order:-1}}
+@media (min-width:641px) and (max-width:940px){.app[data-lay=bottom] .bar{flex-wrap:wrap;row-gap:6px}.app[data-lay=bottom] .bar>:is(.brand,.plotname,.seg,.status){order:-1}}
 @media (max-width:430px){.app[data-lay=bottom] .bar .btn{padding:5px 4px}.app[data-lay=bottom] .bar .group{gap:3px}}
 @media (max-width:350px){#helpBtn span{display:none}}
 .app[data-lay=side] #panelSeg{grid-area:view;justify-self:end;align-self:center;margin-right:12px;z-index:4}.app[data-lay=side] .viewbar{padding-right:196px}
@@ -5426,29 +5427,35 @@ function itemSVG(it,p){
 }
 /* A piece's name on the plan: its text, size and where it may go */
 const AREAS=['zone','tent','riser','foh','area','deck','block','round','balcony','building','water'];
-function itemNames(it,p){
+function itemNames(it,p,was){
   const def=TYPES[it.t]||TYPES.text,x=it.x*100,y=it.y*100,fs=p.view.labelSize*100,H=it.h*100,W=it.w*100,out=[];const named=it.showLabel!==false&&!!it.label,sh=def.shape;
-  const put=(t,f,at,o)=>{const m=(o&&o.mono);out.push(Object.assign({it,t,f,w:m?[...t].length*f*.62:nameWidth(t,f)*(sh==='text'?1.1:1),h:f*1.05,at,fill:'#1d2433',weight:600,x,y},o));};
+  const put=(t,f,find,o)=>{const m=(o&&o.mono),k=was&&was[out.length],same=k&&k.size===it.w+'|'+it.h+'|'+it.rot,at=same?[[x+k.dx,y+k.dy,0]]:find();out.push(Object.assign({it,t,f,go:k?(same?0:Math.min(k.i,at.length-1)):null,w:m?[...t].length*f*.62:nameWidth(t,f)*(sh==='text'?1.1:1),h:f*1.05,at,fill:'#1d2433',weight:600,x,y},o));};
   if(AREAS.includes(sh)){const e=halfExtent(it),home=sh==='foh'?H*.25:sh==='riser'?H/2-fs*.9:sh==='deck'&&it.elev?-fs*.6:0;
     const inside=(dy,f,w)=>{const o=[[x,y+dy,0]],yy=Math.max(0,e.y-f*.9),xx=Math.max(0,e.x-w/2-f*.4);for(const v of [yy,0,-yy,yy*.5,-yy*.5])for(const h of [0,-1,1])o.push([x+h*xx,y+v,.8+Math.abs(h)*.4]);return o.concat([[x,y+e.y+f*.8,1.6],[x,y-e.y-f*.8,1.7],[x-xx,y+e.y+f*.8,2],[x+xx,y+e.y+f*.8,2],[x-xx,y-e.y-f*.8,2.1],[x+xx,y-e.y-f*.8,2.1]]);};
-    if((sh==='deck'||sh==='riser')&&it.elev){const t='▲ '+it.elev,f=fs*.95;put(t,f,inside(sh==='riser'?H/2-fs*2.1:named?fs*.75:0,f,[...t].length*f*.62),{mono:1,fill:'#3b4350',weight:700,area:1});}
-    if(named)put(it.label,fs*1.1,inside(home,fs*1.1,nameWidth(it.label,fs*1.1)),{fill:sh==='riser'?'#6e5a46':(it.color||def.color),area:1});return out;}
+    if((sh==='deck'||sh==='riser')&&it.elev){const t='▲ '+it.elev,f=fs*.95;put(t,f,()=>inside(sh==='riser'?H/2-fs*2.1:named?fs*.75:0,f,[...t].length*f*.62),{mono:1,fill:'#3b4350',weight:700,area:1});}
+    if(named)put(it.label,fs*1.1,()=>inside(home,fs*1.1,nameWidth(it.label,fs*1.1)),{fill:sh==='riser'?'#6e5a46':(it.color||def.color),area:1});return out;}
   if(!named)return out;
-  if(sh==='text'){put(it.label,fs*1.5,[[x,y,0]],{fill:it.color||def.color,weight:700,bare:1,area:1});return out;}
+  if(sh==='text'){put(it.label,fs*1.5,()=>[[x,y,0]],{fill:it.color||def.color,weight:700,bare:1,area:1});return out;}
   const e=halfExtent(it),isRound=['mic','wmic','pmic','di','sdi'].includes(sh);let lbl=it.label;
   if(def.input&&it.ch&&!isRound)lbl=it.ch+' · '+lbl;if(def.monitor&&it.mix)lbl+=' (mix '+it.mix+')';if(def.light&&it.unit)lbl=it.unit;if(def.rig)lbl+=' · '+fmtLen(+it.z||0);
   if(sh==='pews'||sh==='seats'){const g=(it.gap||.9)*100,rows=Math.max(1,Math.floor((H+g*.45)/g));lbl+=' · '+rows+' rows'+(sh==='seats'?' · '+rows*Math.max(1,Math.floor(W/55))+' seats':'');}
   const w=nameWidth(lbl,fs),long=W>H*4||H>W*4;
-  put(lbl,fs,long?placesAlong(x,y,Math.max(W,H),(it.rot+(H>W?90:0))*Math.PI/180,e.x,e.y,fs,w):placesAround(x,y,e.x,e.y,w,fs),{ex:e.x,ey:e.y});
+  put(lbl,fs,()=>long?placesAlong(x,y,Math.max(W,H),(it.rot+(H>W?90:0))*Math.PI/180,e.x,e.y,fs,w):placesAround(x,y,e.x,e.y,w,fs),{ex:e.x,ey:e.y});
   return out;
 }
-/* All the names on the plan. extra: the stage's own words, edge: the page */
-function namesSVG(list,p,extra,walls,edge){
-  const names=[...extra],gear=[...walls];
+/* All the names on the plan. extra: the stage's own words, edge: the page. Finding places is the slow part, so while
+   something is being dragged or the view moves (still), every name keeps the place it had beside its gear. */
+let nameSpots=null;
+function namesSVG(list,p,extra,walls,edge,still){
+  const old=still&&nameSpots&&nameSpots.plot===p.id&&nameSpots.extra.length===extra.length&&list.every(it=>nameSpots.items.has(it.id))?nameSpots:null;
+  const names=[...extra],gear=[...walls];if(old)extra.forEach((n,i)=>{n.go=old.extra[i];});
   for(const it of list){const d=TYPES[it.t],k=['mic','wmic','pmic','di','sdi'].includes(d.shape)?9:d.light?6:['ramp','stairs'].includes(d.shape)?4:d.back||AREAS.includes(d.shape)||['text','arrow','tree','pews','seats'].includes(d.shape)?0:d.rig?1.2:3;
-    if(k)gear.push(...gearBoxes(it.x*100,it.y*100,it.w*92,it.h*92,d.light?lightRot(it):it.rot,k));names.push(...itemNames(it,p));}
+    if(k&&!old)gear.push(...gearBoxes(it.x*100,it.y*100,it.w*92,it.h*92,d.light?lightRot(it):it.rot,k));names.push(...itemNames(it,p,old&&old.items.get(it.id)));}
   const rank=n=>n.stage?0:n.bare?1:n.area?2:TYPES[n.it.t].light?3:4;names.sort((a,b)=>rank(a)-rank(b));
-  const at=placeNames(names,gear,edge);let lines='',s='';
+  const at=old&&names.every(n=>n.go!=null)?names.map(n=>n.at[n.go]):placeNames(names,gear,edge);
+  if(!old){nameSpots={plot:p.id,extra:extra.map(()=>0),items:new Map(list.map(it=>[it.id,[]]))};
+    names.forEach((n,i)=>{const a=at[i]||n.at[0],k=n.at.indexOf(a);if(!n.it)nameSpots.extra[extra.indexOf(n)]=k;else nameSpots.items.get(n.it.id).push({i:k,dx:a[0]-n.x,dy:a[1]-n.y,size:n.it.w+'|'+n.it.h+'|'+n.it.rot});});}
+  let lines='',s='';
   names.forEach((n,i)=>{const a=at[i];if(!a)return;const x=r2(a[0]),y=r2(a[1]);
     if(n.ex!=null){const dx=Math.max(0,Math.abs(x-n.x)-n.ex-n.w/2),dy=Math.max(0,Math.abs(y-n.y)-n.ey-n.h/2);if(Math.hypot(dx,dy)>n.f*1.2){const tx=clamp(n.x,x-n.w/2,x+n.w/2),ty=clamp(n.y,y-n.h/2,y+n.h/2),gx=clamp(tx,n.x-n.ex,n.x+n.ex),gy=clamp(ty,n.y-n.ey,n.y+n.ey);lines+=`M${r2(gx)},${r2(gy)}L${r2(tx)},${r2(ty)}`;}} // a name that had to move away points back to its gear
     const t=`<text ${n.turn?`transform="translate(${x} ${y}) rotate(${n.turn})"`:`x="${x}" y="${y}"`} font-size="${r2(n.f)}" font-weight="${n.weight}" fill="${n.fill}"${n.bare?' letter-spacing="1"':` stroke="#fbfbf8" stroke-width="${r2(n.f*(n.halo||.22))}" stroke-linejoin="round" paint-order="stroke"`}${n.space?` letter-spacing="${r2(n.space)}"`:''} text-anchor="middle" dominant-baseline="central" font-family="${n.mono?MONO_FONT:LABEL_FONT}">${esc(n.t)}</text>`;
@@ -5566,7 +5573,7 @@ function worldBounds(){
 }
 function titleH(){const s=plot.stage,e=plot.env;return clamp((s.w+2*Math.min(e.surround,s.w))*.075,.9,3.2);}
 
-function worldSVG(withSel){
+function worldSVG(withSel,still){
   calcHeights();
   const p=plot,s=p.stage,e=p.env,K=p.look,o=p.venue==='outdoor';const B=worldBounds(),b=SB(),RP=roomPoly(),R=polyBounds(RP),at=audTop();const X=v=>r2(v*100);
   const fs=p.view.labelSize*100;let g='';
@@ -5618,7 +5625,7 @@ function worldSVG(withSel){
   const wl=(x0,y0,x1,y1)=>({x0:X(x0)-6,y0:X(y0)-6,x1:X(x1)+6,y1:X(y1)+6,k:4}),walls=!o&&e.walls&&!e.pts?[wl(R.x0,R.y0,R.x0,R.y1),wl(R.x0,R.y0,R.x1,R.y0),wl(R.x1,R.y0,R.x1,R.y1)]:[];
   if(ly>at){const w=nameWidth(e.audienceLabel,fs*1.25)*1.25/2,x=X((b.x0+b.x1)/2);walls.push({x0:x-w,x1:x+w,y0:X(ly)-fs*.6,y1:X(ly)+fs*.6,k:5});}
   if(p.view.titleBlock)walls.push({x0:X(B.x0),y0:X(B.y0),x1:X(B.x0)+X(b.w)*.45,y1:X(B.y0)+titleH()*100,k:20});
-  g+=namesSVG(p.items.filter(it=>p.view.lx||!isLight(it)&&!(isRig(it)&&lay(it)===2)),p,words,walls,{x0:X(B.x0)-20,y0:X(B.y0),x1:X(B.x1)+20,y1:X(B.y1)+20});
+  g+=namesSVG(p.items.filter(it=>p.view.lx||!isLight(it)&&!(isRig(it)&&lay(it)===2)),p,words,walls,{x0:X(B.x0)-20,y0:X(B.y0),x1:X(B.x1)+20,y1:X(B.y1)+20},still);
   if(withSel){g+=seatMark();}
   // title block
   if(p.view.titleBlock){const th=titleH()*100,tx=X(B.x0)+th*.12,ty=X(B.y0)+th*.12;const t1=th*.36,t2=th*.17;
@@ -5651,13 +5658,13 @@ function selSVG(it){
 
 /* ---------- Rendering ---------- */
 const svg=$('#svg');
-let raf=0;function renderSheet(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;draw();});}
-function draw(){if(mode==='rider')return;if(mode==='photo'){renderPhoto();return;}if(mode==='3d'){calcHeights();view3d();return;}svg.setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h}`);svg.innerHTML=mode==='front'?frontSVG(true):worldSVG(true);}
+let raf=0,viewOnly=true;function renderSheet(view){if(view!=='view')viewOnly=false;if(raf)return;raf=requestAnimationFrame(()=>{raf=0;draw();viewOnly=true;});} // 'view': only the zoom or position changed
+function draw(){if(mode==='rider')return;if(mode==='photo'){renderPhoto();return;}if(mode==='3d'){calcHeights();view3d();return;}svg.setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h}`);svg.innerHTML=mode==='front'?frontSVG(true):worldSVG(true,!!drag||viewOnly);}
 function renderAll(){palCounts();renderSheet();renderHeader();renderLists();renderInspector();syncViewbar();if(mode==='rider')renderRider();}
 function fit(){if(mode==='3d'){V3&&V3.reset();return;}if(mode==='photo'){phFitView();return;}if(mode==='rider')return;const B=mode==='front'?frontBounds():worldBounds();const pad=.6;let w=(B.x1-B.x0+2*pad)*100,h=(B.y1-B.y0+2*pad)*100;const cw=svg.clientWidth||800,chh=svg.clientHeight||500;const ar=cw/chh;
   let x=(B.x0-pad)*100,y=(B.y0-pad)*100;if(w/h>ar){const nh=w/ar;y-=(nh-h)/2;h=nh;}else{const nw=h*ar;x-=(nw-w)/2;w=nw;}vb={x,y,w,h};fitVb=Object.assign({},vb);renderSheet();}
 function zoomAt(f,px,py){if(mode==='photo'){phZoom(f,px,py);return;}if(mode==='3d'){V3&&V3.dolly(1/f);return;}const cw=svg.clientWidth,chh=svg.clientHeight;if(px==null){px=cw/2;py=chh/2;}const wx=vb.x+px/cw*vb.w,wy=vb.y+py/chh*vb.h;
-  const nw=clamp(vb.w/f,150,40000);const r=nw/vb.w;vb={x:wx-(wx-vb.x)*r,y:wy-(wy-vb.y)*r,w:nw,h:vb.h*r};renderSheet();}
+  const nw=clamp(vb.w/f,150,40000);const r=nw/vb.w;vb={x:wx-(wx-vb.x)*r,y:wy-(wy-vb.y)*r,w:nw,h:vb.h*r};renderSheet('view');}
 function toWorld(ev){const r=svg.getBoundingClientRect();return {x:(vb.x+(ev.clientX-r.left)/r.width*vb.w)/100,y:(vb.y+(ev.clientY-r.top)/r.height*vb.h)/100};}
 /* When the space for the stage changes, a view nobody has zoomed or moved is fitted again; otherwise the zoom and the middle stay put. */
 let fitVb=null,stageBox=[0,0];const wasFitted=()=>!!fitVb&&['x','y','w','h'].every(k=>fitVb[k]===vb[k]);
@@ -8123,7 +8130,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='F1')return;e.preventDefault(
 
 /* ---------- Settings, splash and updates ----------
    The web version (renderer/web.js) keeps an offline copy and asks the site which version is newest. */
-const VERSION='1.7.5',BETA='yes'==='yes',WEB=window.mspWeb||null,SITE='https://mastersymp.github.io/msp-stage-m/',LS_PREFS='msp.stagem.prefs.v1';
+const VERSION='1.7.6',BETA='yes'==='yes',WEB=window.mspWeb||null,SITE='https://mastersymp.github.io/msp-stage-m/',LS_PREFS='msp.stagem.prefs.v1';
 const prefs=Object.assign({splash:true,checkUpdates:true,skip:'',installed:false},(()=>{try{return JSON.parse(lsGet(LS_PREFS)||'{}');}catch(e){return {};}})());
 const BETATAG='<span class="betatag">Beta</span>';
 const savePrefs=()=>lsSet(LS_PREFS,JSON.stringify(prefs));
