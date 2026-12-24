@@ -1,4 +1,10 @@
 {
+  "v1.7.5": {
+    "date": "2026-12-24",
+    "notes": [
+      "The Export button is now called Import/Export, because it also opens plot files and brings in lights from StageQ"
+    ]
+  },
   "v1.7.4": {
     "date": "2026-12-24",
     "notes": [

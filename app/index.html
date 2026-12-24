@@ -74,7 +74,7 @@ button{cursor:pointer}
 .brand .mlogo{height:34px;width:auto;display:block}
 .lrule{display:block;width:64px;height:2px;margin:2px 0 3px;background:var(--msp-gradient);border-radius:2px}
 .mword{font:900 13px/1 var(--f-ui);letter-spacing:4px;margin-right:-4px;color:var(--ch)}
-.plotname{flex:1 1 180px;min-width:0;font-weight:600;font-size:15px;border:1px solid transparent;background:transparent;border-radius:6px;padding:6px 8px}
+.plotname{flex:1 1 134px;min-width:0;font-weight:600;font-size:15px;border:1px solid transparent;background:transparent;border-radius:6px;padding:6px 8px}
 .plotname:hover,.plotname:focus{border-color:var(--line);background:var(--panel-2)}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;padding:3px;background:var(--panel-2);gap:2px}
 .seg button{white-space:nowrap;border:0;background:transparent;padding:5px 11px;border-radius:7px;font-weight:600;font-size:13px;color:var(--muted)}
@@ -181,10 +181,12 @@ tr.sel td{background:var(--accent-soft)}
 .app:not([data-lay=wide]) .hint{display:none}
 .app:not([data-lay=wide]) :is(.bar,.viewbar){min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.app:not([data-lay=wide]) :is(.bar,.viewbar)>*{flex:none}
 .app:not([data-lay=wide]) .group{flex-wrap:nowrap}.app:not([data-lay=wide]) .viewctl{flex-wrap:nowrap}
-.app:not([data-lay=wide]) .bar>.plotname{flex:1 1 90px;width:90px;min-width:90px;background:var(--panel-2)}
+.app:not([data-lay=wide]) .bar>.plotname{flex:1 1 90px;width:90px;min-width:90px;background:var(--panel-2)}.app:not([data-lay=wide]) .bar .btn{padding:6px 7px}
 @media (max-width:640px){.app[data-lay=bottom] .bar{flex-wrap:wrap;gap:6px 8px;padding:6px 10px}.app[data-lay=bottom] .bar .plotname{flex:1 1 90px;width:0}
   .app[data-lay=bottom] .bar .btn{padding:5px 6px;font-size:12px}.app[data-lay=bottom] .bar .group{gap:4px}.app[data-lay=bottom] .bar .status{display:none}.app[data-lay=bottom] .bar [aria-label="Venue type"] button{padding:5px 7px;font-size:12.5px}.app[data-lay=bottom] .bar .brand{padding:0}
   .app[data-lay=bottom] .bar>:is(.brand,.plotname,.seg){order:-2}.app[data-lay=bottom] #installBtn{order:-1}}
+@media (max-width:430px){.app[data-lay=bottom] .bar .btn{padding:5px 4px}.app[data-lay=bottom] .bar .group{gap:3px}}
+@media (max-width:350px){#helpBtn span{display:none}}
 .app[data-lay=side] #panelSeg{grid-area:view;justify-self:end;align-self:center;margin-right:12px;z-index:4}.app[data-lay=side] .viewbar{padding-right:196px}
 .app[data-lay=side] .bar{padding-top:4px;padding-bottom:4px}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
@@ -328,7 +330,7 @@ body:has(.overlay) #notice{visibility:hidden}
       <button class="btn" id="libBtn" type="button">Plots</button>
       <button class="btn" id="gearBtn" type="button">Gear library</button>
       <button class="btn primary" id="saveBtn" type="button">Save</button>
-      <button class="btn" id="exportBtn" type="button">Export</button>
+      <button class="btn" id="exportBtn" type="button">Import/Export</button>
       <button class="btn" id="helpBtn" type="button" title="How to use StageM (F1)" aria-label="Help">?<span>Help</span></button>
     </div>
     <button class="btn" id="installBtn" type="button" title="Install StageM as an app on this device" hidden>Install</button>
@@ -5862,7 +5864,7 @@ function readLib(){const s=lsGet(LS_LIB);if(!s)return [];let l=null;try{l=JSON.p
   if(lsGet(LS_BAD)!==s){const old=lsGet(LS_BAD);if(!lsSet(LS_BAD,old?old+'\n'+s:s)){lsDel(LS_LIB);if(!lsSet(LS_BAD,old?old+'\n'+s:s)){lsSet(LS_LIB,s);return null;}}}
   lsSet(LS_LIB,JSON.stringify(good));return good;}
 const localLib=()=>readLib()||[];
-function notSaved(why){openModal('Not saved',`<p class="note"><b>${why}</b></p><p class="note">Save this plot as a file to be safe. You can open it again from Export. To make room, delete plots you no longer need from the library.</p><div class="group"><button class="btn primary" type="button" id="nsFile">Save as a file</button><button class="btn" type="button" id="nsLib">Open the library</button></div>`);$('#nsFile').onclick=()=>exportJSON();$('#nsLib').onclick=()=>$('#libBtn').click();}
+function notSaved(why){openModal('Not saved',`<p class="note"><b>${why}</b></p><p class="note">Save this plot as a file to be safe. You can open it again from Import/Export. To make room, delete plots you no longer need from the library.</p><div class="group"><button class="btn primary" type="button" id="nsFile">Save as a file</button><button class="btn" type="button" id="nsLib">Open the library</button></div>`);$('#nsFile').onclick=()=>exportJSON();$('#nsLib').onclick=()=>$('#libBtn').click();}
 async function savePlot(){const s=snapshot();const p=JSON.parse(s);const doc={name:p.name||'Untitled plot',venue:p.venue,event:p.event||'',date:p.date||'',items:p.items.length,updatedAt:Date.now(),plot:p};
   $('#saveBtn').disabled=true;
   try{if(db){await db.doc('plots/'+p.id).set(doc);toast('Saved to the shared library.');}
@@ -5877,7 +5879,7 @@ function renderLeft(){const el=$('#libLeft');if(!el)return;const L=leftovers(),b
 function renderLib(){renderLeft();const el=$('#libList');if(!el)return;const L=libEntries();
   if(!L.length){el.innerHTML='<p class="note">No saved plots yet. Press Save on any plot and it will be listed here.</p>';return;}
   el.innerHTML=L.map(d=>`<div class="libitem"><div style="min-width:0"><div class="name">${esc(d.name)}</div><div class="meta"><span class="pill ${d.venue==='outdoor'?'out':'in'}">${d.venue==='outdoor'?'Outdoor':'Indoor'}</span>${esc([d.event,d.date].filter(Boolean).join(' · '))}${d.updatedAt?' · saved '+new Date(d.updatedAt).toLocaleDateString():''}</div></div><div class="group"><button class="btn" type="button" data-open="${esc(d.id)}">Open</button><button class="btn" type="button" data-copy="${esc(d.id)}">Copy</button><button class="btn danger" type="button" data-del="${esc(d.id)}">Delete</button></div></div>`).join('');}
-$('#libBtn').onclick=()=>{openModal('Plot library',`<p class="note">Saved plots are kept in this browser on this computer. To share one, use Export → Plot file (JSON) and send the file; the other person opens it with Export → Open a plot file.</p><div class="lib" id="libLeft"></div><div class="lib" id="libList"></div>`);renderLib();
+$('#libBtn').onclick=()=>{openModal('Plot library',`<p class="note">Saved plots are kept in this browser on this computer. To share one, use Import/Export → Plot file (JSON) and send the file; the other person opens it with Import/Export → Open a plot file.</p><div class="lib" id="libLeft"></div><div class="lib" id="libList"></div>`);renderLib();
   $('#libLeft').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.left){closeModal();openLeftover(b.dataset.left);}else if(b.dataset.bad)offer('stagem-damaged-library.txt',lsGet(LS_BAD)||'');
     else if(b.dataset.toss){if(!b.dataset.sure){b.dataset.sure='1';b.textContent='Confirm discard';return;}lsDel(b.dataset.toss);renderLib();}});
   $('#libList').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const L=libEntries();
@@ -6435,7 +6437,7 @@ async function riderOut(k){if(k==='palette')return openRiderPalette();try{if(k!=
 /* ---------- Export ---------- */
 const xo={paper:'letter',px:2400,lists:true};
 $('#exportBtn').onclick=()=>{const b=(a,l)=>`<button class="btn" type="button" data-x="${a}">${l}</button>`,row=(n,s,bs)=>`<div class="xrow"><div><b>${n}</b><span>${s}</span></div><div class="group">${bs}</div></div>`;
-  openModal('Export',`<div class="row3"><div class="field"><label for="xPaper">Paper for PDFs</label><select id="xPaper">${selOpts(Object.entries(PAPERS).map(([k,v])=>[k,v[0]]),xo.paper=rider().paper)}</select></div><div class="field"><label for="xPx">Image size</label><select id="xPx">${selOpts([[1600,'Small (1600 px)'],[2400,'Medium (2400 px)'],[4800,'Large (4800 px)']],xo.px)}</select></div><label class="check xl"><input type="checkbox" id="xList" ${xo.lists?'checked':''}> Lists beside the top view</label></div>
+  openModal('Import/Export',`<div class="row3"><div class="field"><label for="xPaper">Paper for PDFs</label><select id="xPaper">${selOpts(Object.entries(PAPERS).map(([k,v])=>[k,v[0]]),xo.paper=rider().paper)}</select></div><div class="field"><label for="xPx">Image size</label><select id="xPx">${selOpts([[1600,'Small (1600 px)'],[2400,'Medium (2400 px)'],[4800,'Large (4800 px)']],xo.px)}</select></div><label class="check xl"><input type="checkbox" id="xList" ${xo.lists?'checked':''}> Lists beside the top view</label></div>
   <h4>Everything</h4>${row('Full pack','All four views, then the input, monitor and lighting lists',b('pack','PDF'))}${row('Tech rider','Filled in from the plot',b('r-pdf','PDF')+b('r-docx','Word')+b('r-txt','Text')+b('r-print','Print'))}
   <h4>Views</h4>${[['plan','Top (2D)','Seen from above'],['front','Audience (2D)','Front elevation, to scale'],['seat','Audience (3D)','From the seat you picked'],['orbit','3D model','Overview']].map(([k,n,s])=>row(n,s,b(k+'-png','PNG')+b(k+'-jpg','JPG')+b(k+'-pdf','PDF')+(k==='plan'||k==='front'?b(k+'-svg','SVG'):k==='orbit'?b('glb','3D file (GLB)'):''))).join('')}
   ${plot.photo&&phSrc()?row('On your photo','Lights drawn on the photo of the real stage',b('photo-png','PNG')+b('photo-jpg','JPG')+b('photo-pdf','PDF')):''}
@@ -7878,7 +7880,7 @@ const HELP_SECTIONS=[
 <li><b>Set the stage.</b> In <b>Plot settings</b> on the right, type the width, depth and deck height of your stage.</li>
 <li><b>Add the gear.</b> Click anything in the <b>Gear</b> list on the left. It lands in the middle of the view, so drag it to its place. Mics, monitors and lights also go into the lists below the stage.</li>
 <li><b>Look at it.</b> Use the buttons above the stage to see it from above, from the front, from a seat in 3D, or as a 3D model.</li>
-<li><b>Send it.</b> Open <b>Tech rider</b>, add your contacts and times, and click <b>PDF</b>. For drawings, lists and files, click <b>Export</b>.</li>
+<li><b>Send it.</b> Open <b>Tech rider</b>, add your contacts and times, and click <b>PDF</b>. For drawings, lists and files, click <b>Import/Export</b>.</li>
 </ol>
 <p>Click <b>Save</b> to keep the plot in this browser.</p>
 <p><b>Want to see one first?</b> Choose <b>New → Church Sunday with lights</b> or <b>Outdoor band</b>. They are examples, so change or delete anything you like.</p>`],
@@ -7977,15 +7979,15 @@ const HELP_SECTIONS=[
 <li><b>The front corners aren't in the photo:</b> tick this to line up with the back corners only. How far forward the lights hang is then a rougher guess.</li>
 <li><b>Darken photo</b> makes the lights easier to see, and <b>Other gear</b> shows the rest of the plot.</li>
 </ul>
-<p>The photo stays in this browser and isn't sent anywhere. A plot file from <b>Export</b> carries the photo with it. In Export, <b>On your photo</b> saves the picture with your lights drawn on it.</p>`],
+<p>The photo stays in this browser and isn't sent anywhere. A plot file from <b>Import/Export</b> carries the photo with it. In Import/Export, <b>On your photo</b> saves the picture with your lights drawn on it.</p>`],
 
 ['stageq','Working with MSP StageQ',`
 <p>MSP StageQ runs the show, and StageM draws the stage for it. One file takes the whole stage across: gear, risers, speakers, LED walls, the room, lights, trusses and DMX addresses. From StageQ, StageM opens a lighting template: a <code>.stageqlx</code> file from StageQ 1.13.1 or newer, or <code>.stageqlights</code> from older versions.</p>
 <ol>
 <li><b>In StageQ,</b> choose <b>File → Save Lighting Template…</b></li>
-<li><b>In StageM,</b> choose <b>Export → Bring in lights…</b> (it is also in the Photo view's panel) and pick that file. A whole StageQ show (<code>.stageq</code>) works too. Add the lights to the plot you have open, or start a new plot with a stage the size StageQ has.</li>
+<li><b>In StageM,</b> choose <b>Import/Export → Bring in lights…</b> (it is also in the Photo view's panel) and pick that file. A whole StageQ show (<code>.stageq</code>) works too. Add the lights to the plot you have open, or start a new plot with a stage the size StageQ has.</li>
 <li><b>Place the lights</b> in any view.</li>
-<li>Choose <b>Export → StageQ file…</b>, read the summary and download the file.</li>
+<li>Choose <b>Import/Export → StageQ file…</b>, read the summary and download the file.</li>
 <li><b>In StageQ,</b> open your show and choose <b>File → Open StageM Plot…</b> This needs StageQ 1.14.0 or newer.</li>
 </ol>
 <p>Your lights move to where they are on the plot, and the gear and room show in StageQ's 2D and 3D views. Cues, songs, looks and the Live page stay as they are, and Undo in StageQ puts the old layout back.</p>
@@ -8036,14 +8038,15 @@ const HELP_SECTIONS=[
 <p>Then click <b>PDF</b>, <b>Word</b>, <b>Print</b> or <b>Copy text</b> above the page. (<b>Rider Palette…</b> beside them does the opposite: it turns a rider you were sent into gear to place.) Choose Word if the venue or the artist needs to edit it.</p>
 <p>The rider is saved with the plot. It holds the names and phone numbers you type, so check who you send the plot file to.</p>`],
 
-['export','Exporting',`
-<p>Click <b>Export</b> at the top. Choose the paper and the image size first, because they apply to everything below them.</p>
+['export','Importing and exporting',`
+<p>Click <b>Import/Export</b> at the top. Choose the paper and the image size first, because they apply to everything below them.</p>
 <ul>
 <li><b>Full pack:</b> one PDF with all four views and the input, monitor and lighting lists. This is the one to send to the crew.</li>
 <li><b>Tech rider:</b> PDF, Word, plain text, or straight to the printer.</li>
 <li><b>Views:</b> each view as PNG, JPG or PDF. The two 2D views also come as SVG, which stays sharp at any size. The 3D model also comes as a GLB file for other 3D programs.</li>
 <li><b>Lists:</b> inputs and monitors, lighting and DMX, and a count of all the gear, as CSV for a spreadsheet.</li>
 <li><b>Plot file (JSON):</b> the whole plot, to keep as a backup or open on another device.</li>
+<li><b>To bring things in:</b> <b>Open a plot file…</b> opens a plot someone sent you, and <b>Bring in lights…</b> reads the lights from StageQ.</li>
 </ul>
 <p><b>Lists beside the top view</b> puts the lists next to the stage plot, so one page has everything. In a PDF, lists that are too long for that go on pages of their own, where they stay easy to read. The full pack always gives the lists their own pages. Keep the box ticked for the pack too, or it leaves out the inputs and monitors.</p>`],
 
@@ -8051,7 +8054,7 @@ const HELP_SECTIONS=[
 <p><b>Save</b> keeps the plot in this browser, on this device. <b>Plots</b> lists everything you have saved: open it, make a copy to change for another show, or delete it.</p>
 <ul>
 <li><b>Work you haven't saved is kept too.</b> Close StageM and open it again, and the plot you were on comes back. If a tab was closed with unsaved work in it, StageM offers it to you the next time.</li>
-<li><b>To move a plot to another device, or send it to someone,</b> use <b>Export → Plot file (JSON)</b>. They open it with <b>Export → Open a plot file…</b> and then click Save.</li>
+<li><b>To move a plot to another device, or send it to someone,</b> use <b>Import/Export → Plot file (JSON)</b>. They open it with <b>Import/Export → Open a plot file…</b> and then click Save.</li>
 <li><b>Keep plot files of anything that matters.</b> Clearing the browser's data deletes the plots saved in it. A plot file is safe wherever you put it.</li>
 <li><b>If the browser's storage is full,</b> StageM says so and offers to save the plot as a file. It also warns you before an update, or before you close it, if your latest changes could not be kept. Delete old plots to make room.</li>
 </ul>
@@ -8065,7 +8068,7 @@ const HELP_SECTIONS=[
 <li><b>Safari on a Mac:</b> choose <b>File → Add to Dock</b>, then <b>Add</b>.</li>
 </ul>
 <p>The Install button goes away once StageM is installed. Open the app once at home before you go to a venue with no signal.</p>
-<p><b>On an iPhone or iPad, and in Safari on a Mac,</b> the installed app starts empty, because Apple keeps it separate from the browser. To bring a plot over, choose <b>Export → Plot file (JSON)</b> in the browser, then <b>Export → Open a plot file…</b> in the app.</p>
+<p><b>On an iPhone or iPad, and in Safari on a Mac,</b> the installed app starts empty, because Apple keeps it separate from the browser. To bring a plot over, choose <b>Import/Export → Plot file (JSON)</b> in the browser, then <b>Import/Export → Open a plot file…</b> in the app.</p>
 <p><b>Updates.</b> When there is a new version, a bar offers it. Click <b>Update now</b>: the app reloads and your plots stay. To check by hand, open <b>Settings → About</b> on the right and click <b>Check for updates now</b>. You can turn off the update message and the splash screen there too. Clicking the StageM logo at the top left opens the same settings.</p>
 <p><b>Beta.</b> A version marked Beta has the newest features but has had less testing, so check your exports before a show.</p>`],
 
@@ -8120,7 +8123,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='F1')return;e.preventDefault(
 
 /* ---------- Settings, splash and updates ----------
    The web version (renderer/web.js) keeps an offline copy and asks the site which version is newest. */
-const VERSION='1.7.4',BETA='yes'==='yes',WEB=window.mspWeb||null,SITE='https://mastersymp.github.io/msp-stage-m/',LS_PREFS='msp.stagem.prefs.v1';
+const VERSION='1.7.5',BETA='yes'==='yes',WEB=window.mspWeb||null,SITE='https://mastersymp.github.io/msp-stage-m/',LS_PREFS='msp.stagem.prefs.v1';
 const prefs=Object.assign({splash:true,checkUpdates:true,skip:'',installed:false},(()=>{try{return JSON.parse(lsGet(LS_PREFS)||'{}');}catch(e){return {};}})());
 const BETATAG='<span class="betatag">Beta</span>';
 const savePrefs=()=>lsSet(LS_PREFS,JSON.stringify(prefs));
@@ -8132,7 +8135,7 @@ function startSplash(){const el=$('#splash');$('#spVer').textContent='Version '+
 function banner(html,actions){const b=$('#notice');b.innerHTML=`<div class="ntext">${html}</div><div class="group">${actions.map((a,i)=>`<button type="button" class="btn${a.primary?' primary':''}" data-i="${i}">${esc(a.label)}</button>`).join('')}</div>`;b.hidden=false;
   b.onclick=e=>{const t=e.target.closest('[data-i]');if(!t)return;b.hidden=true;const a=actions[+t.dataset.i];if(a.run)a.run();};}
 let updText='';
-async function updateNow(){if(wouldLose()){openModal('Save this plot before updating',`<p class="note"><b>This browser’s storage is full, so your latest changes are not being kept.</b></p><p class="note">Updating now would lose them. Save the plot as a file first. You can open it again from Export.</p><div class="group"><button class="btn primary" type="button" id="upFile">Save as a file</button><button class="btn" type="button" id="upGo">Update anyway</button></div>`);
+async function updateNow(){if(wouldLose()){openModal('Save this plot before updating',`<p class="note"><b>This browser’s storage is full, so your latest changes are not being kept.</b></p><p class="note">Updating now would lose them. Save the plot as a file first. You can open it again from Import/Export.</p><div class="group"><button class="btn primary" type="button" id="upFile">Save as a file</button><button class="btn" type="button" id="upGo">Update anyway</button></div>`);
     $('#upFile').onclick=()=>exportJSON();$('#upGo').onclick=()=>{letGo=snapshot();closeModal();updateNow();};return;}
   banner('<b>Update</b> Downloading the new version…',[]);const done=await WEB.reload();$('#notice').hidden=true;
   if(!done)banner('<b>Update</b> The new version is still downloading. Carry on working, and try again in a few minutes.',[{label:'Try again',primary:true,run:updateNow},{label:'Not now'}]);}
@@ -8153,7 +8156,7 @@ function installSteps(){const ua=navigator.userAgent,pad=/iPad/.test(ua)||(/Maci
   return {steps:['Open this page in Chrome or Edge.','Click the install icon at the right of the address bar.'],note:''};}
 async function installNow(){if(await WEB.install())closeModal();}
 function openInstall(){const s=installSteps();
-  openModal('Install StageM',`${lockup()}<p>StageM gets its own icon and window, and opens with no internet.</p><div id="insNow"><button class="btn primary" type="button">Install now</button></div><div id="insSteps"><ol class="steps">${s.steps.map(t=>`<li>${t}</li>`).join('')}</ol>${s.note?`<p class="note">${s.note}</p>`:''}</div>${s.own?'<p class="note"><b>Your plots:</b> the installed app starts empty, because Apple keeps it separate from the browser. To bring a plot over, use Export → Plot file here, then Export → Open a plot file in the app.</p>':''}`);
+  openModal('Install StageM',`${lockup()}<p>StageM gets its own icon and window, and opens with no internet.</p><div id="insNow"><button class="btn primary" type="button">Install now</button></div><div id="insSteps"><ol class="steps">${s.steps.map(t=>`<li>${t}</li>`).join('')}</ol>${s.note?`<p class="note">${s.note}</p>`:''}</div>${s.own?'<p class="note"><b>Your plots:</b> the installed app starts empty, because Apple keeps it separate from the browser. To bring a plot over, use Import/Export → Plot file here, then Import/Export → Open a plot file in the app.</p>':''}`);
   $('#insNow button').onclick=installNow;showInstall();}
 function showInstall(){$('#installBtn').hidden=!WEB||WEB.installed||prefs.installed;if($('#insNow')){$('#insNow').hidden=!WEB.canInstall();$('#insSteps').hidden=WEB.canInstall();}}
 if(WEB){$('#installBtn').onclick=()=>WEB.canInstall()?installNow():openInstall();
