@@ -1,7 +1,7 @@
 {
   "name": "msp-stagem",
   "productName": "MSP StageM",
-  "version": "1.7.3",
+  "version": "1.7.4",
   "private": true,
   "description": "Stage plots, lighting, 3D audience views and tech riders in a web app that works offline",
   "type": "commonjs",

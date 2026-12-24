@@ -244,17 +244,38 @@ function itemSVG(it,p){
   const isRound=['mic','wmic','pmic','di','sdi'].includes(def.shape);
   if(def.input&&it.ch&&isRound){const m=Math.min(it.w,it.h)*100;const len=String(it.ch).length;const f=Math.min(m*.55,m*1.5/Math.max(len,1.6));
     s+=`<text x="${x}" y="${y}" font-size="${f}" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central" font-family="${MONO_FONT}">${esc(it.ch)}</text>`;}
-  if((def.shape==='deck'||def.shape==='riser')&&it.elev){const ey=def.shape==='riser'?y+it.h*100/2-fs*2.1:y+(it.showLabel!==false&&it.label?fs*.75:0);
-    s+=`<text x="${x}" y="${ey}" font-size="${fs*.95}" font-weight="700" fill="#3b4350" text-anchor="middle" dominant-baseline="central" font-family="${MONO_FONT}">▲ ${esc(it.elev)}</text>`;}
-  const showLabel=it.showLabel!==false&&it.label;
-  if(showLabel){
-    if(def.shape==='text') s+=`<text x="${x}" y="${y}" font-size="${fs*1.5}" font-weight="700" fill="${it.color||def.color}" text-anchor="middle" dominant-baseline="central" font-family="${LABEL_FONT}" letter-spacing="1">${esc(it.label)}</text>`;
-    else if(['zone','tent','riser','foh','area','deck','block','round','balcony','building','water'].includes(def.shape)) {const dy=def.shape==='foh'?it.h*100*.25:(def.shape==='riser'?it.h*100/2-fs*.9:(def.shape==='deck'&&it.elev?-fs*.6:0));s+=`<text x="${x}" y="${y+dy}" font-size="${fs*1.1}" font-weight="600" fill="${def.shape==='riser'?'#6e5a46':(it.color||def.color)}" text-anchor="middle" dominant-baseline="central" font-family="${LABEL_FONT}">${esc(it.label)}</text>`;}
-    else{const e=halfExtent(it);let lbl=it.label;if(def.input&&it.ch&&!isRound)lbl=it.ch+' · '+lbl;if(def.monitor&&it.mix)lbl+=' (mix '+it.mix+')';if(def.light&&it.unit)lbl=it.unit;if(def.rig)lbl+=' · '+fmtLen(+it.z||0);
-      if(def.shape==='pews'||def.shape==='seats'){const g=(it.gap||.9)*100,rows=Math.max(1,Math.floor((it.h*100+g*.45)/g));lbl+=' · '+rows+' rows'+(def.shape==='seats'?' · '+rows*Math.max(1,Math.floor(it.w*100/55))+' seats':'');}
-      s+=`<text x="${x}" y="${y+e.y+fs*.95}" font-size="${fs}" font-weight="600" fill="#1d2433" stroke="#fbfbf8" stroke-width="${fs*.22}" paint-order="stroke" text-anchor="middle" dominant-baseline="central" font-family="${LABEL_FONT}">${esc(lbl)}</text>`;}
-  }
   return s+'</g>';
+}
+/* A piece's name on the plan: its text, size and where it may go */
+const AREAS=['zone','tent','riser','foh','area','deck','block','round','balcony','building','water'];
+function itemNames(it,p){
+  const def=TYPES[it.t]||TYPES.text,x=it.x*100,y=it.y*100,fs=p.view.labelSize*100,H=it.h*100,W=it.w*100,out=[];const named=it.showLabel!==false&&!!it.label,sh=def.shape;
+  const put=(t,f,at,o)=>{const m=(o&&o.mono);out.push(Object.assign({it,t,f,w:m?[...t].length*f*.62:nameWidth(t,f)*(sh==='text'?1.1:1),h:f*1.05,at,fill:'#1d2433',weight:600,x,y},o));};
+  if(AREAS.includes(sh)){const e=halfExtent(it),home=sh==='foh'?H*.25:sh==='riser'?H/2-fs*.9:sh==='deck'&&it.elev?-fs*.6:0;
+    const inside=(dy,f,w)=>{const o=[[x,y+dy,0]],yy=Math.max(0,e.y-f*.9),xx=Math.max(0,e.x-w/2-f*.4);for(const v of [yy,0,-yy,yy*.5,-yy*.5])for(const h of [0,-1,1])o.push([x+h*xx,y+v,.8+Math.abs(h)*.4]);return o.concat([[x,y+e.y+f*.8,1.6],[x,y-e.y-f*.8,1.7],[x-xx,y+e.y+f*.8,2],[x+xx,y+e.y+f*.8,2],[x-xx,y-e.y-f*.8,2.1],[x+xx,y-e.y-f*.8,2.1]]);};
+    if((sh==='deck'||sh==='riser')&&it.elev){const t='▲ '+it.elev,f=fs*.95;put(t,f,inside(sh==='riser'?H/2-fs*2.1:named?fs*.75:0,f,[...t].length*f*.62),{mono:1,fill:'#3b4350',weight:700,area:1});}
+    if(named)put(it.label,fs*1.1,inside(home,fs*1.1,nameWidth(it.label,fs*1.1)),{fill:sh==='riser'?'#6e5a46':(it.color||def.color),area:1});return out;}
+  if(!named)return out;
+  if(sh==='text'){put(it.label,fs*1.5,[[x,y,0]],{fill:it.color||def.color,weight:700,bare:1,area:1});return out;}
+  const e=halfExtent(it),isRound=['mic','wmic','pmic','di','sdi'].includes(sh);let lbl=it.label;
+  if(def.input&&it.ch&&!isRound)lbl=it.ch+' · '+lbl;if(def.monitor&&it.mix)lbl+=' (mix '+it.mix+')';if(def.light&&it.unit)lbl=it.unit;if(def.rig)lbl+=' · '+fmtLen(+it.z||0);
+  if(sh==='pews'||sh==='seats'){const g=(it.gap||.9)*100,rows=Math.max(1,Math.floor((H+g*.45)/g));lbl+=' · '+rows+' rows'+(sh==='seats'?' · '+rows*Math.max(1,Math.floor(W/55))+' seats':'');}
+  const w=nameWidth(lbl,fs),long=W>H*4||H>W*4;
+  put(lbl,fs,long?placesAlong(x,y,Math.max(W,H),(it.rot+(H>W?90:0))*Math.PI/180,e.x,e.y,fs,w):placesAround(x,y,e.x,e.y,w,fs),{ex:e.x,ey:e.y});
+  return out;
+}
+/* All the names on the plan. extra: the stage's own words, edge: the page */
+function namesSVG(list,p,extra,walls,edge){
+  const names=[...extra],gear=[...walls];
+  for(const it of list){const d=TYPES[it.t],k=['mic','wmic','pmic','di','sdi'].includes(d.shape)?9:d.light?6:['ramp','stairs'].includes(d.shape)?4:d.back||AREAS.includes(d.shape)||['text','arrow','tree','pews','seats'].includes(d.shape)?0:d.rig?1.2:3;
+    if(k)gear.push(...gearBoxes(it.x*100,it.y*100,it.w*92,it.h*92,d.light?lightRot(it):it.rot,k));names.push(...itemNames(it,p));}
+  const rank=n=>n.stage?0:n.bare?1:n.area?2:TYPES[n.it.t].light?3:4;names.sort((a,b)=>rank(a)-rank(b));
+  const at=placeNames(names,gear,edge);let lines='',s='';
+  names.forEach((n,i)=>{const a=at[i];if(!a)return;const x=r2(a[0]),y=r2(a[1]);
+    if(n.ex!=null){const dx=Math.max(0,Math.abs(x-n.x)-n.ex-n.w/2),dy=Math.max(0,Math.abs(y-n.y)-n.ey-n.h/2);if(Math.hypot(dx,dy)>n.f*1.2){const tx=clamp(n.x,x-n.w/2,x+n.w/2),ty=clamp(n.y,y-n.h/2,y+n.h/2),gx=clamp(tx,n.x-n.ex,n.x+n.ex),gy=clamp(ty,n.y-n.ey,n.y+n.ey);lines+=`M${r2(gx)},${r2(gy)}L${r2(tx)},${r2(ty)}`;}} // a name that had to move away points back to its gear
+    const t=`<text ${n.turn?`transform="translate(${x} ${y}) rotate(${n.turn})"`:`x="${x}" y="${y}"`} font-size="${r2(n.f)}" font-weight="${n.weight}" fill="${n.fill}"${n.bare?' letter-spacing="1"':` stroke="#fbfbf8" stroke-width="${r2(n.f*(n.halo||.22))}" stroke-linejoin="round" paint-order="stroke"`}${n.space?` letter-spacing="${r2(n.space)}"`:''} text-anchor="middle" dominant-baseline="central" font-family="${n.mono?MONO_FONT:LABEL_FONT}">${esc(n.t)}</text>`;
+    s+=n.it?`<g data-id="${n.it.id}" class="it">${t}</g>`:`<g pointer-events="none">${t}</g>`;});
+  return (lines?`<path d="${lines}" stroke="#4a5364" stroke-width="${r2(p.view.labelSize*7)}" fill="none" pointer-events="none"/>`:'')+s;
 }
 
 /* ---------- Plot model ---------- */
@@ -371,6 +392,8 @@ function worldSVG(withSel){
   calcHeights();
   const p=plot,s=p.stage,e=p.env,K=p.look,o=p.venue==='outdoor';const B=worldBounds(),b=SB(),RP=roomPoly(),R=polyBounds(RP),at=audTop();const X=v=>r2(v*100);
   const fs=p.view.labelSize*100;let g='';
+  const words=[],word=(t,f,at,o)=>{const l=(o.mono?t.length*f*.62:nameWidth(t,f))+t.length*(o.space||0);words.push(Object.assign({t,f,at,stage:1,fill:'#5b6470',weight:600,w:o.turn?f:l,h:o.turn?l:f},o));};
+  const edgeWord=(t,l,r,y)=>{const f=fs*.75,w=nameWidth(t,f)/2+10;word(t,f,[[r-w,y-f*.3,0],[l+w,y-f*.3,1],[(l+r)/2,y-f*.3,1.5],[(l+3*r)/4,y-f*.3,1.6],[(3*l+r)/4,y-f*.3,1.7]],{});}; // at the right end, or where nothing is in the way
   g+=`<rect x="${X(B.x0)-2000}" y="${X(B.y0)-2000}" width="${X(B.x1-B.x0)+4000}" height="${X(B.y1-B.y0)+4000}" fill="${K.ground||(o?'#eef3e6':'#f7f7f4')}"/>`;
   // audience area, room or site
   const af=K.aud||(o?'#e2ecd6':'#f1ece3');
@@ -385,22 +408,22 @@ function worldSVG(withSel){
   if(s.steps>0){const sc=i=>K.step||['#e2e6ec','#e9ecf1','#f0f2f5','#f4f6f8'][i%4];
     if(s.stepWrap)for(let i=s.steps-1;i>=0;i--)g+=`<path d="${polyPath(offsetPoly(stagePoly(),(i+1)*s.stepD))}" fill="${sc(i)}" stroke="#b9c1cb" stroke-width="2"/>`;
     else for(let i=0;i<s.steps;i++){const r=stepRect(i),ext=i===0&&s.pts?Math.min(b.h/2,3):0;g+=`<rect x="${X(r.x)}" y="${X(r.y-ext)}" width="${X(r.w)}" height="${X(r.h+ext)}" fill="${sc(i)}" stroke="#b9c1cb" stroke-width="2"/>`;}
-    const r=stepRect(0);g+=`<text x="${X(s.stepWrap?b.x1:r.x+r.w)-10}" y="${X(stepsY())-8}" font-size="${fs*.75}" fill="#5b6470" text-anchor="end" font-family="${LABEL_FONT}">${s.steps} step${s.steps>1?'s':''} down</text>`;}
+    const r=stepRect(0);edgeWord(`${s.steps} step${s.steps>1?'s':''} down`,X(s.stepWrap?b.x0:r.x),X(s.stepWrap?b.x1:r.x+r.w),X(stepsY())-8);}
   // stage deck
   const dp=polyPath(stagePoly());g+=`<path d="${dp}" fill="${K.deck||'#e7ebf0'}" stroke="#7d8896" stroke-width="5"/>`;
   if(p.grid.show&&p.grid.size>0){const gs=p.grid.size;let l='';for(let x=b.x0+gs;x<b.x1-1e-6;x+=gs)l+=`M${X(x)},${X(b.y0)}V${X(b.y1)}`;for(let y=b.y0+gs;y<b.y1-1e-6;y+=gs)l+=`M${X(b.x0)},${X(y)}H${X(b.x1)}`;g+=`<clipPath id="deckClip"><path d="${dp}"/></clipPath><path d="${l}" stroke="#8f9aa8" stroke-opacity=".45" stroke-width="1.5" fill="none" clip-path="url(#deckClip)"/>`;}
-  if(s.height)g+=`<text x="${X(b.x1)-10}" y="${X(s.pts?b.y1:s.d)-12}" font-size="${fs*.75}" fill="#5b6470" text-anchor="end" font-family="${LABEL_FONT}">Deck height ${esc(s.height)}</text>`;
+  if(s.height)edgeWord('Deck height '+s.height,X(b.x0),X(b.x1),X(s.pts?b.y1:s.d)-12);
   // orientation labels
   const topY=X(o?b.y0:Math.min(b.y0,R.y0))-16,mx=X((b.x0+b.x1)/2),my=X((b.y0+(s.pts?b.y1:s.d))/2);
-  g+=`<text x="${mx}" y="${topY}" font-size="${fs*.8}" font-weight="600" letter-spacing="${fs*.12}" fill="#5b6470" text-anchor="middle" font-family="${LABEL_FONT}">UPSTAGE</text>`;
-  g+=`<text transform="translate(${X(b.x0)-16} ${my}) rotate(-90)" font-size="${fs*.72}" font-weight="600" letter-spacing="${fs*.08}" fill="#5b6470" text-anchor="middle" font-family="${LABEL_FONT}">STAGE RIGHT · HOUSE LEFT</text>`;
-  g+=`<text transform="translate(${X(b.x1)+16} ${my}) rotate(90)" font-size="${fs*.72}" font-weight="600" letter-spacing="${fs*.08}" fill="#5b6470" text-anchor="middle" font-family="${LABEL_FONT}">STAGE LEFT · HOUSE RIGHT</text>`;
+  const half=X(b.w)/2,tall=X((s.pts?b.y1:s.d)-b.y0)/2,along=(x,y,dx,dy)=>[0,-.3,.3,-.6,.6].map(k=>[x+dx*k,y+dy*k,Math.abs(k)*3]);
+  word('UPSTAGE',fs*.8,along(mx,topY-fs*.28,half,0),{space:fs*.12});
+  word('STAGE RIGHT · HOUSE LEFT',fs*.72,along(X(b.x0)-16-fs*.25,my,0,tall),{space:fs*.08,turn:-90});
+  word('STAGE LEFT · HOUSE RIGHT',fs*.72,along(X(b.x1)+16+fs*.25,my,0,tall),{space:fs*.08,turn:90});
   // dimensions
   if(p.view.dims){const dy=topY-fs*1.6,dx=X(b.x1)+fs*2.1,tk=10,L=X(b.x0),Rr=X(b.x1),T0=X(b.y0),D=X(s.pts?b.y1:s.d);
     g+=`<g stroke="#8a93a3" stroke-width="2"><line x1="${L}" y1="${dy}" x2="${Rr}" y2="${dy}"/><line x1="${L}" y1="${dy-tk}" x2="${L}" y2="${dy+tk}"/><line x1="${Rr}" y1="${dy-tk}" x2="${Rr}" y2="${dy+tk}"/>`+
-      `<line x1="${dx}" y1="${T0}" x2="${dx}" y2="${D}"/><line x1="${dx-tk}" y1="${T0}" x2="${dx+tk}" y2="${T0}"/><line x1="${dx-tk}" y1="${D}" x2="${dx+tk}" y2="${D}"/></g>`+
-      `<text x="${L+(Rr-L)*.25}" y="${dy-8}" font-size="${fs*.75}" fill="#4a5364" text-anchor="middle" font-family="${MONO_FONT}">${fmtLen(b.w)}</text>`+
-      `<text transform="translate(${dx+fs*.75} ${T0+(D-T0)*.75}) rotate(90)" font-size="${fs*.75}" fill="#4a5364" text-anchor="middle" font-family="${MONO_FONT}">${fmtLen((D-T0)/100)}</text>`;}
+      `<line x1="${dx}" y1="${T0}" x2="${dx}" y2="${D}"/><line x1="${dx-tk}" y1="${T0}" x2="${dx+tk}" y2="${T0}"/><line x1="${dx-tk}" y1="${D}" x2="${dx+tk}" y2="${D}"/></g>`;
+    const num=(t,at,turn)=>word(t,fs*.75,at,{mono:1,fill:'#4a5364',turn,halo:turn?.8:0});num(fmtLen(b.w),along(L+(Rr-L)*.25,dy-8-fs*.22,(Rr-L)*.3,0));num(fmtLen((D-T0)/100),[.75,.5,.25,.9].map((k,i)=>[dx,T0+(D-T0)*k,i]),90);} // the length sits on its line, clear of the wall beside it
   // wind / sun
   const dirs={'from upstage':0,'from stage left':90,'from downstage':180,'from stage right':-90};
   let ix=X(R.x1)-fs*2.2,iy=X(B.y0)+fs*2.4;
@@ -414,6 +437,10 @@ function worldSVG(withSel){
   if(p.view.lx){if(p.view.beams){const cl=!o&&e.walls;g+=cl?`<clipPath id="roomClip"><path d="${polyPath(RP)}"/></clipPath><g clip-path="url(#roomClip)">`:'<g>';for(const it of p.items)if(isLight(it)&&it.on!==false)g+=planBeam(it);g+='</g>';}
     for(const l of [2,3])for(const it of p.items)if(lay(it)===l)g+=itemSVG(it,p);}
   else for(const it of p.items)if(lay(it)===2&&!isRig(it))g+=itemSVG(it,p);
+  const wl=(x0,y0,x1,y1)=>({x0:X(x0)-6,y0:X(y0)-6,x1:X(x1)+6,y1:X(y1)+6,k:4}),walls=!o&&e.walls&&!e.pts?[wl(R.x0,R.y0,R.x0,R.y1),wl(R.x0,R.y0,R.x1,R.y0),wl(R.x1,R.y0,R.x1,R.y1)]:[];
+  if(ly>at){const w=nameWidth(e.audienceLabel,fs*1.25)*1.25/2,x=X((b.x0+b.x1)/2);walls.push({x0:x-w,x1:x+w,y0:X(ly)-fs*.6,y1:X(ly)+fs*.6,k:5});}
+  if(p.view.titleBlock)walls.push({x0:X(B.x0),y0:X(B.y0),x1:X(B.x0)+X(b.w)*.45,y1:X(B.y0)+titleH()*100,k:20});
+  g+=namesSVG(p.items.filter(it=>p.view.lx||!isLight(it)&&!(isRig(it)&&lay(it)===2)),p,words,walls,{x0:X(B.x0)-20,y0:X(B.y0),x1:X(B.x1)+20,y1:X(B.y1)+20});
   if(withSel){g+=seatMark();}
   // title block
   if(p.view.titleBlock){const th=titleH()*100,tx=X(B.x0)+th*.12,ty=X(B.y0)+th*.12;const t1=th*.36,t2=th*.17;
@@ -951,10 +978,16 @@ function frontSVG(withSel){
       const op=.05+.13*(it.int==null?1:it.int/100);g+=flat?`<circle cx="${X(q.x)}" cy="${X(-q.z)}" r="${X(r)}" fill="${c}" fill-opacity="${op}" pointer-events="none"/>`:`<path d="M${X(a.x)},${X(-a.z)} L${X(q.x+nx)},${X(-Math.max(0,q.z+nz))} L${X(q.x-nx)},${X(-Math.max(0,q.z-nz))} Z" fill="${c}" fill-opacity="${op}" stroke="${c}" stroke-opacity=".35" stroke-width="1.5" pointer-events="none"/>`;}
   const hang=list.filter(isHung).sort((a,c)=>(isLight(a)-isLight(c))||a.y-c.y);for(const it of hang)g+=drawIt(it);
   // labels that fit
-  const used=[];const pr=it=>it.id===selId?0:isRig(it)?1:['person','kit','keys','piano','pulpit','ledwall','screen'].includes(TYPES[it.t].shape)?2:isLight(it)?5:TYPES[it.t].input?6:3;
-  for(const it of [...list].sort((a,c)=>pr(a)-pr(c))){const d=TYPES[it.t];if(it.showLabel===false||!it.label||['ledwall','pews','seats','riser'].includes(d.shape)||(d.input&&it.id!==selId))continue;const q=zOf(it);let t=isLight(it)?(it.unit||''):isRig(it)?`${it.label} · ${fmtLen(+it.z||0)}`:it.label;if(!t)continue;const f=isLight(it)?fs*.8:fs;const w=t.length*f*.46;
-    const sh=['kit','person'].includes(d.shape);for(let i=0;i<3;i++){const y=-(q.z1*100)-f*(.8+i*1.05)-(d.input?6:0);const bx=[X(it.x)-w/2,y-f/2,X(it.x)+w/2,y+f/2];if(used.some(u=>bx[0]<u[2]&&bx[2]>u[0]&&bx[1]<u[3]&&bx[3]>u[1]))continue;used.push(bx);
-      g+=`<text x="${X(it.x)}" y="${y}" font-size="${f}" font-weight="600" fill="#1d2433" stroke="#fbfbf8" stroke-width="${f*.25}" paint-order="stroke" text-anchor="middle" dominant-baseline="central" font-family="${LABEL_FONT}" pointer-events="none">${esc(t)}</text>`;break;}}
+  const pr=it=>it.id===selId?0:isRig(it)?1:['person','kit','keys','piano','pulpit','ledwall','screen'].includes(TYPES[it.t].shape)?2:isLight(it)?5:TYPES[it.t].input?6:3,names=[],keep=[];
+  if(!o&&e.walls)keep.push({x0:X(R.x0),x1:X(R.x1),y0:X(-top)-6,y1:X(-top)+6,k:12},{x0:X(R.x0)-6,x1:X(R.x0)+6,y0:X(-top),y1:0,k:12},{x0:X(R.x1)-6,x1:X(R.x1)+6,y0:X(-top),y1:0,k:12});
+  if(p.view.titleBlock)keep.push({x0:X(B.x0),y0:X(B.y0),x1:X(B.x0)+X(b.w)*.45,y1:X(B.y0)+titleH()*70,k:40});
+  for(const it of [...list].sort((a,c)=>pr(a)-pr(c))){const d=TYPES[it.t];if(it.showLabel===false||!it.label||['ledwall','pews','seats','riser'].includes(d.shape)||(d.input&&it.id!==selId))continue;const q=zOf(it);const t=isLight(it)?(it.unit||''):isRig(it)?`${it.label} · ${fmtLen(+it.z||0)}`:it.label;if(!t)continue;const f=isLight(it)?fs*.8:fs,w=nameWidth(t,f),x=X(it.x),y=-(q.z1*100)-f*.8-(d.input?6:0),L=halfExtent(it).x*2,low=-(q.z0*100)+f*.8,at=[];
+    if(isRig(it)&&L>w*2)for(const k of [0,-.17,.17,-.33,.33])at.push([x+L*k,y,Math.abs(k)*3],[x+L*k,-(q.z0+q.z1)*50,1.5+Math.abs(k)*3],[x+L*k,low,2+Math.abs(k)*3]);
+    for(let i=0;i<3;i++)at.push([x,y-i*f*1.3,i*2],[x-w*.4,y-i*f*1.3,1+i*2],[x+w*.4,y-i*f*1.3,1+i*2]);if(isHung(it))at.push([x,low,1.5]);
+    names.push({it,t,f,w,h:f*1.15,at});}
+  const spots=placeNames(names,keep,{x0:X(B.x0)-20,y0:X(B.y0),x1:X(B.x1)+20,y1:X(.3)}),used=[];
+  names.forEach((n,i)=>{const a=spots[i];if(!a)return;const bx=[a[0]-n.w/2,a[1]-n.h/2,a[0]+n.w/2,a[1]+n.h/2];if(used.some(u=>bx[0]<u[2]&&bx[2]>u[0]&&bx[1]<u[3]&&bx[3]>u[1]))return;used.push(bx); // no room at all: leave it out, the plan has it
+    g+=`<text x="${r2(a[0])}" y="${r2(a[1])}" font-size="${r2(n.f)}" font-weight="600" fill="#1d2433" stroke="#fbfbf8" stroke-width="${r2(n.f*.25)}" paint-order="stroke" text-anchor="middle" dominant-baseline="central" font-family="${LABEL_FONT}" pointer-events="none">${esc(n.t)}</text>`;});
   // height ruler
   if(p.view.dims){const u=U(),st=u>1?(B.z*u>24?4:2):1,rx=X(Math.min(R.x0,b.x0,B.x0+.9))-30;let l='';for(let v=0;v/u<=B.z+.01;v+=st){const y=-v/u*100;l+=`<line x1="${rx-12}" x2="${rx}" y1="${y}" y2="${y}" stroke="#8a93a3" stroke-width="2"/><text x="${rx-17}" y="${y}" font-size="${fs*.72}" fill="#4a5364" text-anchor="end" dominant-baseline="central" font-family="${MONO_FONT}">${v}</text>`;}
     g+=`<line x1="${rx}" x2="${rx}" y1="0" y2="${X(-B.z)}" stroke="#8a93a3" stroke-width="2"/>${l}<text x="${rx-8}" y="${fs*1.3}" font-size="${fs*.72}" fill="#4a5364" text-anchor="end" font-family="${MONO_FONT}">${plot.units}</text>`;
@@ -1263,6 +1296,7 @@ async function exportPack(){xo.paper=rider().paper;const d=pdfOf(),n=plot.name||
   await listPages(d,listSections(true).filter(s=>xo.lists||s.lx));
   d.setProperties({title:n});return offer(fileBase()+'-pack.pdf',d.output('arraybuffer'));}
 
+/*@include names.js*/
 /*@include rider-read.js*/
 /*@include rider-files.js*/
 /*@include rider-palette.js*/
