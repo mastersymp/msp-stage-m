@@ -1,4 +1,11 @@
 {
+  "v1.7.2": {
+    "date": "2026-12-24",
+    "notes": [
+      "Send to StageQ and the guide name the StageQ version that opens a whole plot: 1.14.0 or newer",
+      "The guide tells bands how to save the fillable rider PDF from Chrome without losing what they typed"
+    ]
+  },
   "v1.7.1": {
     "date": "2026-12-24",
     "notes": [

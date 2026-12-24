@@ -116,13 +116,13 @@ const HELP_SECTIONS=[
 <li><b>In StageM,</b> choose <b>Export → Bring in lights…</b> (it is also in the Photo view's panel) and pick that file. A whole StageQ show (<code>.stageq</code>) works too. Add the lights to the plot you have open, or start a new plot with a stage the size StageQ has.</li>
 <li><b>Place the lights</b> in any view.</li>
 <li>Choose <b>Export → StageQ file…</b>, read the summary and download the file.</li>
-<li><b>In StageQ,</b> open your show and choose <b>File → Open StageM Plot…</b></li>
+<li><b>In StageQ,</b> open your show and choose <b>File → Open StageM Plot…</b> This needs StageQ 1.14.0 or newer.</li>
 </ol>
 <p>Your lights move to where they are on the plot, and the gear and room show in StageQ's 2D and 3D views. Cues, songs, looks and the Live page stay as they are, and Undo in StageQ puts the old layout back.</p>
 <p><b>Bring the lights in from StageQ before you send them back.</b> That is how StageQ knows they are the same lights. Lights made only in StageM are matched by DMX address, then by name. Any that don't match arrive as new ones. If a new light would run into another light's DMX channels, StageQ offers a free address. Type that address here too, so both apps agree.</p>
 <p><b>After the plot opens,</b> StageQ lists what came in correctly, what to check and what didn't come in right.</p>
 <p><b>Pick a light's model in either app.</b> Patch it in StageQ first and bring it in, and it keeps its model, mode and channels. Or select the light here and type its <b>Make and model</b>, choosing from the list where you can. For a light that is new to your show, StageQ looks it up when you open the plot, shows you what it found, and asks for the mode. It never picks one without showing you. A light with no model arrives with plain channel names. A light already in your show keeps the model and channels it has there.</p>
-<p>Text, areas and arrows drawn on the plan stay in StageM. A StageQ without <b>Open StageM Plot…</b> can load only the lights and trusses from the file, with <b>File → Load Lighting Template…</b>, and that replaces the lights in the show.</p>`],
+<p>Text, areas and arrows drawn on the plan stay in StageM. StageQ 1.13.1 and older can load only the lights and trusses from the file, with <b>File → Load Lighting Template…</b>, and that replaces the lights in the show.</p>`],
 
 ['library','Gear library',`
 <p>Click <b>Gear library</b> to change what is in the gear list. No new version of the app is needed.</p>
@@ -140,7 +140,7 @@ const HELP_SECTIONS=[
 <p>In the <b>Gear</b> list, click <b>Make a palette from a rider</b>. Once you have one, the button says <b>Rider Palette…</b> It is also in the <b>Tech rider</b> view, and in <b>Gear library</b> as <b>From a tech rider…</b> There are three ways in, with the smoothest first:</p>
 <ol>
 <li><b>Fill it in step by step.</b> Pick the kind of show and tick what it needs, and StageM asks only about that. The buttons in each step add common gear with one click, such as a drum kit with its eight mics. Skip anything you don't need. In the last step you can add parts you left out, or download your answers as a rider in PDF or Word.</li>
-<li><b>Use StageM's fillable PDF.</b> This is good for a band or a venue. Click <b>Get the PDF</b>, answer the same questions about the show, and send them the file. They type in the boxes, save it and send it back, and you upload it here. There is a <b>Word file</b> too.</li>
+<li><b>Use StageM's fillable PDF.</b> This is good for a band or a venue. Click <b>Get the PDF</b>, answer the same questions about the show, and send them the file. They type in the boxes, save it and send it back, and you upload it here. There is a <b>Word file</b> too.<br><b>Tell the band:</b> if Chrome asks when you download the filled-in PDF, pick <b>With your changes</b>. <b>Without your changes</b> gives a blank form.</li>
 <li><b>Upload any other rider:</b> a PDF, Word (.docx), Excel (.xlsx), CSV or text file, a scan or a photo. Click the upload box or drop the file on it. You can also paste the text.</li>
 </ol>
 <p><b>Check the gear.</b> Before anything is saved, StageM lists what it found, with the items it is unsure of at the top. Correct the names and counts, change what an item looks like if the icon is wrong, and untick what you don't want. Lines it didn't recognise are at the bottom, each with an <b>Add</b> button. If the rider has contacts and notes, they can fill the empty parts of this plot's tech rider. Then click <b>Make palette</b>.</p>
