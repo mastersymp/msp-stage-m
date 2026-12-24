@@ -148,7 +148,7 @@ const HELP_SECTIONS=[
 <ul>
 <li><b>Riders that weren't made with StageM</b> can come in with mistakes or gaps, so check them against the original.</li>
 <li><b>Scans and photos</b> need the most checking, above all the channels and counts. Use a sharp, straight photo in good light. StageM reads printed English best.</li>
-<li><b>Reading pictures offline:</b> the first scan or photo loads about 7 MB, so open one while you have internet. After that it works without.</li>
+<li><b>Reading pictures offline:</b> the first scan or photo loads about 7 MB, so open one while you have internet. After that it works without. Word, Excel and text files, and most PDFs, work offline from the start.</li>
 <li><b>A newer version of a rider:</b> give the palette the same name and it takes the place of the old one.</li>
 <li><b>Delete a rider</b> under <b>Your riders</b> in the same window. Its gear stays on the plot you have open.</li>
 </ul>

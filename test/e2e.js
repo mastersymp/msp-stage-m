@@ -237,7 +237,11 @@ const ok = (t) => console.log(`ok  ${t}`);
     await paper.setContent(`<body style="margin:50px 60px;font:26px/46px Arial"><div style="display:flex;gap:120px"><div>${dark('Input list')}${plain(['1 Kick in Beta 91', '2 Rack tom e904', '3 Keys L DI', '4 Lead vocal SM58'])}</div><div>${dark('Monitors')}${plain(['6 x Wedge', '1 x Drum fill'])}${dark('Backline')}${plain(['1 x Drum kit', '2 x Guitar amp'])}${dark('Lighting')}${plain(['12 x LED par', '3 x Strobe'])}</div></div>`);
     fs.writeFileSync(path.join(dir, 'headings.jpg'), await paper.screenshot({ type: 'jpeg', quality: 80 })); await paper.close();
     const readsIt = async (f) => { await upload(path.join(dir, f)); assert.deepEqual((await found()).map((t) => t.toLowerCase()).sort(), ['1 kick inst', '1 lead vocal vox', '1 snare inst'], f); assert.match(await page.textContent('.rvwarn'), /from a picture/); await page.click('#mClose'); };
-    await readsIt('scan.pdf'); assert.ok(asked.some((u) => u.includes('/ocr/eng.traineddata.gz')));
+    // Without internet before that, it says that only pictures need it.
+    await page.click('#rpOpen'); await page.locator('#rpNet').waitFor(); await page.click('#mClose'); await ctx.setOffline(true);
+    await upload(path.join(dir, 'photo.jpg')); assert.match(await page.textContent('#rpMsg'), /needs the internet the first time/); await page.click('#mClose'); await ctx.setOffline(false);
+    { const k = errors.findIndex((t) => t.includes('/ocr/ocr-read.js')); assert.ok(k >= 0); errors.splice(k, 1); } // the browser reports the file it couldn't fetch
+    await readsIt('scan.pdf'); await page.click('#rpOpen'); await page.waitForTimeout(300); assert.equal(await page.locator('#rpNet').isVisible(), false); await page.click('#mClose'); assert.ok(asked.some((u) => u.includes('/ocr/eng.traineddata.gz')));
     await ctx.setOffline(true); await readsIt('photo.jpg'); await readsIt('cloth.jpg');
     await upload(path.join(dir, 'sheets.jpg')); assert.deepEqual((await found()).map((t) => t.split(' ').slice(0, 2).join(' ')).sort(), ['1 Drum', '1 Hazer', '2 Blinder', '2 Guitar', '4 Wedge', '6 Strobe', '8 LED']); // two sheets, a coloured part and a darker one
     assert.match(await page.textContent('#mBody'), /skipped the pattern around the paper/); await page.click('#mClose');
