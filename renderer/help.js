@@ -8,7 +8,7 @@ const HELP_SECTIONS=[
 <li><b>Set the stage.</b> In <b>Plot settings</b> on the right, type the width, depth and deck height of your stage.</li>
 <li><b>Add the gear.</b> Click anything in the <b>Gear</b> list on the left. It lands in the middle of the view, so drag it to its place. Mics, monitors and lights also go into the lists below the stage.</li>
 <li><b>Look at it.</b> Use the buttons above the stage to see it from above, from the front, from a seat in 3D, or as a 3D model.</li>
-<li><b>Send it.</b> Open <b>Tech rider</b>, add your contacts and times, and click <b>PDF</b>. For drawings, lists and files, click <b>Export</b>.</li>
+<li><b>Send it.</b> Open <b>Tech rider</b>, add your contacts and times, and click <b>PDF</b>. For drawings, lists and files, click <b>Import/Export</b>.</li>
 </ol>
 <p>Click <b>Save</b> to keep the plot in this browser.</p>
 <p><b>Want to see one first?</b> Choose <b>New → Church Sunday with lights</b> or <b>Outdoor band</b>. They are examples, so change or delete anything you like.</p>`],
@@ -107,15 +107,15 @@ const HELP_SECTIONS=[
 <li><b>The front corners aren't in the photo:</b> tick this to line up with the back corners only. How far forward the lights hang is then a rougher guess.</li>
 <li><b>Darken photo</b> makes the lights easier to see, and <b>Other gear</b> shows the rest of the plot.</li>
 </ul>
-<p>The photo stays in this browser and isn't sent anywhere. A plot file from <b>Export</b> carries the photo with it. In Export, <b>On your photo</b> saves the picture with your lights drawn on it.</p>`],
+<p>The photo stays in this browser and isn't sent anywhere. A plot file from <b>Import/Export</b> carries the photo with it. In Import/Export, <b>On your photo</b> saves the picture with your lights drawn on it.</p>`],
 
 ['stageq','Working with MSP StageQ',`
 <p>MSP StageQ runs the show, and StageM draws the stage for it. One file takes the whole stage across: gear, risers, speakers, LED walls, the room, lights, trusses and DMX addresses. From StageQ, StageM opens a lighting template: a <code>.stageqlx</code> file from StageQ 1.13.1 or newer, or <code>.stageqlights</code> from older versions.</p>
 <ol>
 <li><b>In StageQ,</b> choose <b>File → Save Lighting Template…</b></li>
-<li><b>In StageM,</b> choose <b>Export → Bring in lights…</b> (it is also in the Photo view's panel) and pick that file. A whole StageQ show (<code>.stageq</code>) works too. Add the lights to the plot you have open, or start a new plot with a stage the size StageQ has.</li>
+<li><b>In StageM,</b> choose <b>Import/Export → Bring in lights…</b> (it is also in the Photo view's panel) and pick that file. A whole StageQ show (<code>.stageq</code>) works too. Add the lights to the plot you have open, or start a new plot with a stage the size StageQ has.</li>
 <li><b>Place the lights</b> in any view.</li>
-<li>Choose <b>Export → StageQ file…</b>, read the summary and download the file.</li>
+<li>Choose <b>Import/Export → StageQ file…</b>, read the summary and download the file.</li>
 <li><b>In StageQ,</b> open your show and choose <b>File → Open StageM Plot…</b> This needs StageQ 1.14.0 or newer.</li>
 </ol>
 <p>Your lights move to where they are on the plot, and the gear and room show in StageQ's 2D and 3D views. Cues, songs, looks and the Live page stay as they are, and Undo in StageQ puts the old layout back.</p>
@@ -166,14 +166,15 @@ const HELP_SECTIONS=[
 <p>Then click <b>PDF</b>, <b>Word</b>, <b>Print</b> or <b>Copy text</b> above the page. (<b>Rider Palette…</b> beside them does the opposite: it turns a rider you were sent into gear to place.) Choose Word if the venue or the artist needs to edit it.</p>
 <p>The rider is saved with the plot. It holds the names and phone numbers you type, so check who you send the plot file to.</p>`],
 
-['export','Exporting',`
-<p>Click <b>Export</b> at the top. Choose the paper and the image size first, because they apply to everything below them.</p>
+['export','Importing and exporting',`
+<p>Click <b>Import/Export</b> at the top. Choose the paper and the image size first, because they apply to everything below them.</p>
 <ul>
 <li><b>Full pack:</b> one PDF with all four views and the input, monitor and lighting lists. This is the one to send to the crew.</li>
 <li><b>Tech rider:</b> PDF, Word, plain text, or straight to the printer.</li>
 <li><b>Views:</b> each view as PNG, JPG or PDF. The two 2D views also come as SVG, which stays sharp at any size. The 3D model also comes as a GLB file for other 3D programs.</li>
 <li><b>Lists:</b> inputs and monitors, lighting and DMX, and a count of all the gear, as CSV for a spreadsheet.</li>
 <li><b>Plot file (JSON):</b> the whole plot, to keep as a backup or open on another device.</li>
+<li><b>To bring things in:</b> <b>Open a plot file…</b> opens a plot someone sent you, and <b>Bring in lights…</b> reads the lights from StageQ.</li>
 </ul>
 <p><b>Lists beside the top view</b> puts the lists next to the stage plot, so one page has everything. In a PDF, lists that are too long for that go on pages of their own, where they stay easy to read. The full pack always gives the lists their own pages. Keep the box ticked for the pack too, or it leaves out the inputs and monitors.</p>`],
 
@@ -181,7 +182,7 @@ const HELP_SECTIONS=[
 <p><b>Save</b> keeps the plot in this browser, on this device. <b>Plots</b> lists everything you have saved: open it, make a copy to change for another show, or delete it.</p>
 <ul>
 <li><b>Work you haven't saved is kept too.</b> Close StageM and open it again, and the plot you were on comes back. If a tab was closed with unsaved work in it, StageM offers it to you the next time.</li>
-<li><b>To move a plot to another device, or send it to someone,</b> use <b>Export → Plot file (JSON)</b>. They open it with <b>Export → Open a plot file…</b> and then click Save.</li>
+<li><b>To move a plot to another device, or send it to someone,</b> use <b>Import/Export → Plot file (JSON)</b>. They open it with <b>Import/Export → Open a plot file…</b> and then click Save.</li>
 <li><b>Keep plot files of anything that matters.</b> Clearing the browser's data deletes the plots saved in it. A plot file is safe wherever you put it.</li>
 <li><b>If the browser's storage is full,</b> StageM says so and offers to save the plot as a file. It also warns you before an update, or before you close it, if your latest changes could not be kept. Delete old plots to make room.</li>
 </ul>
@@ -195,7 +196,7 @@ const HELP_SECTIONS=[
 <li><b>Safari on a Mac:</b> choose <b>File → Add to Dock</b>, then <b>Add</b>.</li>
 </ul>
 <p>The Install button goes away once StageM is installed. Open the app once at home before you go to a venue with no signal.</p>
-<p><b>On an iPhone or iPad, and in Safari on a Mac,</b> the installed app starts empty, because Apple keeps it separate from the browser. To bring a plot over, choose <b>Export → Plot file (JSON)</b> in the browser, then <b>Export → Open a plot file…</b> in the app.</p>
+<p><b>On an iPhone or iPad, and in Safari on a Mac,</b> the installed app starts empty, because Apple keeps it separate from the browser. To bring a plot over, choose <b>Import/Export → Plot file (JSON)</b> in the browser, then <b>Import/Export → Open a plot file…</b> in the app.</p>
 <p><b>Updates.</b> When there is a new version, a bar offers it. Click <b>Update now</b>: the app reloads and your plots stay. To check by hand, open <b>Settings → About</b> on the right and click <b>Check for updates now</b>. You can turn off the update message and the splash screen there too. Clicking the StageM logo at the top left opens the same settings.</p>
 <p><b>Beta.</b> A version marked Beta has the newest features but has had less testing, so check your exports before a show.</p>`],
 

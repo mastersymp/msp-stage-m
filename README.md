@@ -24,7 +24,7 @@ Stage plots, lighting, 2D and 3D audience views, and tech riders in a web app th
 
 Open [StageM](https://mastersymp.github.io/msp-stage-m/app/) and press **Install**. Chrome, Edge and Android install it straight away; on an iPad, iPhone or Safari on a Mac it shows the steps (**Share → Add to Home Screen**, or **File → Add to Dock**). It gets its own icon and window, opens with no internet, and says when there is a new version.
 
-Plots and the gear library are kept in the browser they were made in. On Apple devices the installed app keeps its own, so it starts empty. Use **Export → Plot file** to move a plot to another device.
+Plots and the gear library are kept in the browser they were made in. On Apple devices the installed app keeps its own, so it starts empty. Use **Import/Export → Plot file** to move a plot to another device.
 
 ## Develop
 

@@ -162,7 +162,7 @@ const TOUR = [
   [['#undoBtn', 1.05, 0], 'Undo and redo', 'Goes back through your last changes.'],
   [['#newBtn', 0.5, 0], 'New and Plots', 'Start a plot, or open one you saved.'],
   [['#gearBtn', 0.5, 0], 'Gear library', 'Change what is in the gear list.'],
-  [['#saveBtn', 1.05, 0], 'Save and Export', 'Keep the plot in this browser, or make files from it.'],
+  [['#saveBtn', 1.05, 0], 'Save and Import/Export', 'Keep the plot in this browser, make files from it, or open one.'],
   [['#helpBtn', 0.5, 0], 'Help', 'The guide inside the app (F1).'],
   [['#installBtn', 0.5, 0], 'Install', 'Put StageM on this device as an app. It goes away once installed.'],
   [['#panelSeg', 0.5, 0], 'Panels', 'Show or hide the gear, lists and settings, or press F for only the stage.'],
@@ -173,7 +173,7 @@ const TOUR = [
   [['#inspector', 0.93, 0.03], 'Settings', 'The item you selected, the stage and the room, and About, with updates.'],
 ];
 const GROUPS = { welcome: 'Getting started', install: 'Getting started', quick: 'Getting started', window: 'Getting started', views: 'Plotting', gear: 'Plotting', lists: 'Plotting', lights: 'Plotting', stage: 'Plotting', library: 'Plotting', palette: 'Plotting', photo: 'On the real stage', stageq: 'On the real stage', rider: 'Sending it out', export: 'Sending it out', files: 'Sending it out', tips: 'Reference', bugs: 'Reference', keys: 'Reference' };
-const BLURB = { welcome: 'What it does, and a tour of the window', install: 'On a phone, tablet or computer, and with no internet', quick: 'Five steps from nothing to a finished rider', window: 'Panels, zoom, undo, and phones and tablets', views: '2D, 3D and the view from any seat', gear: 'Placing, turning, sizing and locking items', lists: 'Channels, stands, phantom power and mixes', lights: 'Trusses, aim, colour, beams and DMX addresses', stage: 'Shapes, steps, heights, walls and outdoors', library: 'Your own gear, and lists from a spreadsheet', palette: 'Turn a tech rider into gear to place', photo: 'Put lights where they really hang', stageq: 'Send the whole stage to your StageQ show', rider: 'Contacts, schedule, lists and drawings in one file', export: 'PDF, Word, pictures, spreadsheets and 3D', files: 'Where plots are kept, and how to move them', tips: 'Good habits, and what to do when something is off', bugs: 'What a report contains, and where it goes', keys: 'Every shortcut' };
+const BLURB = { welcome: 'What it does, and a tour of the window', install: 'On a phone, tablet or computer, and with no internet', quick: 'Five steps from nothing to a finished rider', window: 'Panels, zoom, undo, and phones and tablets', views: '2D, 3D and the view from any seat', gear: 'Placing, turning, sizing and locking items', lists: 'Channels, stands, phantom power and mixes', lights: 'Trusses, aim, colour, beams and DMX addresses', stage: 'Shapes, steps, heights, walls and outdoors', library: 'Your own gear, and lists from a spreadsheet', palette: 'Turn a tech rider into gear to place', photo: 'Put lights where they really hang', stageq: 'Send the whole stage to your StageQ show', rider: 'Contacts, schedule, lists and drawings in one file', export: 'PDF, Word, pictures, spreadsheets, 3D and plot files', files: 'Where plots are kept, and how to move them', tips: 'Good habits, and what to do when something is off', bugs: 'What a report contains, and where it goes', keys: 'Every shortcut' };
 
 function documentHTML(S) {
   const fig = (k, cap, cls) => `<figure class="${cls || ''}"><img src="${S[k]}" alt=""><figcaption>${cap}</figcaption></figure>`;
@@ -193,7 +193,7 @@ function documentHTML(S) {
     photo: [fig('photo1', 'Step 1: the markers sit on the corners of the deck. The “photo” in these two pictures was made in StageM, to show the steps.'), fig('photo2', 'Step 2: the lights and trusses drawn where they hang.', 'w80')],
     stageq: ['', fig('stageq', 'The summary before you download the StageQ file. Read it, because it tells you what will change.', 'w80')],
     rider: [fig('rider', 'The rider in the middle, and the parts you fill in on the right.'), ''],
-    export: ['', fig('export', 'Everything you can export.', 'w70')],
+    export: ['', fig('export', 'Everything you can export, and the files you can bring in.', 'w60')],
     files: ['', fig('plots', 'Plots: everything saved in this browser.', 'w70')],
     tips: ['', ''],
     bugs: ['', ''],
@@ -232,7 +232,7 @@ kbd,code{font:600 8pt Plex;background:#f4f4ee;border:1px solid #dcdcd0;border-ra
 figure{margin:0 0 4.5mm;break-inside:avoid}figure img{display:block;width:100%;border-radius:2mm;border:1px solid #cfcfc2}figcaption{font-size:8.5pt;color:#5d5d52;margin-top:1.6mm}p+figure,ul+figure,ol+figure{margin-top:4mm}
 .w60{width:60%}.w70{width:70%}.w80{width:80%}.row>div{display:grid;gap:4mm}.row b{display:block;font-size:8.5pt;font-weight:700;margin-top:1mm}.four>div{grid-template-columns:1fr 1fr}.three>div{grid-template-columns:repeat(3,1fr);align-items:start}.phones>div{grid-template-columns:repeat(3,44mm);gap:8mm}
 .tour{break-before:page}.marked{position:relative}.marked i{position:absolute;transform:translate(-50%,-50%);box-shadow:0 0 0 .5mm #12120d}.marked i,.tourlist i{display:inline-block;min-width:5.2mm;height:5.2mm;border-radius:3mm;background:#d4a800;color:#151510;font:600 7.5pt/5.2mm Plex;text-align:center}
-table{width:100%;border-collapse:collapse}td,th{text-align:left;vertical-align:top;padding:1.5mm 2mm;border-bottom:1px solid #dcdcd0}tr{break-inside:avoid}.tourlist :is(td,th){padding:1.15mm 2mm}.tourlist td:first-child{width:9mm}.tourlist th{width:38mm;font-weight:700}.keys td+td{text-align:right;white-space:nowrap}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;vertical-align:top;padding:1.5mm 2mm;border-bottom:1px solid #dcdcd0}tr{break-inside:avoid}.tourlist :is(td,th){padding:1.15mm 2mm}.tourlist td:first-child{width:9mm}.tourlist th{width:41mm;white-space:nowrap;font-weight:700}.keys td+td{text-align:right;white-space:nowrap}
 .toc{display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:column;grid-template-rows:repeat(${Math.ceil(order.length / 2)},auto);column-gap:9mm}.toc a{display:grid;grid-template-columns:10mm 1fr;padding:2.1mm 0;border-bottom:1px solid #dcdcd0;color:#151510}.toc span{font:600 10pt Plex;color:#d4a800}.toc b{display:block;font-weight:700}.toc small{display:block;font-size:8.3pt;color:#5d5d52}
 .box{background:#f1f1e8;border-radius:3mm;padding:5mm 6mm;margin-top:8mm;font-size:9.5pt;break-inside:avoid}.box p:last-child{margin:0}.box h3{margin-top:0;font-size:11pt}
 </style></head><body>
