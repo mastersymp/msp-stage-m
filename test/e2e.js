@@ -260,6 +260,21 @@ const ok = (t) => console.log(`ok  ${t}`);
     assert.ok(!(await page.evaluate(() => localStorage.getItem('stageplotter.draft.v1'))).includes('data:image'), 'pictures stay out of the small browser storage');
     ok('StageQ lights and backdrop come in and go back unchanged');
 
+    // Damaged StageQ files: the good lights come in and it says how many were left out, or nothing changes and it says so.
+    const bringIn = async (fixtures) => { await page.click('#exportBtn'); await choose(() => page.click('[data-x="sq-in"]'), { name: 'damaged.stageqlx', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...rig, fixtures })) }); };
+    const said = (t) => page.locator('#toast', { hasText: t }).waitFor(), shot = () => page.evaluate(() => [{ ...JSON.parse(localStorage.getItem('stageplotter.draft.v1')), rider: 0 }, document.querySelector('#undoBtn').disabled, document.querySelector('#redoBtn').disabled]);
+    const at = { x: 0.5, y: 0.2, z: 0.3 }, odd = { id: 'fx-c', name: 'Odd', profile: 'constructor', address: 30, stage: { ...at, shape: 'constructor' } }, bad = [{ id: 'fx-d', name: 'D', channels: 'Dimmer', address: 40, stage: at }, { id: 'fx-e', name: 'E', channels: ['Dimmer'], address: 50, stage: { x: 'left' } }];
+    await bringIn(bad); await said('damaged, so it can’t be read'); if (await page.locator('#mClose').count()) await page.click('#mClose');
+    const plotWas = await shot();
+    await bringIn([...rig.fixtures, odd]);
+    await page.evaluate(() => { const real = Math.floor, log = console.error; console.error = () => { console.error = log; }; Math.floor = () => { Math.floor = real; throw Error('test'); }; document.querySelector('[data-sq="new"]').click(); Math.floor = real; });
+    await said('Your plot hasn’t changed'); assert.deepEqual(await shot(), plotWas);
+    await bringIn([...rig.fixtures, odd, ...bad]); assert.match(await page.textContent('#mBody'), /has 3 lights.*2 more lights are damaged in the file and will be left out/s);
+    await page.click('[data-sq="add"]'); await said('1 light added, 2 lights updated, 2 damaged lights left out');
+    assert.deepEqual((await sendToStageQ()).fixtures.map((f) => f.id), ['fx-a', 'fx-b', 'fx-c']);
+    await page.click('#undoBtn'); assert.equal((await sendToStageQ()).fixtures.length, 2);
+    ok('damaged lights in a StageQ file are left out and counted, and a failure leaves the plot as it was');
+
     await page.click('#exportBtn');
     const [seat] = await Promise.all([page.waitForEvent('download'), page.click('[data-x="seat-jpg"]')]);
     if (await page.locator('#mClose').count()) await page.click('#mClose');

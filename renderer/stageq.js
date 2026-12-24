@@ -4,10 +4,11 @@
    StageQ measures: x from the middle of the stage, height from the stage floor, depth from the back of the stage. */
 function makeStageQ(A){
   const R=Math.PI/180,clamp=A.clamp,r4=v=>Math.round(v*1e4)/1e4,r2=v=>Math.round(v*100)/100,copy=v=>JSON.parse(JSON.stringify(v));
-  const COUNT={dimmer:1,rgb:3,rgbw:4,drgb:4,drgbw:5,drgbws:6,rgbwauv:6,mover:8,czgor7:7};
+  // no prototype: a damaged file can name a shape "constructor"
+  const COUNT={__proto__:null,dimmer:1,rgb:3,rgbw:4,drgb:4,drgbw:5,drgbws:6,rgbwauv:6,mover:8,czgor7:7};
   const TO={par:'par',ellip:'spot',fres:'par',wash:'moverwash',mspot:'mover',lbeam:'moverbeam',lbar:'bar',uplight:'par',blinder:'blinder',strobe:'strobe',follow:'spot'};
-  const FROM={par:'par',moverwash:'wash',bar:'lbar',pixel:'lbar',blinder:'blinder',strobe:'strobe',spot:'ellip',mover:'mspot',scanner:'mspot',gobo:'ellip',beam:'lbeam',moverbeam:'lbeam'};
-  const HALF={par:.22,moverwash:.2,bar:.3,pixel:.16,blinder:.5,strobe:.55,spot:.1,mover:.1,scanner:.09,gobo:.13,beam:.03,moverbeam:.025};
+  const FROM={__proto__:null,par:'par',moverwash:'wash',bar:'lbar',pixel:'lbar',blinder:'blinder',strobe:'strobe',spot:'ellip',mover:'mspot',scanner:'mspot',gobo:'ellip',beam:'lbeam',moverbeam:'lbeam'};
+  const HALF={__proto__:null,par:.22,moverwash:.2,bar:.3,pixel:.16,blinder:.5,strobe:.55,spot:.1,mover:.1,scanner:.09,gobo:.13,beam:.03,moverbeam:.025};
   const DROP=.32; // how far below a truss StageQ draws the lights hung on it
   const channels=f=>COUNT[f.profile]||(Array.isArray(f.channels)&&f.channels.length)||1;
   const sizeOf=s=>Object.assign({w:12,d:8,h:6},(s&&s.size)||{}),floorOf=s=>s&&s.floor!=null?s.floor:.86;
@@ -22,8 +23,10 @@ function makeStageQ(A){
     const Z=onFloor(s,st)?Math.min(1,(s.y-fl)/(1-fl)):s.z!=null?s.z:mountOf(s,st)==='hang'?.45:.2;return {X,Y:high(s.y,st),Z:Z*S.d};}
   const lean=(s,up)=>{const a=(+s.angle||0)*R,p=(+s.pitch||0)*R;return [Math.sin(a)*Math.cos(p),up*Math.cos(a)*Math.cos(p),Math.sin(p)];};
 
+  // a light that can be placed and counted; without a stage it is only patched so far, which is fine
+  const whole=f=>(f.channels==null||Array.isArray(f.channels))&&(f.stage==null||(typeof f.stage==='object'&&Number.isFinite(+f.stage.x)&&Number.isFinite(+f.stage.y)));
   function read(data){if(!data||typeof data!=='object'||!Array.isArray(data.fixtures)||!(data.format==='stageq-lighting'||data.format==='msp-show'))throw new Error('That file is not from MSP StageQ. Use a lighting template (.stageqlx or .stageqlights) or a show (.stageq).');
-    const fixtures=data.fixtures.filter(f=>f&&typeof f==='object'&&f.id!=null).map(copy);if(!fixtures.length)throw new Error('That StageQ file has no lights in its patch yet.');const st=copy(data.stage&&typeof data.stage==='object'?data.stage:{});delete st.set;st.trusses=Array.isArray(st.trusses)?st.trusses.filter(t=>t&&t.id!=null):[];return {fixtures,stage:st,name:String(data.name||'')};}
+    const all=data.fixtures.filter(f=>f&&typeof f==='object'&&f.id!=null),fixtures=all.filter(whole).map(copy),bad=all.length-fixtures.length;if(!all.length)throw new Error('That StageQ file has no lights in its patch yet.');if(!fixtures.length)throw new Error('The lights in that StageQ file are damaged, so it can’t be read.');const st=copy(data.stage&&typeof data.stage==='object'?data.stage:{});delete st.set;st.trusses=Array.isArray(st.trusses)?st.trusses.filter(t=>t&&t.id!=null):[];if(st.size){const z={};for(const k of ['w','d','h'])if(st.size[k]>0&&st.size[k]<1e4)z[k]=+st.size[k];st.size=z;}return {fixtures,stage:st,bad,name:String(data.name||'')};}
   const sqKey=it=>it.sq||((A.isLight(it)?'fx-sm-':'tr-sm-')+it.id); // the id a light made here gets when it goes to StageQ
 
   /* StageQ -> plot. The plot must already have its stage size. Lights already in the plot keep the position they have here. */
