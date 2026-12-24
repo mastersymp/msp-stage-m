@@ -123,7 +123,7 @@ test('a channel that is out of order in a picture is marked, and gaps are fine',
   const list = (...ch) => { const page = [['Ch', 'Source', 'Mic'], ...ch.map((c, n) => [c, `Thing${n}`, 'SM57'])].flatMap((l, n) => l.map((s, k) => ({ s, x: 10 + k * 80, y: 20 + n * 20, w: s.length * 5, h: 10, conf: 95 }))); page.scan = true; return R.fromRows(R.pdfRows([page])).items.filter((i) => i.state === 'check').map((i) => i.ch); };
   assert.deepEqual(list('8', '9', '10', '1', '12'), ['11']); // only 11 fits, and it stays marked
   assert.deepEqual(list('8', '9', '10', '4', '12'), ['4']);
-  assert.deepEqual(list('1', '2', '33', '4', '5'), ['33']);
+  assert.deepEqual(list('1', '2', '33', '4', '5'), ['3']); // 3 fits, and it stays marked;
   assert.deepEqual(list('1', '3', '7-8', '9', '20', '21'), []);
 });
 const scanOf = (...cells) => { const page = cells.map(([s, x, y]) => ({ s, x, y, w: s.length * 5, h: 10, conf: 95 })); page.scan = true; return R.fromRows(R.pdfRows([page])).items; };
@@ -173,4 +173,24 @@ test('in a picture, L and R stay with the name, and a missing channel is flagged
 test('in a picture, slips that keep coming back are put right, and a mic that was not recognised is flagged', () => {
   const o = R.fromRows(R.pdfRows([pic(['Input list', '1 Share SM57', '2 Tom ec04', '3 Tom e6o4', '4 Vocal SM58', '5 Guitar eQ06', 'Monitors', '2 x Drum £511', '1 x Side fi11'], .6)]));
   assert.deepEqual(o.items.map((i) => `${i.qty} ${i.name} / ${i.make || ''} ${i.state}`), ['1 Snare / SM57 sure', '1 Tom / e604 sure', '1 Tom / e604 sure', '1 Vocal / SM58 sure', '1 Guitar eQ06 /  check', '2 Drum fill /  sure', '1 Side fill /  sure']);
+});
+
+test('only an L or R in front of a mic goes with the name, so RE20 and R121 stay whole', () => {
+  const mics = ['RE20', 'RE320', 'LCT 440', 'R121', 'R-121', 'Radial J48', 'Rode NT5', 'Line 6 XD-V75', 'Lewitt 340'];
+  assert.deepEqual(inputs(read(`Input list\nCh\tSource\tMic\n${mics.map((m, i) => `${i + 1}\tGuitar\t${m}`).join('\n')}`)), mics.map((m, i) => `${i + 1} Guitar / ${m}`));
+  assert.deepEqual(inputs(read('Input list\nCh\tSource\tMic\n1\tChoir\tR KM184\n2\tKeys\tL DI\n3\tOverhead\tRC414')), ['1 Choir R / KM184', '2 Keys L / DI', '3 Overhead R / C414']);
+});
+
+test('in a picture, a channel with a line of the table read as a digit is put right and flagged', () => {
+  const at = (L) => R.fromRows(R.pdfRows([pic(['Input list', ...L], .6)])).items.map((i) => `${i.ch} ${i.state}`);
+  // A list that goes on elsewhere, such as 33 and 34 after 3, is left alone.
+  assert.deepEqual(at(['1 Bass DI', '2 Snare SM57', '3 Tom e604', '33 Kick D112', '34 Hat SM81']).slice(3).map((t) => t.split(' ')[0]), ['33', '34']);
+  assert.deepEqual(at(['1 Bass DI', '2 Snare SM57', '3 Tom e604', '4 Tom e604', '5 Keys DI', '6 Vocal SM58', '74 Kick D112']).pop(), '7 check');
+});
+
+test('two readings of a picture: the one that saw the whole word wins, and what only an unclear one saw is unclear', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../renderer/rider-files.js'), 'utf8'), from = src.indexOf('function bothWords('), both = new Function(`${src.slice(from, src.indexOf('\nasync function readPicture', from))};return bothWords`)();
+  const w = (s, x, conf) => ({ s, x, y: 20, w: s.length * 10, h: 14, conf }), brief2 = (L) => L.map((i) => `${i.s} ${i.conf}`);
+  assert.deepEqual(brief2(both([w('Caj', 0, 90)], [w('Cajon', 0, 96)])), ['Cajon 96']);
+  assert.deepEqual(brief2(both([w('Cajon', 0, 96)], [w('Caj', 0, 90), w('Bass', 200, 92)], 59)), ['Cajon 96', 'Bass 59']);
 });
