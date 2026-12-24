@@ -47,6 +47,7 @@ Every push to `main` runs the tests, then publishes the front page and the app t
 - `renderer/app.js`: the app (gear, drawing, lists, rider, exports, updates)
 - `renderer/rider-palette.js`, `renderer/rider-read.js`: the Rider Palette (blank rider, wizard, review), and the part that finds gear in a rider's text
 - `renderer/rider-files.js`, `renderer/pdf-read.js`, `renderer/ocr-read.js`: opening riders, with limits on size and time; the PDF reader (pdf.js, in a worker); and the picture reader (Tesseract, only loaded when a scan or photo is opened)
+- `renderer/names.js`: finds a free place for every name on the plan
 - `renderer/layout.js`: panel sizes, showing and hiding, and the phone and tablet layouts
 - `renderer/view3d.js`: the 3D views (three.js)
 - `renderer/photo.js`, `renderer/photo-match.js`: the Photo view, and the maths that works out where a photo was taken from
