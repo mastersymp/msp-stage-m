@@ -303,3 +303,17 @@ test('a printed copy of the form: empty notes stay empty, and makes stay with th
   assert.deepEqual(o.items.map((i) => [i.qty, i.name, i.make, i.state]), [[2, 'Guitar amp', 'Fender Twin', 'sure']]);
   assert.deepEqual(o.text, { stage: 'Side door', crew: 'Two loaders at 3 pm\nOne more at 5 pm' });
 });
+
+test("another rider's Topic table ends at the next heading", () => {
+  const t = 'Topic\tDetails\nVenue\tTown Hall\nCrew\tTwo loaders', L = ['Lighting', '4 LED par', '2 Strobe', '2 Moving wash'];
+  const line = (s, i) => ({ y: i * 14, h: 10, cells: s.split('\t').map((x, k) => ({ x: 40 + k * 160, w: x.length * 5, t: x })) });
+  for (const head of [['Topic\tDetails', 'Venue\tTown Hall', 'Crew\tTwo loaders'], ['Topic\tDetails', 'Stage and access\tSide door', 'Lighting\tNo strobes', 'Crew\tTwo loaders'], ['Topic\tDetails', 'Stage and access', 'Sound', 'Lighting', 'Crew', 'Hospitality', 'Other']]) {
+    assert.deepEqual(all(R.fromRows([...head, ...L].map(line))), ['2 x Moving wash', '2 x Strobe', '4 x LED par']);
+  }
+  assert.deepEqual(all(read([t, ...L].join('\n'))), ['2 x Moving wash', '2 x Strobe', '4 x LED par']);
+});
+
+test('a DI column with Yes and No stays out of the mic', () => {
+  const X = [40, 90, 200, 300], rows = (gap, scan) => [['Ch', 'Source', 'Mic', 'DI'], ['1', 'Kick', 'Beta 52', 'No'], ['2', 'Bass', '', 'Yes'], ['3', 'Vocal', 'SM58', 'No']].map((r, i) => ({ y: i * 14, h: 10, scan, cells: r.map((t, k) => ({ t, x: k === 3 ? 200 + gap : X[k], w: t.length * 5 })).filter((c) => c.t) }));
+  for (const scan of [false, true]) assert.deepEqual(R.fromRows(rows(80, scan)).items.map((i) => i.make), ['Beta 52', '', 'SM58']);
+});

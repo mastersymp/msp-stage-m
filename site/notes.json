@@ -1,4 +1,13 @@
 {
+  "v1.7.3": {
+    "date": "2026-12-24",
+    "notes": [
+      "Rider Palette finds the gear under a heading that follows a Topic and Details table. In 1.7.1 and 1.7.2 that gear could go missing without a word",
+      "A DI column with Yes and No no longer ends up in the mic names",
+      "The upload box says that photos and scans need the internet the first time, and so does the message when that fails",
+      "The fillable PDF rider has the tip to pick With your changes in Chrome"
+    ]
+  },
   "v1.7.2": {
     "date": "2026-12-24",
     "notes": [
