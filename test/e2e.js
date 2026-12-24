@@ -120,7 +120,7 @@ const ok = (t) => console.log(`ok  ${t}`);
     }
     ok('PNG, PDF, Word and plot file exports download');
 
-    // The full pack prints every word of the lists, on both the stage plot page and the lighting page.
+    // The full pack prints every word of the lists, on list pages of their own, at a readable size.
     const long = 'Tape on the head is dampening, keep it on for the whole service and bring a spare';
     await page.click('#newBtn'); await page.click('[data-tpl="lit"]');
     await page.evaluate(() => { window.drawn = []; const f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { window.drawn.push(String(t)); return f.call(this, t, ...a); }; });
@@ -141,6 +141,37 @@ const ok = (t) => console.log(`ok  ${t}`);
       assert.ok(text.includes('Warm white')); assert.doesNotMatch(text, /…/);
     }
     ok('the full pack prints long notes and colours in full');
+
+    // Very long lists: the pack stays sound, and a picture they can't fit in says so.
+    {
+      await page.click('#exportBtn');
+      const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-x="json"]')]);
+      const plot = JSON.parse(fs.readFileSync(await dl.path(), 'utf8')), mic = plot.items.find((i) => i.label === 'Snare' && i.stand);
+      await page.click('#mClose');
+      const load = async (n) => { await page.setInputFiles('#importFile', { name: 'many.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...plot, items: [...plot.items, ...Array.from({ length: n }, (_, i) => ({ ...mic, id: `many${i}`, ch: String(i + 1), label: `Input ${i + 1}`, notes: `${long} ${long}` }))] })) }); await page.waitForTimeout(500); };
+      const png = async () => {
+        await page.click('#exportBtn');
+        const [d] = await Promise.all([page.waitForEvent('download'), page.click('[data-x="plan-png"]')]);
+        await page.click('#mClose');
+        const b = fs.readFileSync(await d.path()); return { w: b.readUInt32BE(16), h: b.readUInt32BE(20), size: b.length };
+      };
+      await load(60);
+      const wide = await png();
+      assert.ok(wide.w > 2400 + 1180 && wide.w <= 16000 && wide.h <= 16000, JSON.stringify(wide));
+      assert.ok(await page.locator('#notice', { hasText: 'too long' }).isHidden());
+      await load(700);
+      assert.equal((await png()).w, 2400);
+      await page.locator('#notice', { hasText: 'too long' }).waitFor();
+      await page.locator('#notice button').click();
+      await page.evaluate(() => { window.drawn.length = 0; });
+      await page.click('#exportBtn');
+      await Promise.all([page.waitForEvent('download'), page.click('[data-x="pack"]')]);
+      await page.click('#mClose');
+      const text = (await page.evaluate(() => window.drawn)).join(' ');
+      assert.ok(text.includes('Input 700 ') && text.includes('INPUT LIST (CONTINUED)'));
+      await page.setInputFiles('#importFile', { name: 'back.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(plot)) });
+    }
+    ok('very long lists get more pages or columns, and too long for a picture is said');
 
     // A rider becomes a palette: the blank PDF comes back blank, the wizard's own PDF comes back whole, and text works too.
     const upload = async (file) => { await page.click('#rpOpen'); await page.setInputFiles('#rpFile', file); await page.waitForFunction(() => document.querySelector('#rvSave, #rpMsg.bad')); };
