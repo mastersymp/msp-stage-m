@@ -211,11 +211,11 @@ test('a typed list with numbers and mics is an input list, also without a headin
   assert.deepEqual(counts('1 AKG D112\n2 Shure SM58\n3 Shure SM57\n4 Radial DI'), ['|1', '|2', '|3', '|4']);
 });
 
+const csv = new Function(`${app.slice(app.indexOf('function parseCSV('), app.indexOf('\nfunction importGear('))};return parseCSV`)();
 test('tables split by tabs, commas or semicolons', () => {
-  const src = app.slice(app.indexOf('function parseCSV('), app.indexOf('\n', app.indexOf('function parseCSV('))), csv = new Function(`${src};return parseCSV`)();
   for (const s of ['\t', ',', ';']) assert.deepEqual(csv(`Ch${s}Source${s}Mic\n1${s}Kick${s}D6`), [['Ch', 'Source', 'Mic'], ['1', 'Kick', 'D6']]);
   assert.deepEqual(csv('Northline\nCh\tSource\n1\tKick, in')[2], ['1', 'Kick, in']);
-  // Only the heading row says what splits the columns: notes can hold any of them.
+  // What splits the columns splits every row alike: notes can hold any of them.
   assert.deepEqual(csv('Name,Looks like,Notes\nPar A,LED par,"a\tb\tc\td\te"')[1], ['Par A', 'LED par', 'a\tb\tc\td\te']);
   assert.deepEqual(csv('Name\tLooks like\tNotes\nPar A\tLED par\tone, two, three, four')[1], ['Par A', 'LED par', 'one, two, three, four']);
   assert.deepEqual(csv('"Name, full";Width\r\nPar A;1')[1], ['Par A', '1']);
@@ -279,4 +279,9 @@ test('numbered headings without a dot', () => {
   assert.deepEqual(all(read(['1 Input list', ...TYPED, '2 Monitors', '4 x Wedge', '3 Lighting', '8 LED par'].join('\n'))), ['4 x Wedge', '8 x LED par', 'ch 1 Kick', 'ch 2 Snare', 'ch 3 Bass', 'ch 4 Lead vocal']);
   assert.equal(read([...TYPED, '2 Monitors', '4 x Wedge'].join('\n')).items.find((i) => i.name === 'Monitors').state, 'check'); // a heading or a count
   assert.deepEqual(read('2 Monitors\n4 DI box\n8 LED par').items.map((i) => `${i.qty} ${i.state}`).sort(), ['2 sure', '4 sure', '8 sure']);
+});
+
+test('a mic with a stray sign in a picture is marked', () => {
+  const o = R.fromRows(R.pdfRows([pic(['Input list', '1 Kick D6', '2 Snare SM&7', '3 Bass DI', '4 Lead vocal SM58'], .6)]));
+  assert.deepEqual(o.items.map((i) => i.state), ['sure', 'check', 'sure', 'sure']);
 });

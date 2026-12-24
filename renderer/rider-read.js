@@ -343,7 +343,7 @@ const RiderRead = (() => {
     }
     if (rows.some((r) => r.scan)) for (const i of out.items) { const n = i.name.replace(/[^\p{L}\p{N}]/gu, ''); if (i.state === 'sure' && (n.length < 3 || /^[^\p{L}\p{N}]|[£€$§\\{}<>|]/u.test(i.name)) && !/^(di|pa|oh|gt|bv|hh|sd|bd|tb|mc|dj|tv)$/i.test(n)) { i.state = 'check'; i.why = 'Hard to read in the picture'; } }
     // Slips that keep coming back, and can't be anything else in an input list.
-    if (rows.some((r) => r.scan)) for (const i of out.items) if (i.sect === 'inputs') { i.name = i.name.replace(/^Share\b/, 'Snare').replace(/ LL$/, ' L'); i.make = i.make.replace(/^MDA(?=421)/, 'MD').replace(/^MD42$/, 'MD421').replace(/^Reta(?= ?\d)/, 'Beta'); if (/^[A-Z]$|^e(?=.*\d)(?!\d{3}[a-z]?$)\w{3}$/i.test(i.make) && i.state === 'sure') { i.state = 'check'; i.why = 'The mic was hard to read'; } }
+    if (rows.some((r) => r.scan)) for (const i of out.items) if (i.sect === 'inputs') { i.name = i.name.replace(/^Share\b/, 'Snare').replace(/ LL$/, ' L'); i.make = i.make.replace(/^MDA(?=421)/, 'MD').replace(/^MD42$/, 'MD421').replace(/^Reta(?= ?\d)/, 'Beta'); if (/^[A-Z]$|^e(?=.*\d)(?!\d{3}[a-z]?$)\w{3}$|\w[&%$§@#*]\d/i.test(i.make) && i.state === 'sure') { i.state = 'check'; i.why = 'The mic was hard to read'; } }
     // "6 Wedges" under an input list that ends at 4.
     { let n = 0; for (const i of out.items) if (i.sect === 'inputs' && /^\d+$/.test(i.ch)) { if (n > 1 && +i.ch !== n + 1 && i.state === 'sure' && !i.make && isGear(i.name)) { i.state = 'check'; i.why = `${i.ch} may be a count, not a channel`; } n = +i.ch; } }
     // Letters with accents, and very large counts, are more often misread than meant.

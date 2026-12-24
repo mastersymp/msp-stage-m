@@ -1,4 +1,14 @@
 {
+  "v1.6.10": {
+    "date": "2026-12-24",
+    "notes": [
+      "A deleted rider no longer stays in the gear list when you open another plot",
+      "Rider Palette reads spreadsheets without a heading row as input lists when their rows are numbered and have mics",
+      "Typed input lists without a heading can skip channels, and are marked for you to check",
+      "Headings such as 2 Monitors work without a dot. Where StageM can't tell a heading from a count, the row is marked",
+      "A comma in the title of a spreadsheet no longer gets every row marked"
+    ]
+  },
   "v1.6.9": {
     "date": "2026-12-24",
     "notes": [
