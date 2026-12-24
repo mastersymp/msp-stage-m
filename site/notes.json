@@ -1,4 +1,13 @@
 {
+  "v1.7.0": {
+    "date": "2026-12-24",
+    "notes": [
+      "Send the whole stage to StageQ in one file: gear, risers, speakers, LED walls, the room, lights, trusses and DMX addresses. Choose Export, then StageQ file…",
+      "Opening a whole plot needs StageQ 1.14.0 or newer (File, then Open StageM Plot…). Older versions load only the lights and trusses from the file, and replace the show's patch with them",
+      "Lights have a Make and model, so StageQ can look up lights that are new to your show",
+      "A damaged StageQ file no longer changes your plot, and StageM says how many lights it left out"
+    ]
+  },
   "v1.6.12": {
     "date": "2026-12-24",
     "notes": [

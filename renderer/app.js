@@ -1010,13 +1010,15 @@ function lightFields(it,d){const f=U(),tg=aimTargets();
   `<div class="row2">${num('iBeam','Beam angle (°)',it.beam,1,1)}<div class="field"><label for="iMount">Mounted on</label><select id="iMount">${selOpts(['Truss','Stand','Floor'],it.mount)}</select></div></div>`+
   `<h4>Aim</h4><div class="field"><label for="iAim">Point at</label><select id="iAim">${selOpts([['','Choose a target…'],['centre','Centre stage'],['down','Straight down'],['aud','The audience'],['back','Back wall'],...tg.map(t=>[t.id,t.label])],'')}</select></div>`+
   `<div class="row3">${num('iAx','Across',r2((it.ax==null?it.x:it.ax)*f),.1)}${num('iAy','Back',r2((it.ay==null?it.y:it.ay)*f),.1)}${num('iAz','Height',r2((it.az||0)*f),.1,0)}</div>`+
-  `<h4>Control</h4><div class="row3">${txt('iUnit','Unit no.',it.unit)}${num('iUni','Universe',it.uni||1,1,1)}${txt('iAddr','DMX start',it.addr)}</div><div class="row2">${num('iDmx','DMX channels',it.dmx||0,1,0)}${num('iWatts','Power (W)',it.watts||0,10,0)}</div>`;}
+  `<h4>Control</h4><div class="row3">${txt('iUnit','Unit no.',it.unit)}${num('iUni','Universe',it.uni||1,1,1)}${txt('iAddr','DMX start',it.addr)}</div><div class="row2">${num('iDmx','DMX channels',it.dmx||0,1,0)}${num('iWatts','Power (W)',it.watts||0,10,0)}</div>`+modelField(it);}
 function bindLight(it,d,bind){const f=U(),n=e=>parseFloat(e.value);
   bind('iOn',e=>{it.on=e.checked;},'change');bind('iGel',e=>{it.gel=e.value;});bind('iInt',e=>{it.int=+e.value;});bind('iBeam',e=>{if(n(e)>0&&n(e)<170)it.beam=n(e);});
   bind('iMount',e=>{it.mount=e.value;if(e.value!=='Floor'&&!(it.z>0))it.z=e.value==='Stand'?2.5:4;setTimeout(()=>{renderInspector();},0);},'change');
   bind('iAim',e=>{if(e.value){setAim(it,e.value);syncInspPos();}},'change');
   bind('iAx',e=>{if(!isNaN(n(e))){it.ax=r2(n(e)/f);if(it.ay==null)it.ay=it.y;}});bind('iAy',e=>{if(!isNaN(n(e))){it.ay=r2(n(e)/f);if(it.ax==null)it.ax=it.x;}});bind('iAz',e=>{if(n(e)>=0)it.az=r2(n(e)/f);});
   bind('iUnit',e=>{it.unit=e.value.trim();});bind('iUni',e=>{if(n(e)>=1)it.uni=Math.round(n(e));});bind('iAddr',e=>{const v=parseInt(e.value,10);it.addr=v>0&&v<=512?v:'';});bind('iDmx',e=>{if(n(e)>=0)it.dmx=Math.round(n(e));});bind('iWatts',e=>{if(n(e)>=0)it.watts=n(e);});
+  bind('iModel',e=>{setModel(it,e.value);setTimeout(()=>{renderInspector();renderLists();},0);},'change');
+  const all=$('#iModelAll');if(all)all.onclick=()=>{for(const i of lights())if(i.t===it.t&&i!==it&&!sqGiven(i)){i.model=it.model;i.dmx=it.dmx;}commit();renderSheet();renderLists();renderInspector();};
   $('#inspBody').querySelectorAll('[data-gel]').forEach(b=>b.onclick=()=>{it.gel=b.dataset.gel;commit();renderSheet();renderInspector();renderLists();});}
 const LXF=['unit','gel','beam','uni','addr','dmx','watts','trim','on'];
 const LXH=['Unit','Fixture','Type','Mounted','Height','Colour','Beam','Universe','DMX','Channels','Watts','Notes'];
@@ -1138,7 +1140,7 @@ function importGear(text,csv){const n={add:0,upd:0,skip:0};let list=[];
   return n;}
 $('#gearBtn').onclick=openGear;
 /* plots from elsewhere: keep only values the drawing code can trust */
-function safeItem(i){for(const k of ['x','y','rot'])i[k]=fin(i[k],0);i.w=fin(i.w,1,.01,500);i.h=fin(i.h,1,.01,500);for(const k of ['z','lift','tall','az','int','beam','uni','dmx','watts','gap'])if(i[k]!=null&&i[k]!=='')i[k]=fin(i[k],0,0,1e5);for(const k of ['ax','ay'])if(i[k]!=null)i[k]=fin(i[k],null);if(i.addr)i.addr=Math.round(fin(i.addr,0,0,512))||'';if(i.count!=null)i.count=Math.round(fin(i.count,3,1,40));if(!/^[\w-]{1,40}$/.test(i.id||''))i.id=uid();i.color=hex(i.color);if(i.gel!=null)i.gel=hex(i.gel,'#fff1d6');for(const k of ['label','ch','mix','notes','unit','stand','elev'])if(i[k]!=null)i[k]=String(i[k]);return i;}
+function safeItem(i){for(const k of ['x','y','rot'])i[k]=fin(i[k],0);i.w=fin(i.w,1,.01,500);i.h=fin(i.h,1,.01,500);for(const k of ['z','lift','tall','az','int','beam','uni','dmx','watts','gap'])if(i[k]!=null&&i[k]!=='')i[k]=fin(i[k],0,0,1e5);for(const k of ['ax','ay'])if(i[k]!=null)i[k]=fin(i[k],null);if(i.addr)i.addr=Math.round(fin(i.addr,0,0,512))||'';if(i.count!=null)i.count=Math.round(fin(i.count,3,1,40));if(!/^[\w-]{1,40}$/.test(i.id||''))i.id=uid();i.color=hex(i.color);if(i.gel!=null)i.gel=hex(i.gel,'#fff1d6');for(const k of ['label','ch','mix','notes','unit','stand','elev'])if(i[k]!=null)i[k]=String(i[k]);if(i.model!=null)i.model=String(i.model).slice(0,120);return i;}
 function safeRider(r){if(!r||typeof r!=='object'||Array.isArray(r))return null;const list=(a,ks)=>Array.isArray(a)?a.filter(x=>x&&typeof x==='object').slice(0,200).map(x=>Object.fromEntries(ks.map(k=>[k,str(x[k])]))):undefined;
   const o=Object.assign({},r,{contacts:list(r.contacts,['role','name','phone','email']),sched:list(r.sched,['time','what']),off:obj(r.off),text:Object.fromEntries(Object.entries(obj(r.text)).map(([k,v])=>[k,str(v)]))});if(o.views!=null)o.views=obj(o.views);if(!own(PAPERS,o.paper))o.paper='letter';return o;}
 function safePlot(p){const B=blankPlot(p.venue);for(const k of ['name','event','date','notes'])p[k]=str(p[k]);for(const [o,d,ks] of [[p.stage,B.stage,['height','shape']],[p.env,B.env,['audienceLabel','light','wind','sun']],[p.look,B.look,['deckTex','audTex']]])for(const k of ks)o[k]=str(o[k],d[k]);if(p.stage.stepX!=='')p.stage.stepX=fin(p.stage.stepX,'');p.rider=safeRider(p.rider);
@@ -1228,7 +1230,7 @@ $('#exportBtn').onclick=()=>{const b=(a,l)=>`<button class="btn" type="button" d
   <h4>Everything</h4>${row('Full pack','All four views, then the input, monitor and lighting lists',b('pack','PDF'))}${row('Tech rider','Filled in from the plot',b('r-pdf','PDF')+b('r-docx','Word')+b('r-txt','Text')+b('r-print','Print'))}
   <h4>Views</h4>${[['plan','Top (2D)','Seen from above'],['front','Audience (2D)','Front elevation, to scale'],['seat','Audience (3D)','From the seat you picked'],['orbit','3D model','Overview']].map(([k,n,s])=>row(n,s,b(k+'-png','PNG')+b(k+'-jpg','JPG')+b(k+'-pdf','PDF')+(k==='plan'||k==='front'?b(k+'-svg','SVG'):k==='orbit'?b('glb','3D file (GLB)'):''))).join('')}
   ${plot.photo&&phSrc()?row('On your photo','Lights drawn on the photo of the real stage',b('photo-png','PNG')+b('photo-jpg','JPG')+b('photo-pdf','PDF')):''}
-  <h4>MSP StageQ</h4>${row('Lights for StageQ','Positions, trusses and DMX addresses',b('sq-out','StageQ file…')+b('sq-in','Bring in lights…'))}
+  <h4>MSP StageQ</h4>${row('Whole stage for StageQ','Gear, risers, video, room, lights, trusses and DMX addresses in one file',b('sq-out','StageQ file…')+b('sq-in','Bring in lights…'))}
   <h4>Lists</h4>${row('Inputs and monitors','',b('csv','CSV')+b('copy','Copy'))}${row('Lighting and DMX','',b('lxcsv','CSV'))}${row('Gear count','Everything on the plot, counted',b('count','CSV'))}
   <h4>Files</h4>${row('Plot file','To reopen or send to someone',b('json','JSON')+b('import','Open a plot file…'))}`);$('.modal').classList.add('wide');
   $('#xPaper').onchange=e=>{xo.paper=rider().paper=e.target.value;commit();if(mode==='rider')renderInspector();};$('#xPx').onchange=e=>xo.px=+e.target.value;$('#xList').onchange=e=>xo.lists=e.target.checked;
@@ -1265,6 +1267,8 @@ async function exportPack(){xo.paper=rider().paper;const d=pdfOf(),n=plot.name||
 /*@include rider-files.js*/
 /*@include rider-palette.js*/
 /*@include photo-match.js*/
+/*@include stageq-set.js*/
+/*@include stageq-models.js*/
 /*@include stageq.js*/
 /*@include photo.js*/
 /*@include layout.js*/

@@ -297,6 +297,21 @@ const ok = (t) => console.log(`ok  ${t}`);
     assert.ok(!(await page.evaluate(() => localStorage.getItem('stageplotter.draft.v1'))).includes('data:image'), 'pictures stay out of the small browser storage');
     ok('StageQ lights and backdrop come in and go back unchanged');
 
+    // Damaged StageQ files: the good lights come in and it says how many were left out, or nothing changes and it says so.
+    const bringIn = async (fixtures) => { await page.click('#exportBtn'); await choose(() => page.click('[data-x="sq-in"]'), { name: 'damaged.stageqlx', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...rig, fixtures })) }); };
+    const said = (t) => page.locator('#toast', { hasText: t }).waitFor(), shot = () => page.evaluate(() => [{ ...JSON.parse(localStorage.getItem('stageplotter.draft.v1')), rider: 0 }, document.querySelector('#undoBtn').disabled, document.querySelector('#redoBtn').disabled]);
+    const at = { x: 0.5, y: 0.2, z: 0.3 }, odd = { id: 'fx-c', name: 'Odd', profile: 'constructor', address: 30, stage: { ...at, shape: 'constructor' } }, bad = [{ id: 'fx-d', name: 'D', channels: 'Dimmer', address: 40, stage: at }, { id: 'fx-e', name: 'E', channels: ['Dimmer'], address: 50, stage: { x: 'left' } }];
+    await bringIn(bad); await said('damaged, so it can’t be read'); if (await page.locator('#mClose').count()) await page.click('#mClose');
+    const plotWas = await shot();
+    await bringIn([...rig.fixtures, odd]); await page.locator('[data-sq="new"]').waitFor();
+    await page.evaluate(() => { const real = Math.floor, log = console.error; console.error = () => { console.error = log; }; Math.floor = () => { Math.floor = real; throw Error('test'); }; document.querySelector('[data-sq="new"]').click(); Math.floor = real; });
+    await said('Your plot hasn’t changed'); assert.deepEqual(await shot(), plotWas);
+    await bringIn([...rig.fixtures, odd, ...bad]); await page.locator('[data-sq="add"]').waitFor(); assert.match(await page.textContent('#mBody'), /has 3 lights.*2 more lights are damaged in the file and will be left out/s);
+    await page.click('[data-sq="add"]'); await said('1 light added, 2 lights updated, 2 damaged lights left out');
+    assert.deepEqual((await sendToStageQ()).fixtures.map((f) => f.id), ['fx-a', 'fx-b', 'fx-c']);
+    await page.click('#undoBtn'); assert.equal((await sendToStageQ()).fixtures.length, 2);
+    ok('damaged lights in a StageQ file are left out and counted, and a failure leaves the plot as it was');
+
     await page.click('#exportBtn');
     const [seat] = await Promise.all([page.waitForEvent('download'), page.click('[data-x="seat-jpg"]')]);
     if (await page.locator('#mClose').count()) await page.click('#mClose');
@@ -316,6 +331,49 @@ const ok = (t) => console.log(`ok  ${t}`);
     assert.notEqual(moved[0].stage.x, back.fixtures[0].stage.x);
     assert.ok(Math.abs(moved[1].stage.x - back.fixtures[1].stage.x) < 0.002);
     ok('a light tapped into place on a photo moves in the StageQ file');
+
+    // The whole stage goes across, even from a plot with no lights.
+    await page.click('#newBtn'); await page.click('[data-tpl="church"]');
+    const whole = await sendToStageQ(), set = whole.stage.set, kinds = set.items.map((i) => i.kind);
+    assert.equal(whole.fixtures.length, 0);
+    for (const k of ['riser', 'kick', 'flown', 'sub', 'pulpit', 'ramp', 'tv']) assert.ok(kinds.includes(k), `no ${k} in the StageQ file`);
+    assert.deepEqual(set.deck.pts, [[-6.15, 0], [6.15, 0], [6.15, 4.3], [-6.15, 4.3]]);
+    assert.equal(set.deck.steps.length, 3);
+    assert.ok(set.room.walls && set.room.pts.length === 4);
+    assert.ok(set.items.every((i) => [i.x, i.y, i.z, i.w, i.d, i.h, i.rot].every(Number.isFinite)));
+    assert.equal(whole.plot.name, 'Church Sunday');
+    ok('the whole stage goes to StageQ in one file');
+
+    // Gear from the library (copies, your own, a rider's) goes across as what it is made from.
+    const mine = ['wash', 'lbeam', 'blinder', 'strobe', 'tower', 'pipe', 'truss', 'kick', 'riser', 'flown', 'ledwall', 'kit'];
+    const libPlot = (t) => ({ v: 1, name: 'Library gear', venue: 'indoor', stage: { w: 10, d: 6 }, gear: t ? Object.fromEntries(mine.map((k) => [`my_${k}`, { base: k, name: `My ${k}`, cat: 'My gear' }])) : {}, items: mine.map((k, i) => ({ id: `i${i}`, t: t ? `my_${k}` : k, x: 1 + i * 0.7, y: 2, label: k })) });
+    const sent = [];
+    for (const lib of [false, true]) {
+      await page.setInputFiles('#importFile', { name: 'p.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(libPlot(lib))) });
+      await page.waitForTimeout(300);
+      const f = await sendToStageQ();
+      sent.push({ lights: f.fixtures.map((x) => [x.name, x.stage.shape]), trusses: f.stage.trusses.map((x) => x.type), gear: f.stage.set.items.map((x) => [x.name, x.kind, x.group]) });
+    }
+    assert.deepEqual(sent[1], sent[0]);
+    assert.equal(sent[1].lights[0][1], 'moverwash');
+    assert.deepEqual([...sent[1].trusses].sort(), ['box', 'pipe', 'tower']);
+    ok('library and rider gear reaches StageQ as the right kind');
+
+    // A light's make and model, typed for the light or for its gear, goes along for StageQ to look up.
+    const lit = { v: 1, name: 'Models', venue: 'indoor', stage: { w: 10, d: 6 }, gear: { my_house: { base: 'wash', name: 'House wash', cat: 'Lighting', make: 'Robe LEDWash' } }, items: [['p1', 'par', 1], ['p2', 'par', 20], ['w1', 'my_house', 40]].map(([id, t, addr], i) => ({ id, t, x: 2 + i * 2, y: 2, label: id, addr, uni: 1 })) };
+    await page.setInputFiles('#importFile', { name: 'p.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(lit)) });
+    await page.waitForTimeout(300);
+    await page.click('#tabLx');
+    await page.click('#tabItem');
+    await page.locator('#listBody [data-row="p1"] [data-f="label"]').click();
+    await page.fill('#iModel', 'american dj mega hex par');
+    await page.locator('#iModel').blur();
+    await page.waitForFunction(() => document.querySelector('#iModel').value === 'American DJ Mega Hex Par');
+    assert.match(await page.locator('#iModelNote').textContent(), /6, 7, 8, 11 or 12 channels/);
+    await page.click('#iModelAll');
+    const models = (await sendToStageQ()).plot.models;
+    assert.deepEqual(models, { 'fx-sm-p1': { make: 'American DJ Mega Hex Par', name: '' }, 'fx-sm-p2': { make: 'American DJ Mega Hex Par', name: '' }, 'fx-sm-w1': { make: 'Robe LEDWash', name: 'House wash' } });
+    ok('a light\'s make and model goes to StageQ');
 
     await page.fill('#plotName', 'E2E plot');
     await page.locator('#plotName').blur();

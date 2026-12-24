@@ -16,7 +16,7 @@ Stage plots, lighting, 2D and 3D audience views, and tech riders in a web app th
 - **Libraries.** Add, edit, import and export gear and fixtures.
 - **Rider Palette.** Fill in a tech rider step by step, or upload one, and get a palette of just that gear, ready to place. StageM asks about the show first, so the steps and the blank rider (fillable PDF or Word) only cover what it needs. Uploads can be PDF, Word, Excel, CSV, text, scans or photos; pictures are read on the device.
 - **Tech rider.** Filled in from the plot, with sections you can edit.
-- **MSP StageQ.** Bring in the lights from a StageQ show or lighting template, place them, and send the positions back as a lighting template (in StageQ, **File → Load Lighting Template…**).
+- **MSP StageQ.** Bring in the lights from a StageQ show or lighting template, place them, and send the whole stage back in one file: gear, room, lights, trusses and DMX addresses (in StageQ, **File → Open StageM Plot…**). StageQ versions without that menu item load the lights from the same file with **File → Load Lighting Template…**.
 - **Help.** A How to Use guide inside the app (**? Help** or F1), and a PDF manual.
 - **Exports.** PDF, Word, PNG, JPG, SVG, CSV, 3D model (GLB) and plot files (JSON).
 
@@ -51,6 +51,8 @@ Every push to `main` runs the tests, then publishes the front page and the app t
 - `renderer/view3d.js`: the 3D views (three.js)
 - `renderer/photo.js`, `renderer/photo-match.js`: the Photo view, and the maths that works out where a photo was taken from
 - `renderer/stageq.js`: reads StageQ lighting templates (`.stageqlx`, or `.stageqlights` before StageQ 1.13.1) and writes `.stageqlights`, which older versions can also open
+- `renderer/stageq-set.js`: the gear, deck and room in that file, in metres
+- `renderer/stageq-models.js`: the names of the lights StageQ knows, for a light's Make and model
 - `renderer/body.html`, `renderer/style.css`: layout and look, with the splash screen
 - jsPDF comes from npm, so `npm audit` covers it
 - `renderer/help.js`: the How to Use guide. The PDF manual prints the same text
