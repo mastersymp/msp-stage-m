@@ -14,7 +14,7 @@ Stage plots, lighting, 2D and 3D audience views, and tech riders in a web app th
 - **Your space.** Stage and room shapes, heights, steps, colours and surroundings, indoors or out.
 - **Your screen.** Drag panels to size, hide the ones you don't need, or press F for only the stage. Works on phones and tablets too.
 - **Libraries.** Add, edit, import and export gear and fixtures.
-- **Rider Palette.** Fill in a tech rider step by step, or upload one, and get a palette of just that gear, ready to place. StageM asks about the show first, so the steps and the blank rider (fillable PDF or Word) only cover what it needs. Uploads can be PDF, Word, Excel, CSV, text, scans or photos; pictures are read on the device.
+- **Rider Palette.** Fill in a tech rider step by step, or upload one, and get a palette of just that gear, ready to place. StageM asks about the show first, so the steps and the blank rider (fillable PDF or Word) only cover what it needs. Uploads can be PDF, Word, Excel, CSV, text, scans or photos; pictures are read on the device. Handwritten riders may need editing.
 - **Tech rider.** Filled in from the plot, with sections you can edit.
 - **MSP StageQ.** Bring in the lights from a StageQ show or lighting template, place them, and send the whole stage back in one file: gear, room, lights, trusses and DMX addresses (in StageQ, **File → Open StageM Plot…**). StageQ versions without that menu item load the lights from the same file with **File → Load Lighting Template…**.
 - **Help.** A How to Use guide inside the app (**? Help** or F1), and a PDF manual.

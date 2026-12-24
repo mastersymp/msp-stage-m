@@ -1,4 +1,11 @@
 {
+  "v1.8.0": {
+    "date": "2026-12-24",
+    "notes": [
+      "StageM is out of beta",
+      "The rider upload box and the guide say that handwritten riders may need editing"
+    ]
+  },
   "v1.7.6": {
     "date": "2026-12-24",
     "notes": [

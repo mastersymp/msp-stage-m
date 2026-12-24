@@ -148,6 +148,7 @@ const HELP_SECTIONS=[
 <ul>
 <li><b>Riders that weren't made with StageM</b> can come in with mistakes or gaps, so check them against the original.</li>
 <li><b>Scans and photos</b> need the most checking, above all the channels and counts. Use a sharp, straight photo in good light. StageM reads printed English best.</li>
+<li><b>Handwritten riders may need editing.</b> Handwriting is often misread, so check every line against the original.</li>
 <li><b>Reading pictures offline:</b> the first scan or photo loads about 7 MB, so open one while you have internet. After that it works without. Word, Excel and text files, and most PDFs, work offline from the start.</li>
 <li><b>A newer version of a rider:</b> give the palette the same name and it takes the place of the old one.</li>
 <li><b>Delete a rider</b> under <b>Your riders</b> in the same window. Its gear stays on the plot you have open.</li>
@@ -198,7 +199,7 @@ const HELP_SECTIONS=[
 <p>The Install button goes away once StageM is installed. Open the app once at home before you go to a venue with no signal.</p>
 <p><b>On an iPhone or iPad, and in Safari on a Mac,</b> the installed app starts empty, because Apple keeps it separate from the browser. To bring a plot over, choose <b>Import/Export → Plot file (JSON)</b> in the browser, then <b>Import/Export → Open a plot file…</b> in the app.</p>
 <p><b>Updates.</b> When there is a new version, a bar offers it. Click <b>Update now</b>: the app reloads and your plots stay. To check by hand, open <b>Settings → About</b> on the right and click <b>Check for updates now</b>. You can turn off the update message and the splash screen there too. Clicking the StageM logo at the top left opens the same settings.</p>
-<p><b>Beta.</b> A version marked Beta has the newest features but has had less testing, so check your exports before a show.</p>`],
+<p><b>Beta.</b> A new version can come out as a beta first, and is then marked Beta. It has the newest features but has had less testing, so check your exports before a show.</p>`],
 
 ['tips','Tips and fixing problems',`
 <ul>
