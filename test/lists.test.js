@@ -41,3 +41,12 @@ test('every line of every row is on a page once, and nothing runs off a page', (
     assert.ok(cols.every((c) => c.length > 2), 'no empty pages');
   }
 });
+
+test('columns too low for a heading and a row still end, with every line placed', () => {
+  const row = (n) => ({ n, cells: [] });
+  for (const H of [0, 20, 63, 64, 80, 100, 130]) for (const n of [1, 2, 3, 7]) {
+    const s = { title: 'A', head: row(1), rows: Array.from({ length: 12 }, () => row(n)) }, { cols } = flowLists([s], H, S);
+    const lines = cols.flat().filter((o) => o.r && o.r !== s.head).reduce((a, o) => a + o.to - o.from, 0);
+    assert.equal(lines, 12 * n, `${H} high, ${n} lines`);
+  }
+});
