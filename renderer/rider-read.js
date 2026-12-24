@@ -222,30 +222,42 @@ const RiderRead = (() => {
   const KNOWN = /^(input list|channel list|monitors?|monitor (?:mix(?:es)?|list|requirements)|backline|lighting|staging|power|hospitality|catering|video|schedule|contacts?|crew and access|pa and front of house|video and set|stage and venue|stage plot)$/i;
   /* Rows numbered 1, 2, 3 with a mic behind most of them are an input list, also when its heading couldn't be read. */
   function numbered(rows, isHead) {
-    const of = (r) => { const m = !r.tbl && r.cells.map((c) => c.t).join(' ').slice(0, 200).match(/^\W{0,2}(\d{1,2})[.,)]?\s+(?![x×]\s)([a-z].*)$/i); const two = m && tidy(m[2]).match(MIC); return m ? { n: +m[1], t: tidy(m[2]), mic: !!two && !/^(shure|sennheiser|akg|audix|neumann|rode|royer|lewitt|radial|active|passive|stereo|mono)$|\bmics?$/i.test(two[1]) /* "3 Shure SM57" is a count */ } : null; };
+    const mic = (t) => MIC.test(`Vocal ${tidy(t)}`);
+    // A table without a heading row: "4 | Lead vocal | SM58".
+    const cell = (r) => { const c = r.cells.map((x) => tidy(x.t)), t = c[1] || ''; return /^\d{1,2}[.)]?$/.test(c[0]) && /^[a-z]/i.test(t) ? { n: parseInt(c[0], 10), t, mic: MIC.test(t) || c.slice(2).some(mic) } : null; };
+    const of = (r) => { if (r.tbl) return cell(r); const m = r.cells.map((c) => c.t).join(' ').slice(0, 200).match(/^\W{0,2}(\d{1,2})[.,)]?\s+(?![x×]\s)([a-z].*)$/i); const two = m && tidy(m[2]).match(MIC); return m ? { n: +m[1], t: tidy(m[2]), mic: !!two && !/^(shure|sennheiser|akg|audix|neumann|rode|royer|lewitt|radial|active|passive|stereo|mono)$|\bmics?$/i.test(two[1]) /* "3 Shure SM57" is a count */ } : null; };
     // "8 Strings L", after 7 and before 9: tall letters can make a row look like a heading in large type, but it goes on with the list.
     const at = rows.map(of);
     // "2. Monitors" is a heading, unless it's one of a list: "4. Keys", "5. Video", "6. Vocal".
     const dot = (r) => { const m = r && r.cells.length === 1 && String(r.cells[0].t).match(/^\s*(\d{1,2})[.)]\s/); return m ? +m[1] : -9; };
     rows.forEach((r, k) => { const n = dot(r); if (n > 0 && KNOWN.test(tidy(r.cells[0].t).replace(/^\d+[.)]\s*|:$/g, '')) && dot(rows[k - 1]) !== n - 1 && dot(rows[k + 1]) !== n + 1) { r.title = true; at[k] = null; } });
+    // "1 Input list", "2 Monitors" with rows of their own below are headings too. "2 Monitors" alone can be a count.
+    const heads = rows.map((r, k) => { const m = r.cells.length === 1 && !r.title && tidy(r.cells[0].t).match(/^(\d{1,2})\s+([a-z].{2,30}?):?$/i); return m && (KNOWN.test(m[2]) || headSect(m[2]) && !guess(m[2], '')) ? { k, n: +m[1], gear: /^monitors?$/i.test(m[2]) } : null; }).filter(Boolean);
+    for (const h of heads) {
+      if (heads.some((o) => (o.n - h.n) * (o.k - h.k) > 1 && Math.abs(o.n - h.n) === 1 && !(o.gear && h.gear))) { rows[h.k].title = true; at[h.k] = null; }
+      else if (h.gear && h.n > 1) { const next = rows[h.k + 1], g = next && next.cells.length === 1 && guess(qtyOf(next.cells[0].t).rest, ''); if (g && g.sect === 'monitors') rows[h.k].headq = true; }
+    }
+    // A mic behind it, in a list that counts up: a channel, even where the list can't be followed.
+    at.forEach((a, k) => { if (a && a.mic && !rows[k].scan && [at[k - 1] && at[k - 1].n < a.n, at[k + 1] && at[k + 1].n > a.n].some(Boolean)) rows[k].doubt = true; });
     at.forEach((a, k) => { const was = k && at[k - 1], next = at[k + 1]; if (a && rows[k].scan && rows[k].big && (was && was.n === a.n - 1 || next && next.n === a.n + 1 && (a.mic || next.mic))) rows[k].big = false; });
     for (let k = 0; k < rows.length; k++) {
-      const a = at[k], typed = !rows[k].scan; let e = k, last = k, mics = 0, all = 0; if (!a || typed && a.n !== 1) continue; let n = a.n; const run = [];
+      const a = at[k], typed = !rows[k].scan; let e = k, last = k, mics = 0, all = 0, gaps = 0; if (!a || typed && a.n !== 1) continue; let n = a.n; const run = [];
       for (; e < rows.length && e - last < 3; e++) {
         const b = at[e]; if (typed && e > k && rows[e].cells.length === 1 && isHead(rows[e])) break;
-        if (!b || e > k && (b.n <= n || b.n > n + (typed ? 1 : 3))) { if (typed && b) break; continue; }
-        n = b.n; last = e; all++; run.push(e); if (b.mic) mics++;
+        if (!b || e > k && (b.n <= n || b.n > n + 3 && !(typed && b.mic))) { if (typed && b) break; continue; }
+        if (b.n > n + 1) gaps++; n = b.n; last = e; all++; run.push(e); if (b.mic) mics++;
       }
       // "6 Wedges, 7 Hazers" after 5 inputs, and no mics below: more likely gear than channels 6 and 7.
-      if (typed) { let cut = run.length; while (cut && !at[run[cut - 1]].mic) cut--; const from = run.slice(cut).findIndex((i) => isGear(at[i].t)); if (from >= 0 && cut + from) { const off = run.splice(cut + from); for (const i of off) rows[i].maybe = true; last = run[run.length - 1]; all -= off.length; } }
-      if (all > 3 && mics >= all * .5) { rows[k].starts = true; if (typed) { rows[last].ends = true; const weak = all < 5 || mics < all * .8; for (const i of run) if (weak || !at[i].mic) rows[i].maybe = true; } k = last; }
+      if (typed) { let cut = run.length; while (cut && !at[run[cut - 1]].mic) cut--; const from = run.slice(cut).findIndex((i, j) => isGear(at[i].t) || cut + j && at[i].n > at[run[cut + j - 1]].n + 1); if (from >= 0 && cut + from) { const off = run.splice(cut + from); let on = at[run[run.length - 1]].n; for (const i of off) if (at[i].n === ++on) rows[i].maybe = true; else break; last = run[run.length - 1]; all -= off.length; } }
+      if (all > 3 && mics >= all * .5 || typed && all === 3 && mics === 3) { rows[k].starts = true; if (typed) { rows[last].ends = true; const weak = all < 5 || gaps || mics < all * .8; for (const i of run) if (weak || !at[i].mic) rows[i].maybe = true; } k = last; }
     }
   }
   function fromRows(rows) {
     const C = collector(), { out } = C, told = [], untold = [], prose = [], fixtures = []; let sect = '', T = null, last = null, title = '';
     let dot = false;
-    const isHead = (r) => { if (r.cells.length > 1) return ''; const t = r.cells[0].t, words = t.split(/\s+/).length; if (words > 7 || r.bullet && !r.big || qtyOf(t).said && !/^\d+[.)]/.test(t) || /\?$/.test(t)) return ''; const loud = r.big || /:$/.test(t) || !/[a-z]/.test(t) && /[A-Z]{2}/.test(t); return loud || KNOWN.test(t) || r.title ? headSect(t) || (r.big ? 'new' : '') : ''; };
+    const isHead = (r) => { if (r.cells.length > 1) return ''; const t = r.cells[0].t, words = t.split(/\s+/).length; if (words > 7 || r.bullet && !r.big || qtyOf(t).said && !/^\d+[.)]/.test(t) && !r.title || /\?$/.test(t)) return ''; const loud = r.big || /:$/.test(t) || !/[a-z]/.test(t) && /[A-Z]{2}/.test(t); return loud || KNOWN.test(t) || r.title ? headSect(r.title ? t.replace(/^\d+\s+/, '') : t) || (r.big ? 'new' : '') : ''; };
     let low = 0; const unsure = (r) => { if (r && r.odd) for (const i of out.items.slice(low)) if (i.state === 'sure') { i.state = 'check'; i.why = 'The count was hard to read'; i.src = r.cells.map((c) => c.t).join('  '); } for (; low < out.items.length; low++) { const i = out.items[low]; if (r && r.low && i.state === 'sure') { i.state = 'check'; i.why = 'Hard to read in the picture'; i.src = r.cells.map((c) => c.t).join('  '); }
+      if (r && r.headq && i.state === 'sure') { i.state = 'check'; i.why = 'This may be a heading, not gear'; i.src = r.cells.map((c) => c.t).join('  '); }
       if (r && r.guess && i.state === 'sure') { i.state = 'check'; i.why = i.ch ? `No heading says so, but ${i.ch} looks like a channel` : `${i.qty} may be a channel number, not a count`; i.src = r.cells.map((c) => c.t).join('  '); } } };
     let before = null, live = false, was = ''; numbered(rows, isHead);
     for (const r0 of shorten(rows)) {
@@ -253,7 +265,7 @@ const RiderRead = (() => {
       // Typed lists only get this without a heading of their own. A picture's headings can be misread or lost.
       if (before && before.ends && live) { sect = was; T = null; }
       if (r0.starts) { live = false; if (sect !== 'inputs' && !(T && T.kind === 'inputs') && (r0.scan || !T && (!sect || sect === 'new'))) { live = !r0.scan; was = sect; sect = 'inputs'; T = null; } }
-      r0.guess = live && r0.maybe; before = r0;
+      r0.guess = live ? r0.maybe : r0.doubt && !T && (!sect || sect === 'new'); if (sect === 'monitors') r0.headq = false; before = r0;
       const cells = r0.cells.map((c) => ({ ...c, t: tidy(c.t) })), full = cells.filter((c) => c.t); if (!full.length && !r0.sheet) { continue; }
       let r = { ...r0, cells: r0.tbl ? cells : full }; const line = full.map((c) => c.t).join('  ').slice(0, 600); if (r.scan && !/\d/.test(line) && line.replace(/[^\p{L}]/gu, '').length < 3 && full.every((c) => c.t.length < 2)) continue; // a stray mark
       if (/^[•●▪■◦·*➢–-]$/.test(line)) { dot = true; continue; } // a bullet that landed on its own line
@@ -305,7 +317,7 @@ const RiderRead = (() => {
       // A table with no headings: "4 | Wedge | L-Acoustics X15"
       if (full.length > 2 && nums[0] && !nums[1]) {
         const n = parseInt(full[0].t.replace(/\D/g, ''), 10), rest = full.slice(1).map((c) => c.t);
-        if (real === 'inputs') { if (r.tbl || r.scan) { C.input({ ch: String(n), source: rest[0], mic: rest[1], notes: rest.slice(2).join(' ') }); out.rows++; continue; } }
+        if (real === 'inputs') { if (r.tbl || r.scan) { const at = r.tbl ? rest.findIndex((t, k) => k && /\b(stand|boom|clip)\b/i.test(t)) : -1, st = at > 0 ? rest.splice(at, 1)[0] : ''; C.input({ ch: String(n), source: rest[0], mic: rest[1], stand: st, notes: rest.slice(2).join(' ') }); out.rows++; continue; } }
         else if (r.scan && real === 'monitors' && !/x/i.test(full[0].t) && (guess(rest[1], 'monitors') || {}).sect === 'monitors') { C.mon({ mix: String(n), who: rest[0], type: rest[1], notes: rest.slice(2).join(' ') }); out.rows++; continue; }
         else if (real || guess(rest[0], '')) { C.gear({ item: rest[0], qty: n, make: rest[1], notes: rest.slice(2).join(' ') }, real, line); if (r.scan) bare(out.items[out.items.length - 1], line, real); out.rows++; continue; }
         else { out.left.push(line); continue; }
@@ -331,7 +343,7 @@ const RiderRead = (() => {
     }
     if (rows.some((r) => r.scan)) for (const i of out.items) { const n = i.name.replace(/[^\p{L}\p{N}]/gu, ''); if (i.state === 'sure' && (n.length < 3 || /^[^\p{L}\p{N}]|[£€$§\\{}<>|]/u.test(i.name)) && !/^(di|pa|oh|gt|bv|hh|sd|bd|tb|mc|dj|tv)$/i.test(n)) { i.state = 'check'; i.why = 'Hard to read in the picture'; } }
     // Slips that keep coming back, and can't be anything else in an input list.
-    if (rows.some((r) => r.scan)) for (const i of out.items) if (i.sect === 'inputs') { i.name = i.name.replace(/^Share\b/, 'Snare').replace(/ LL$/, ' L'); i.make = i.make.replace(/^MDA(?=421)/, 'MD').replace(/^MD42$/, 'MD421').replace(/^Reta(?= ?\d)/, 'Beta'); if (/^[A-Z]$|^e(?=.*\d)(?!\d{3}[a-z]?$)\w{3}$/i.test(i.make) && i.state === 'sure') { i.state = 'check'; i.why = 'The mic was hard to read'; } }
+    if (rows.some((r) => r.scan)) for (const i of out.items) if (i.sect === 'inputs') { i.name = i.name.replace(/^Share\b/, 'Snare').replace(/ LL$/, ' L'); i.make = i.make.replace(/^MDA(?=421)/, 'MD').replace(/^MD42$/, 'MD421').replace(/^Reta(?= ?\d)/, 'Beta'); if ((/^[A-Z]$|^e(?=.*\d)(?!\d{3}[a-z]?$)\w{3}$|\w[&%$§@#*]\d/i.test(i.make) || /[a-z][&%$§@#*]\d/i.test(i.name)) && i.state === 'sure') { i.state = 'check'; i.why = 'The mic was hard to read'; } }
     // "6 Wedges" under an input list that ends at 4.
     { let n = 0; for (const i of out.items) if (i.sect === 'inputs' && /^\d+$/.test(i.ch)) { if (n > 1 && +i.ch !== n + 1 && i.state === 'sure' && !i.make && isGear(i.name)) { i.state = 'check'; i.why = `${i.ch} may be a count, not a channel`; } n = +i.ch; } }
     // Letters with accents, and very large counts, are more often misread than meant.
