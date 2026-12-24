@@ -1,4 +1,13 @@
 {
+  "v1.6.11": {
+    "date": "2026-12-24",
+    "notes": [
+      "The Full pack puts the lists on pages of their own, at a readable size however long they are, and the stage plot fills its page",
+      "PNG and JPG of the top view put long lists in several columns. If they are too long for a picture, StageM says so instead of saving an empty one",
+      "Exports with long lists use much less memory, and very long words no longer slow them down",
+      "Rider Palette no longer freezes on spreadsheets with very long cells"
+    ]
+  },
   "v1.6.10": {
     "date": "2026-12-24",
     "notes": [

@@ -285,3 +285,11 @@ test('a mic with a stray sign in a picture is marked', () => {
   const o = R.fromRows(R.pdfRows([pic(['Input list', '1 Kick D6', '2 Snare SM&7', '3 Bass DI', '4 Lead vocal SM58'], .6)]));
   assert.deepEqual(o.items.map((i) => i.state), ['sure', 'check', 'sure', 'sure']);
 });
+
+test('huge cells in a table are read quickly', () => {
+  for (const big of ['x'.repeat(40000), `${'a '.repeat(20000)}`, `1${' '.repeat(39990)}x`, 'SM58'.repeat(10000)]) {
+    const t = Date.now();
+    R.fromRows(Array.from({ length: 20 }, (_, i) => ({ tbl: true, cells: [{ t: String(i + 1) }, { t: big }, { t: big }] })));
+    assert.ok(Date.now() - t < 2500, `${Date.now() - t} ms`);
+  }
+});
