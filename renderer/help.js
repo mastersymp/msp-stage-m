@@ -173,7 +173,7 @@ const HELP_SECTIONS=[
 <li><b>Lists:</b> inputs and monitors, lighting and DMX, and a count of all the gear, as CSV for a spreadsheet.</li>
 <li><b>Plot file (JSON):</b> the whole plot, to keep as a backup or open on another device.</li>
 </ul>
-<p><b>Lists beside the top view</b> prints the lists next to the stage plot, so one page has everything. Keep it ticked for the full pack too, or the pack leaves out the inputs and monitors.</p>`],
+<p><b>Lists beside the top view</b> puts the lists next to the stage plot, so one page has everything. In a PDF, lists that are too long for that go on pages of their own, where they stay easy to read. The full pack always gives the lists their own pages. Keep the box ticked for the pack too, or it leaves out the inputs and monitors.</p>`],
 
 ['files','Saving, backups and sharing',`
 <p><b>Save</b> keeps the plot in this browser, on this device. <b>Plots</b> lists everything you have saved: open it, make a copy to change for another show, or delete it.</p>

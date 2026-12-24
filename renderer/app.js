@@ -690,32 +690,50 @@ function exportSVGString(pxW,view){const B=view==='front'?frontBounds():worldBou
   return {s:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${w} ${h}" width="${pxW}" height="${pxH}"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fbfbf8"/><style>${FONT_CSS}</style>${view==='front'?frontSVG(false):worldSVG(false)}</svg>`,w:pxW,h:pxH};}
 function svgToImage(str){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>res(img);img.onerror=rej;img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(str);});}
 // Text as lines that fit in max pixels, so a list never loses the end of a name or note. A word wider than that is split.
-function wrapLines(ctx,t,max){const out=[];for(const para of String(t).split(/\r?\n/)){let line='';
-  for(let w of para.split(/\s+/).filter(Boolean)){if(line&&ctx.measureText(line+' '+w).width<=max){line+=' '+w;continue;}if(line)out.push(line);
-    while(ctx.measureText(w).width>max&&[...w].length>1){const c=[...w];let n=c.length-1;while(n>1&&ctx.measureText(c.slice(0,n).join('')).width>max)n--;out.push(c.slice(0,n).join(''));w=c.slice(n).join('');}line=w;}
+function wrapLines(ctx,t,max){const out=[],wide=s=>ctx.measureText(s).width>max;for(const para of String(t).split(/\r?\n/)){let line='';
+  for(const w of para.split(/\s+/)){if(!w)continue;if(line&&!wide(line+' '+w)){line+=' '+w;continue;}if(line)out.push(line);line=w;if(!wide(w))continue;
+    // Doubles until it's too wide, then halves the gap, so a very long word costs a few measurements a line.
+    const c=[...w];let i=0;for(;;){const fits=n=>!wide(c.slice(i,i+n).join('')),left=c.length-i;let lo=1,hi=2;while(hi<=left&&fits(hi)){lo=hi;hi*=2;}
+      hi=Math.min(hi,left+1);while(hi-lo>1){const mid=(lo+hi)>>1;if(fits(mid))lo=mid;else hi=mid;}
+      if(lo>=left){line=c.slice(i).join('');break;}out.push(c.slice(i,i+lo).join(''));i+=lo;}}
   if(line)out.push(line);}return out.length?out:[''];}
-async function composeCanvas(view,withList,plotW){view=view||'plan';plotW=plotW||2400;const {s,w,h}=exportSVGString(plotW,view);const img=await svgToImage(s);
-  const ins=inputRows(),mons=monRows(),lx=plot.view.lx?lxRows():[];const lw=withList&&(ins.length||mons.length||lx.length)?1180:0;const rowH=40,lineH=29,pad=48;
-  const cv=document.createElement('canvas'),ctx=cv.getContext('2d');cv.width=w+lw;cv.height=h;
-  if(lw){try{await document.fonts.ready;}catch(e){}}
-  // Runs twice: first to see how tall the lists get with their long notes, then to draw them.
-  const lists=draw=>{const x0=w+pad;let y=pad;
-    const head=(t)=>{if(draw){ctx.fillStyle='#1d2433';ctx.font='700 34px "Barlow Condensed", Arial Narrow, Arial, sans-serif';ctx.fillText(t,x0,y+30);}y+=58;};
-    const cols=(c,bold)=>{let n=1;ctx.fillStyle=bold?'#56616e':'#1d2433';c.forEach(([t,x,font],i)=>{ctx.font=font||(bold?'600 22px "Barlow Condensed", Arial, sans-serif':'500 24px "Figtree", Arial, sans-serif');
-        const L=wrapLines(ctx,t,(c[i+1]?c[i+1][1]-12:lw-pad*2)-x);n=Math.max(n,L.length);if(draw)L.forEach((s,k)=>ctx.fillText(s,x0+x,y+26+k*lineH));});
-      y+=rowH+(n-1)*lineH;if(draw){ctx.strokeStyle='#e1e5ea';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x0,y-5);ctx.lineTo(w+lw-pad,y-5);ctx.stroke();}};
-    const mono='700 24px "IBM Plex Mono", Menlo, monospace';
-    if(ins.length){head('INPUT LIST');cols([['CH',0],['SOURCE',110],['STAND / MOUNT',420],['48V',640],['NOTES',720]],true);
-      ins.forEach(i=>cols([[i.ch||'—',0,mono],[i.label,110],[i.stand||'',420],[i.p48?'48V':'',640],[i.notes||'',720]]));y+=30;}
-    if(mons.length){head('MONITOR MIXES');cols([['MIX',0],['MONITOR',110],['TYPE',420],['NOTES',640]],true);
-      mons.forEach(i=>cols([[i.mix||'—',0,mono],[i.label,110],[TYPES[i.t].name,420],[i.notes||'',640]]));y+=30;}
-    if(lx.length){head('LIGHTING');cols([['UNIT',0],['FIXTURE',110],['TYPE',380],['HEIGHT',650],['COLOUR',780],['DMX',970]],true);
-      lx.forEach(i=>cols([[i.unit||'—',0,mono],[i.label,110],[TYPES[i.t].name,380],[i.mount==='Floor'?'Floor':fmtLen(+i.z||0),650],[colName(gel(i)),780],[i.addr?(i.uni||1)+'.'+i.addr:'—',970]]));}
-    return y+pad;};
-  if(lw)cv.height=Math.max(h,Math.ceil(lists(false)));
-  ctx.fillStyle='#fbfbf8';ctx.fillRect(0,0,cv.width,cv.height);ctx.drawImage(img,0,0,w,h);
-  if(lw){ctx.strokeStyle='#c9cfd6';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(w+4,24);ctx.lineTo(w+4,cv.height-24);ctx.stroke();lists(true);}
-  return cv;}
+
+/* The lists on paper and in pictures: sections of rows that flow down columns (or pages) of a set height. */
+const LIST_PX={font:24,small:22,title:34,row:40,line:29,titleH:58,gap:30},LIST_PT={font:9.5,small:9.5,title:17,row:18,line:12,titleH:27,gap:14};
+function listSections(full){const D='—',ins=inputRows(),mons=monRows(),lx=lxRows(),out=[];
+  if(ins.length)out.push({title:'INPUT LIST',head:['CH','SOURCE','STAND / MOUNT','48V','NOTES'],w:full?[50,220,160,54,600]:[110,310,220,80,364],rows:ins.map(i=>[i.ch||D,i.label,i.stand||'',i.p48?'48V':'',i.notes||''])});
+  if(mons.length)out.push({title:'MONITOR MIXES',head:['MIX','MONITOR','TYPE','NOTES'],w:full?[50,220,214,600]:[110,310,220,444],rows:mons.map(i=>[i.mix||D,i.label,TYPES[i.t].name,i.notes||''])});
+  if(lx.length&&full)out.push({title:'LIGHTING',lx:true,head:LXH,w:[60,190,190,90,90,130,70,90,60,90,70,240],rows:lx.map(lxCells)});
+  else if(lx.length&&plot.view.lx)out.push({title:'LIGHTING',head:['UNIT','FIXTURE','TYPE','HEIGHT','COLOUR','DMX'],w:[110,270,270,130,190,114],rows:lx.map(i=>[i.unit||D,i.label,TYPES[i.t].name,i.mount==='Floor'?'Floor':fmtLen(+i.z||0),colName(gel(i)),i.addr?(i.uni||1)+'.'+i.addr:D])});
+  return out;}
+const listFont=(S,kind)=>kind==='title'?`700 ${S.title}px "Barlow Condensed", Arial Narrow, Arial, sans-serif`:kind==='head'?`600 ${S.small}px "Barlow Condensed", Arial, sans-serif`:kind==='mono'?`700 ${S.font}px "IBM Plex Mono", Menlo, monospace`:`500 ${S.font}px "Figtree", Arial, sans-serif`;
+// Wraps every cell for a list W wide.
+function measureLists(secs,W,S){const m=document.createElement('canvas').getContext('2d');return secs.map(s=>{const k=W/s.w.reduce((a,b)=>a+b),w=s.w.map(v=>v*k);let x=0;const at=w.map(v=>(x+=v)-v);
+  const row=(r,head)=>{let n=1;const cells=r.map((t,i)=>{const hex=!head&&isHex(t)?t:'',dx=hex?S.font*1.4:0,kind=head?'head':i||s.lx?'text':'mono';m.font=listFont(S,kind);const L=wrapLines(m,colName(t),w[i]-S.font/2-dx);n=Math.max(n,L.length);return {L,hex,dx,kind,x:at[i]};});return {cells,n};};
+  return {title:s.title,head:row(s.head,true),rows:s.rows.map(r=>row(r))};});}
+// Shares the rows over columns H high. A row stays whole unless it's taller than a column.
+function flowLists(secs,H,S){const cols=[[]];let y=0;const tall=n=>S.row+(n-1)*S.line,put=(r,from,to)=>{cols[cols.length-1].push({r,from,to,y});y+=tall(to-from);},next=()=>{cols.push([]);y=0;};
+  for(const s of secs){const top=S.titleH+tall(s.head.n),open=more=>{cols[cols.length-1].push({title:s.title+(more?' (CONTINUED)':''),y});y+=S.titleH;put(s.head,0,s.head.n);};
+    if(y){y+=S.gap;if(y+top+tall(Math.min(3,s.rows[0].n))>H)next();}open();
+    for(const r of s.rows){let from=0;for(;;){const room=Math.floor((H-y-S.row)/S.line)+1;if(r.n-from<=room){put(r,from,r.n);break;}
+      if(tall(r.n)>H-top&&room>=3){put(r,from,from+room);from+=room;}next();open(true);}}}
+  return {cols,h:cols.length>1?H:y};}
+function drawLists(ctx,col,x0,y0,W,S){for(const o of col){const y=y0+o.y;if(o.title){ctx.fillStyle='#1d2433';ctx.font=listFont(S,'title');ctx.fillText(o.title,x0,y+S.title*.9);continue;}
+    const head=o.r.cells[0].kind==='head',base=y+S.row*.65;for(const c of o.r.cells){ctx.font=listFont(S,c.kind);if(c.hex&&!o.from){const q=S.font;ctx.fillStyle=c.hex;ctx.fillRect(x0+c.x,base-q*.85,q,q);ctx.strokeStyle='#666';ctx.lineWidth=q/15;ctx.strokeRect(x0+c.x,base-q*.85,q,q);}
+      ctx.fillStyle=head?'#56616e':'#1d2433';c.L.slice(o.from,o.to).forEach((t,k)=>ctx.fillText(t,x0+c.x+c.dx,base+k*S.line));}
+    ctx.strokeStyle='#e1e5ea';ctx.lineWidth=S.row/27;const e=y+S.row*.875+(o.to-o.from-1)*S.line;ctx.beginPath();ctx.moveTo(x0,e);ctx.lineTo(x0+W,e);ctx.stroke();}}
+// The top view with its lists beside it, in as many columns as they need. one: only if they fit in one column, drawn z times larger.
+// c.left says that the lists were left out because there's too much for one picture.
+async function composeCanvas(view,withList,plotW,one,z){view=view||'plan';plotW=plotW||2400;z=z||1;const {s,w,h}=exportSVGString(plotW,view);const img=await svgToImage(s);
+  const secs=withList?listSections():[],lw=1180,pad=48,W=lw-pad*2,fits=(n,H)=>w+n*lw*z<=16000&&(w+n*lw*z)*H<=64e6;let F=null,cw=w,ch=h;
+  if(secs.length){try{await document.fonts.ready;}catch(e){}const M=measureLists(secs,W,LIST_PX);
+    for(let H=h;H<=16000&&!F;H*=1.25){const f=flowLists(M,H/z-pad*2,LIST_PX);if(one&&f.cols.length>1)break;if(fits(f.cols.length,H)){F=f;ch=Math.round(H);cw=w+Math.ceil(f.cols.length*lw*z);}}}
+  const cv=document.createElement('canvas'),ctx=cv.getContext('2d');
+  const paint=()=>{cv.width=cw;cv.height=ch;ctx.fillStyle='#fbfbf8';ctx.fillRect(0,0,cw,ch);ctx.drawImage(img,0,0,w,h);
+    if(F){ctx.save();ctx.translate(w,0);ctx.scale(z,z);F.cols.forEach((c,i)=>{const x=i*lw;ctx.strokeStyle='#c9cfd6';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+4,24);ctx.lineTo(x+4,ch/z-24);ctx.stroke();drawLists(ctx,c,x+pad,pad,W,LIST_PX);});ctx.restore();}
+    return ctx.getImageData(0,0,1,1).data[3]===255;}; // a picture too big for the device stays empty
+  if(!paint()){if(!F)throw Error('The picture is too big for this device');F=null;cw=w;ch=h;if(!paint())throw Error('The picture is too big for this device');}
+  cv.left=!!secs.length&&!F;return cv;}
 function exportCSV(){const q=csvq;let t='Ch,Source,Type,Stand / mount,48V,Notes\n'+inputRows().map(i=>[i.ch,i.label,typeName(TYPES[i.t]),i.stand,i.p48?'48V':'',i.notes].map(q).join(',')).join('\n');
   const m=monRows();if(m.length)t+='\n\nMix,Monitor,Type,Notes\n'+m.map(i=>[i.mix,i.label,typeName(TYPES[i.t]),i.notes].map(q).join(',')).join('\n');offer(fileBase()+'-inputs.csv','\ufeff'+t);}
 async function exportJSON(){const src=plot.photo&&phSrc(),back=await sqBackdrop(),out=Object.assign({},plot,src?{photoData:src}:{});if(back)out.sq=Object.assign({},plot.sq,{stage:Object.assign({},plot.sq.stage,{backdrop:back})});return offer(fileBase()+'.json',JSON.stringify(out,null,1));}
@@ -1222,22 +1240,25 @@ async function doExport(k,btn){const f=fileBase();if(btn)btn.disabled=true;
     if(k==='glb'){if(!ensure3d())throw 0;calcHeights();V3.update(API3,null);const g=await V3.glb();V3.select(selId);return offer(f+'.glb',g);}
     if(k==='pack')return await exportPack();
     const [v,fmt]=k.split('-');if(fmt==='svg')return offer(f+(v==='front'?'-audience':'')+'.svg',new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n'+exportSVGString(xo.px,v).s],{type:'image/svg+xml'}));
-    const c=v==='plan'?await composeCanvas('plan',xo.lists,xo.px):await viewCanvas(v,xo.px);if(!c)throw 0;const nm=f+(v==='plan'?'':v==='front'?'-audience':v==='seat'?'-audience-3d':v==='photo'?'-photo':'-3d');
-    if(fmt==='pdf'){const d=pdfOf();page(d,c,true);return offer(nm+'.pdf',d.output('arraybuffer'));}
-    return offer(nm+'.'+fmt,await new Promise(r=>c.toBlob(r,fmt==='png'?'image/png':'image/jpeg',.93)));}
+    const pdf=fmt==='pdf',c=v==='plan'?await composeCanvas('plan',xo.lists,xo.px,pdf,pdf?besideZoom(xo.px):1):await viewCanvas(v,xo.px);if(!c)throw 0;const nm=f+(v==='plan'?'':v==='front'?'-audience':v==='seat'?'-audience-3d':v==='photo'?'-photo':'-3d');
+    if(pdf){const d=pdfOf();page(d,c,true);if(c.left)await listPages(d,listSections(true));return offer(nm+'.pdf',d.output('arraybuffer'));}
+    const blob=await new Promise(r=>c.toBlob(r,fmt==='png'?'image/png':'image/jpeg',.93));if(!blob)throw Error('The picture is too big for this device');const out=await offer(nm+'.'+fmt,blob);
+    if(c.left)banner('The lists are too long to fit in one picture, so they were left out. The <b>Full pack</b> PDF has them all.',[{label:'Close'}]);return out;}
   catch(e){console.error(e);toast('Could not build that export.');}finally{if(btn&&btn.isConnected)btn.disabled=false;renderSheet();}}
 const pdfOf=()=>{const {jsPDF}=window.jspdf;return new jsPDF({unit:'pt',format:[10,10]});};
-function page(doc,c,first,cap){const [,a,b]=PAPERS[xo.paper],land=c.width>=c.height,pw=land?b:a,ph=land?a:b,m=26,t=cap?22:0;doc.addPage([pw,ph],land?'landscape':'portrait');if(first)doc.deletePage(1);strip(doc,0,0,pw,5);const k=Math.min((pw-2*m)/c.width,(ph-2*m-t)/c.height);if(cap){doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(46,80,0);doc.text(pdfSafe(cap),m,m+8);}doc.addImage(c.toDataURL('image/jpeg',.92),'JPEG',(pw-c.width*k)/2,m+t+(ph-2*m-t-c.height*k)/2,c.width*k,c.height*k);}
-async function exportPack(){xo.paper=rider().paper;const d=pdfOf(),n=plot.name||'Stage plot';page(d,await composeCanvas('plan',xo.lists,2800),true);for(const [v,c] of [['front','Audience view (2D)'],['seat','Audience view (3D)'],['orbit','3D overview']]){const q=await viewCanvas(v,2200);if(q)page(d,q,false,n+'  ·  '+c);}
-  const L=lxRows();if(L.length){for(const c of listCanvases('LIGHTING',LXH,L.map(lxCells),[60,190,190,90,90,130,70,90,60,90,70,240]))page(d,c,false);}
+const MARGIN=26,CAP=22;
+function newPage(doc,land,first,cap){const [,a,b]=PAPERS[xo.paper],pw=land?b:a,ph=land?a:b;doc.addPage([pw,ph],land?'landscape':'portrait');if(first)doc.deletePage(1);strip(doc,0,0,pw,5);if(cap){doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(46,80,0);doc.text(pdfSafe(cap),MARGIN,MARGIN+8);}return [pw,ph];}
+// Adds the picture and lets go of its memory.
+function page(doc,c,first,cap){const [pw,ph]=newPage(doc,c.width>=c.height,first,cap),m=MARGIN,t=cap?CAP:0,k=Math.min((pw-2*m)/c.width,(ph-2*m-t)/c.height);doc.addImage(c.toDataURL('image/jpeg',.92),'JPEG',(pw-c.width*k)/2,m+t+(ph-2*m-t-c.height*k)/2,c.width*k,c.height*k);c.width=c.height=0;}
+// How much larger to draw the lists beside the top view so that they print at 6 pt or more.
+function besideZoom(px){const pw=PAPERS[xo.paper][2]-2*MARGIN;return Math.max(1,6*px/(LIST_PX.font*pw-6*1180));}
+// The lists on pages of their own, always at the same readable size, with as many pages as they need.
+async function listPages(doc,secs){if(!secs.length)return;try{await document.fonts.ready;}catch(e){}const [,a,b]=PAPERS[xo.paper],W=b-2*MARGIN,H=a-2*MARGIN-CAP,Q=2.6,c=document.createElement('canvas'),x=c.getContext('2d'),n=plot.name||'Stage plot';
+  const cols=flowLists(measureLists(secs,W,LIST_PT),H,LIST_PT).cols;for(let i=0;i<cols.length;i++){c.width=Math.round(W*Q);c.height=Math.round(H*Q);x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.scale(Q,Q);drawLists(x,cols[i],0,0,W,LIST_PT);
+    newPage(doc,true,false,n+'  ·  Lists'+(cols.length>1?` (${i+1} of ${cols.length})`:''));doc.addImage(c.toDataURL('image/jpeg',.92),'JPEG',MARGIN,MARGIN+CAP,W,H);if(i%5===4)await new Promise(r=>setTimeout(r));}c.width=c.height=0;}
+async function exportPack(){xo.paper=rider().paper;const d=pdfOf(),n=plot.name||'Stage plot';page(d,await composeCanvas('plan',false,2800),true);for(const [v,c] of [['front','Audience view (2D)'],['seat','Audience view (3D)'],['orbit','3D overview']]){const q=await viewCanvas(v,2200);if(q)page(d,q,false,n+'  ·  '+c);}
+  await listPages(d,listSections(true).filter(s=>xo.lists||s.lx));
   d.setProperties({title:n});return offer(fileBase()+'-pack.pdf',d.output('arraybuffer'));}
-// A list as pages of about 30 lines. Long cells go on to more lines, and a row stays on one page.
-function listCanvases(title,head,rows,w){const S=1.6,W=w.reduce((a,b)=>a+b)+60,lh=19,m=document.createElement('canvas').getContext('2d'),bold='600 16px "Barlow Condensed",Arial',plain='500 15px Figtree,Arial';
-  const wrap=(r,b)=>{m.font=b?bold:plain;const cells=r.map((t,i)=>{const hex=!b&&/^#[0-9a-f]{6}$/i.test(String(t))?String(t):'',dx=hex?21:0;return {hex,dx,L:wrapLines(m,colName(String(t)),w[i]-12-dx)};});return {b,cells,h:32+(Math.max(...cells.map(c=>c.L.length))-1)*lh};};
-  const H=wrap(head,true),pages=[[]];let used=0;for(const r of rows.map(r=>wrap(r))){if(used&&used+r.h>30*32){pages.push([]);used=0;}pages[pages.length-1].push(r);used+=r.h;}
-  return pages.map(P=>{const c=document.createElement('canvas'),x=c.getContext('2d');c.width=W*S;c.height=Math.max(700,66+[H,...P].reduce((a,r)=>a+r.h,0))*S;x.scale(S,S);x.fillStyle='#fff';x.fillRect(0,0,W,c.height);x.fillStyle='#2e5000';x.font='700 26px "Barlow Condensed",Arial,sans-serif';x.fillText(title,30,34);let y=66;
-    for(const r of [H,...P]){let X=30;x.font=r.b?bold:plain;r.cells.forEach((t,i)=>{if(t.hex){x.fillStyle=t.hex;x.fillRect(X,y-13,15,15);x.strokeStyle='#666';x.strokeRect(X,y-13,15,15);}x.fillStyle=r.b?'#5d5d52':'#151510';t.L.forEach((s,k)=>x.fillText(s,X+t.dx,y+k*lh));X+=w[i];});y+=r.h;x.fillStyle='#dcdcd0';x.fillRect(30,y-23,W-60,1);}
-    return c;});}
 
 /*@include rider-read.js*/
 /*@include rider-files.js*/

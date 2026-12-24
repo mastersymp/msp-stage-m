@@ -224,7 +224,7 @@ const RiderRead = (() => {
   function numbered(rows, isHead) {
     const mic = (t) => MIC.test(`Vocal ${tidy(t)}`);
     // A table without a heading row: "4 | Lead vocal | SM58".
-    const cell = (r) => { const c = r.cells.map((x) => tidy(x.t)), t = c[1] || ''; return /^\d{1,2}[.)]?$/.test(c[0]) && /^[a-z]/i.test(t) ? { n: parseInt(c[0], 10), t, mic: MIC.test(t) || c.slice(2).some(mic) } : null; };
+    const cell = (r) => { const c = r.cells.map((x) => tidy(String(x.t || '').slice(0, 200))), t = c[1] || ''; return /^\d{1,2}[.)]?$/.test(c[0]) && /^[a-z]/i.test(t) ? { n: parseInt(c[0], 10), t, mic: MIC.test(t) || c.slice(2).some(mic) } : null; };
     const of = (r) => { if (r.tbl) return cell(r); const m = r.cells.map((c) => c.t).join(' ').slice(0, 200).match(/^\W{0,2}(\d{1,2})[.,)]?\s+(?![x×]\s)([a-z].*)$/i); const two = m && tidy(m[2]).match(MIC); return m ? { n: +m[1], t: tidy(m[2]), mic: !!two && !/^(shure|sennheiser|akg|audix|neumann|rode|royer|lewitt|radial|active|passive|stereo|mono)$|\bmics?$/i.test(two[1]) /* "3 Shure SM57" is a count */ } : null; };
     // "8 Strings L", after 7 and before 9: tall letters can make a row look like a heading in large type, but it goes on with the list.
     const at = rows.map(of);
