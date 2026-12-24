@@ -1,4 +1,12 @@
 {
+  "v1.7.4": {
+    "date": "2026-12-24",
+    "notes": [
+      "Names on the plan are drawn above the gear, and move to a free spot when gear or another name is in the way. A thin line leads back when a name ends up further off",
+      "The stage depth stays readable next to a dark wall",
+      "Truss names in the 2D audience view no longer run into each other or the ceiling"
+    ]
+  },
   "v1.7.3": {
     "date": "2026-12-24",
     "notes": [
