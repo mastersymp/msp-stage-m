@@ -1,4 +1,22 @@
 {
+  "v1.6.7": {
+    "date": "2026-12-24",
+    "notes": [
+      "Rider Palette opens tab-separated files (.tsv) with their channels",
+      "In photos of a list, a row such as Strings L is no longer taken for a heading, which lost it and the channels after it",
+      "Mics such as R121, LCT 440 and Radial J48 are told apart from the name in lists without columns, and NT5 is no longer read as NTS",
+      "A jump in channel numbers, such as Talkback on 17, is kept and marked for you to check"
+    ]
+  },
+  "v1.6.6": {
+    "date": "2026-12-24",
+    "notes": [
+      "Rider Palette keeps mic names such as RE20, R121 and Radial J48 whole. In 1.6.5 their first letter could end up in the name",
+      "In photos on patterned cloth, cut-short names such as Caj for Cajon are read in full, and what is unclear is marked again",
+      "In photos, headings in dark boxes are found more reliably, so no item beside one is painted over",
+      "A channel misread with an extra digit, such as 74 for 7, is put right and marked"
+    ]
+  },
   "v1.6.5": {
     "date": "2026-12-23",
     "notes": [

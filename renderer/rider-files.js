@@ -108,7 +108,7 @@ async function darkInk(src){const pace=pacer(),k=Math.min(1,1400/Math.max(src.wi
     // or the like attached to it, it's still a stretch of columns that all start and end at the same height.
     {const own=new Set(L),top=new Map(),low=new Map();for(const a of L){const l=a%cols,r=a/cols|0;if(!(top.get(l)<=r))top.set(l,r);if(!(low.get(l)>=r))low.set(l,r);}
     const boxAt=(l0,l1)=>{let r0=rows,r1=0,has=0;for(let l=l0;l<=l1;l++){r0=Math.min(r0,top.get(l));r1=Math.max(r1,low.get(l));}const w=l1-l0+1,h=r1-r0+1;if(w<7||h<3||w<=h*1.3||w*h>=n*.25)return 0;for(let r=r0;r<=r1;r++)for(let l=l0;l<=l1;l++)if(own.has(r*cols+l))has++;if(w*h-has<3||has<=w*h*.2)return 0;
-      let on=0,of=0;for(let l=l0;l<=l1;l++)for(const r of [r0,r1]){of++;if(own.has(r*cols+l))on++;}for(let r=r0+1;r<r1;r++)for(const l of [l0,l1]){of++;if(own.has(r*cols+l))on++;}if(on<=of*.85)return 0;any=1;boxes.push([l0+1,r0+1,l1,r1]);for(let r=r0+1;r<r1;r++)for(let l=l0+1;l<l1;l++)box[r*cols+l]=1;return 1;};
+      let on=0,of=0;const side=[0,0];for(let l=l0;l<=l1;l++)for(const r of [r0,r1]){of++;if(own.has(r*cols+l)){on++;side[r===r1?1:0]++;}}for(let r=r0+1;r<r1;r++)for(const l of [l0,l1]){of++;if(own.has(r*cols+l))on++;}/* big letters can touch one long side */const ends=[r0,r1].every(r=>own.has(r*cols+l0)&&own.has(r*cols+l1))&&Math.max(...side)===w;if(on<=of*(ends?.7:.85))return 0;any=1;boxes.push([l0+1,r0+1,l1,r1]);for(let r=r0+1;r<r1;r++)for(let l=l0+1;l<l1;l++)box[r*cols+l]=1;return 1;};
     if(edge<4){const C=[...top.keys()].sort((p,q)=>p-q);if(boxAt(C[0],C[C.length-1]))continue;let from=0,found=0;for(let k=1;k<=C.length;k++)if(k===C.length||C[k]!==C[k-1]+1||Math.abs(top.get(C[k])-top.get(C[k-1]))>1||Math.abs(low.get(C[k])-low.get(C[k-1]))>1){if(from||k<C.length)found|=boxAt(C[from],C[k-1]);from=k;}if(found)continue;}}
     if(L.length>=30&&words>=3&&inside>L.length*.2&&near<L.length*.6&&dark<words*3){any=1;for(const a of L)take[a]=1;}else if(edge>4&&L.length>n*.04&&words<3&&light<L.length*paper*.4&&said<L.length*.01&&near<L.length*.1){/* nothing at all is written on it: it could be paper in the shade */any=1;for(const a of L)wipe[a]=take[a]=1;}}
   if(!any)return null;const f=Math.min(1,2800/Math.max(src.width,src.height)),o=document.createElement('canvas');o.width=Math.round(src.width*f);o.height=Math.round(src.height*f);const z=o.getContext('2d',{willReadFrequently:true});z.imageSmoothingQuality='high';z.drawImage(src,0,0,o.width,o.height);
@@ -119,15 +119,16 @@ async function darkInk(src){const pace=pacer(),k=Math.min(1,1400/Math.max(src.wi
     for(let X=x0;X<x1;X++){rub(X,y0,0,-1);rub(X,y1-1,0,1);}/* the corners too */for(let Y=Math.max(0,y0-far);Y<Math.min(o.height,y1+far);Y++){rub(x0,Y,-1,0);rub(x1-1,Y,1,0);}}
   for(let Y=0;Y<o.height;Y++){if(Y%32===0)await pace();const r=Math.min(rows-1,Y*u/q|0);for(let X=0;X<o.width;X++){const l=Math.min(cols-1,X*u/q|0);const i=(Y*o.width+X)*4;if(O[i+3]===254){O[i+3]=255;continue;}if(box[r*cols+l]){O[i]=255-O[i];O[i+1]=255-O[i+1];O[i+2]=255-O[i+2];continue;}let on=0,gone=0;for(let dy=-1;dy<2;dy++)for(let dx=-1;dx<2;dx++){const a=(r+dy)*cols+l+dx;if(r+dy>=0&&r+dy<rows&&l+dx>=0&&l+dx<cols){on|=take[a];gone|=wipe[a];}}if(!on)continue;const fx=clamp(X*u/8-.5,0,bw-1.001),fy=clamp(Y*u/8-.5,0,bh-1.001),x0=fx|0,y0=fy|0,tx=fx-x0,ty=fy-y0;if((g(x0,y0)*(1-tx)+g(x0+1,y0)*tx)*(1-ty)+(g(x0,y0+1)*(1-tx)+g(x0+1,y0+1)*tx)*ty<cut){if(gone){O[i]=O[i+1]=O[i+2]=paper;continue;}O[i]=255-O[i];O[i+1]=255-O[i+1];O[i+2]=255-O[i+2];}}}
   z.putImageData(im,0,0);return o;}
-const onlyWords=L=>L.filter(w=>w.conf>=25&&/[\p{L}\p{N}]/u.test(w.s)).map(w=>({...w,s:w.s.replace(/^[|_—–=~‘’“”"'«»•°*.,:;\[\]{}]+(?=.)|(?<=.)[|_—–=~‘’“”«»°*\[\]{}]+$/gu,'')}));
+const onlyWords=L=>L.filter(w=>w.conf>=25&&/[\p{L}\p{N}]/u.test(w.s)).map(w=>({...w,s:w.s.replace(/^[|_—–=~‘’“”"'«»•°*.,:;\[\]{}]+(?=.)|(?<=.)[|_—–=~‘’“”«»°*\[\]{}]+$/gu,'').replace(/^[x×]{2,3}$/i,'x')}));
 /* Two readings of the same picture. What only one of them saw is added, the clearer one wins, and a number they don't agree on is marked as unclear. */
-function bothWords(A,B){const tall=A.map(w=>w.h).sort((a,b)=>a-b)[A.length>>1]||99, out=A.map(w=>({...w})),same=s=>s.toLowerCase().replace(/[^\p{L}\p{N}]/gu,''),extra=[];
+function bothWords(A,B,most=100){const tall=A.map(w=>w.h).sort((a,b)=>a-b)[A.length>>1]||99, out=A.map(w=>({...w})),same=s=>s.toLowerCase().replace(/[^\p{L}\p{N}]/gu,''),extra=[];
   for(const b of B){const on=out.filter(a=>Math.abs(a.y-b.y)<Math.max(a.h,b.h)*.5&&Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)>Math.min(a.w,b.w)*.4);
     // The second reading can put a whole line a bit higher or lower, for example when it runs on into another column.
     if(!on.length&&out.some(a=>same(a.s)===same(b.s)&&Math.abs(a.y-b.y)<Math.max(a.h,b.h,tall)&&Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)>Math.min(a.w,b.w)*.6))continue;
-    if(!on.length){if(b.conf>=(/^\d{1,3}(-\d+)?$/.test(b.s)?40:55))extra.push({...b,h:Math.min(b.h,tall)});continue;}
+    if(!on.length){if(b.conf>=(/^\d{1,3}(-\d+)?$/.test(b.s)?40:55))extra.push({...b,h:Math.min(b.h,tall),conf:Math.min(b.conf,most)});continue;}
     const said=on.sort((p,q)=>p.x-q.x).map(a=>a.s).join(''),conf=Math.min(...on.map(a=>a.conf));if(same(said)===same(b.s)){for(const a of on)a.conf=Math.max(a.conf,b.conf,70);continue;}
-    const num=/^\W*\d/.test(b.s)||/^\W*\d/.test(said);if(on.length===1&&b.conf>conf+(num?0:10)){Object.assign(on[0],{s:b.s,x:b.x,w:b.w,conf:b.conf});}if(num&&on.length===1)on[0].conf=Math.min(on[0].conf,55);}
+    // Part of a word: the reading that saw all of it is right.
+    const num=/^\W*\d/.test(b.s)||/^\W*\d/.test(said),part=!num&&on.length===1&&same(b.s).length>same(said).length&&same(b.s).includes(same(said))&&b.conf>=70;if(on.length===1&&(part||b.conf>conf+(num?0:10))){Object.assign(on[0],{s:b.s,x:b.x,w:b.w,conf:b.conf});}if(num&&on.length===1)on[0].conf=Math.min(on[0].conf,55);}
   return out.concat(extra);}
 async function readPicture(ocr,src0){let best=null;const from=Date.now();await breath();src0=await darkInk(src0)||src0;await breath();const first=await readable(src0,0);await breath();const paper=speckled(first)>.004&&!grainy(first,.1)?await noPattern(src0,first):null;
   for(const src of paper?[paper,src0]:[src0]){let soft=null;if(best&&(clearWords(best)>=6||Date.now()-from>15000))break;
@@ -139,10 +140,16 @@ async function readPicture(ocr,src0){let best=null;const from=Date.now();await b
     if(best.words.length>sure.length*2.5)best.words=best.words.filter(w=>w.conf>=70||w.x>x0&&w.x<x1&&w.y>y0&&w.y<y1);}
   const back=L=>near===c?L:L.map(w=>({...w,x:w.x/f+x0,y:w.y/f+y0,w:w.w/f,h:w.h/f}));
   // A full page that took long and came out clear isn't read again.
-  const closer=best.took<8000||clearWords(best)<best.words.length*.6?await ocr.read(near,true):null,again=closer?back(closer.words):[],words=bothWords(onlyWords(best.words),onlyWords(again)),hs=words.map(w=>w.h).sort((a,b)=>a-b),k=10/(hs[hs.length>>1]||10);
-  const page=words.filter(w=>w.h*k>3).map(w=>({s:w.s,x:w.x*k,y:w.y*k,w:w.w*k,h:w.h*k,conf:w.conf}));page.scan=true;page.noisy=best.noisy;
+  const closer=best.took<8000||clearWords(best)<best.words.length*.6?await ocr.read(near,true):null,again=closer?back(closer.words):[],clear=best.conf<78&&closer&&closer.conf>=86,
+    // A cloth or a logo around the page can spoil the first reading. If the closer one is clear, go by that, and what only the first one saw is unclear.
+    words=clear?bothWords(onlyWords(again),onlyWords(best.words),59):bothWords(onlyWords(best.words),onlyWords(again)),hs=words.map(w=>w.h).sort((a,b)=>a-b),k=10/(hs[hs.length>>1]||10);
+  // A faint L or R right behind a name: it's kept, and its row is marked, because "Overhead" for "Overhead L" would look right.
+  for(const w of [...best.words,...(closer?back(closer.words):[])])if(/^[LR]$/.test(w.s)&&w.conf>=10&&!words.some(a=>Math.abs(a.y-w.y)<Math.max(a.h,w.h)*.7&&Math.min(a.x+a.w,w.x+w.w)>Math.max(a.x,w.x)-1)&&words.some(a=>/\p{Ll}{2}$/u.test(a.s)&&Math.abs(a.y-w.y)<a.h*.5&&w.x-a.x-a.w>0&&w.x-a.x-a.w<a.h))words.push({...w,conf:40});
+  // Scraps of cloth beside the paper, read as "kd" or "1h": short, unsure, and further out than anything that is clear.
+  const left=sure.length>=8?edge(w=>w.x,Math.min)-mid*2:0,right=sure.length>=8?edge(w=>w.x+w.w,Math.max)+mid*2:Infinity,scrap=w=>w.s.length<5&&w.conf<(/^\d+$/.test(w.s)?60:75)&&(w.x+w.w<left||w.x>right);
+  const page=words.filter(w=>w.h*k>3&&!scrap(w)).map(w=>({s:w.s,x:w.x*k,y:w.y*k,w:w.w*k,h:w.h*k,conf:w.conf}));page.scan=true;page.noisy=best.noisy;
   // Handwriting and worn type: many words are only half sure, and the sure ones can be wrong too. Then every row is marked.
-  const long=page.filter(w=>w.s.length>2),weak=v=>long.filter(w=>w.conf<v).length/Math.max(15,long.length);page.faint=best.conf<78&&!(closer&&closer.conf>=86)/* a logo beside clear words */||weak(85)>.17||weak(70)>.065;page.skipped=best.skipped;return page;}
+  const long=page.filter(w=>w.s.length>2),weak=v=>long.filter(w=>w.conf<v).length/Math.max(15,long.length);page.faint=best.conf<78&&!clear||weak(85)>.17||weak(70)>.065;page.skipped=best.skipped;return page;}
 
 async function readRiderFile(file,job,say){const n=file.name.toLowerCase(),sig=String.fromCharCode(...new Uint8Array(await file.slice(0,5).arrayBuffer()));tagsLeft=LIMIT.tags;
   const scan=(i,of)=>p=>say(p?`Reading the words in the picture${of>1?` (${i} of ${of})`:''}: ${Math.round(p*100)}%`:'Getting ready to read the picture. The first time, this loads about 7 MB. After that it also works offline.');
