@@ -169,6 +169,12 @@ const ok = (t) => console.log(`ok  ${t}`);
       await page.click('#mClose');
       const text = (await page.evaluate(() => window.drawn)).join(' ');
       assert.ok(text.includes('Input 700 ') && text.includes('INPUT LIST (CONTINUED)'));
+      // A very wide, shallow stage with no audience: the picture is only a strip, and the lists still get room.
+      await page.setInputFiles('#importFile', { name: 'strip.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...plot, stage: { ...plot.stage, w: 60, d: 4, steps: 0 }, env: { ...plot.env, audience: 0, behind: 0, surround: 0 } })) });
+      await page.waitForTimeout(500);
+      await page.click('#exportBtn'); await page.selectOption('#xPx', '1600'); await page.click('#mClose');
+      const strip = await png();
+      assert.ok(strip.w > 1600 && strip.h >= 900, JSON.stringify(strip));
       await page.setInputFiles('#importFile', { name: 'back.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(plot)) });
     }
     ok('very long lists get more pages or columns, and too long for a picture is said');

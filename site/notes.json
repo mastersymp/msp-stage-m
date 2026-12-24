@@ -1,4 +1,10 @@
 {
+  "v1.6.12": {
+    "date": "2026-12-24",
+    "notes": [
+      "Exporting the top view with its lists no longer freezes on a very wide, shallow stage"
+    ]
+  },
   "v1.6.11": {
     "date": "2026-12-24",
     "notes": [
