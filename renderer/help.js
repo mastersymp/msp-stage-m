@@ -47,7 +47,7 @@ const HELP_SECTIONS=[
 <li><b>Resize:</b> drag the square handle. Hold <kbd>Shift</kbd> to keep its proportions.</li>
 <li><b>Duplicate:</b> <kbd>Ctrl</kbd> <kbd>D</kbd>. <b>Remove:</b> <kbd>Del</kbd>.</li>
 </ul>
-<p>Click an item to open it under <b>Selected</b> on the right. There you can type its label, notes, exact position, size, height, rotation and colour. Names on the plan move to a free spot when gear or another name is in the way, and a thin line leads back to the item if the name is further off.</p>
+<p>Click an item to open it under <b>Selected</b> on the right. There you can type its label, notes, exact position, size, height, rotation and colour. Names move to a free spot when something is in the way.</p>
 <ul>
 <li><b>Height of item</b> is how tall it is. <b>Raised above surface</b> lifts it off whatever it stands on. Hanging gear has its height off the floor instead.</li>
 <li><b>Risers, steps, ramps and boxes carry what stands on them,</b> so a drum kit placed on a riser is at the right height in the audience and 3D views.</li>
