@@ -306,7 +306,7 @@ const ok = (t) => console.log(`ok  ${t}`);
     const sendToStageQ = async () => {
       await page.click('#exportBtn'); await page.click('[data-x="sq-out"]');
       const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#sqGo')]);
-      assert.ok(dl.suggestedFilename().endsWith('.stageqlights'));
+      assert.ok(dl.suggestedFilename().endsWith('.stageqlx'));
       return JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
     };
     await page.click('#exportBtn');
@@ -320,7 +320,7 @@ const ok = (t) => console.log(`ok  ${t}`);
     ok('StageQ lights and backdrop come in and go back unchanged');
 
     // Damaged StageQ files: the good lights come in and it says how many were left out, or nothing changes and it says so.
-    const bringIn = async (fixtures) => { await page.click('#exportBtn'); await choose(() => page.click('[data-x="sq-in"]'), { name: 'damaged.stageqlx', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...rig, fixtures })) }); };
+    const bringIn = async (fixtures) => { await page.click('#exportBtn'); await choose(() => page.click('[data-x="sq-in"]'), { name: 'damaged.stageqlights', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...rig, fixtures })) }); };
     const said = (t) => page.locator('#toast', { hasText: t }).waitFor(), shot = () => page.evaluate(() => [{ ...JSON.parse(localStorage.getItem('stageplotter.draft.v1')), rider: 0 }, document.querySelector('#undoBtn').disabled, document.querySelector('#redoBtn').disabled]);
     const at = { x: 0.5, y: 0.2, z: 0.3 }, odd = { id: 'fx-c', name: 'Odd', profile: 'constructor', address: 30, stage: { ...at, shape: 'constructor' } }, bad = [{ id: 'fx-d', name: 'D', channels: 'Dimmer', address: 40, stage: at }, { id: 'fx-e', name: 'E', channels: ['Dimmer'], address: 50, stage: { x: 'left' } }];
     await bringIn(bad); await said('damaged, so it can’t be read'); if (await page.locator('#mClose').count()) await page.click('#mClose');
