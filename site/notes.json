@@ -1,4 +1,11 @@
 {
+  "v1.8.1": {
+    "date": "2026-12-29",
+    "notes": [
+      "The file for StageQ now ends in .stageqlx, the ending StageQ itself uses since 1.13.1. What is in the file is the same, and StageM still opens both .stageqlx and .stageqlights files",
+      "StageQ 1.13.0 and older don't list .stageqlx files. This includes StageQ from the Microsoft Store (1.12.2). On those versions, first change the end of the file's name from .stageqlx to .stageqlights, then load it"
+    ]
+  },
   "v1.8.0": {
     "date": "2026-12-24",
     "notes": [
